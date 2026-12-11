@@ -15,7 +15,8 @@ Every system uses the same scripts from the repository root:
 | [macOS](#macos) | any (Terminal) | `build/macos-64/` (Apple Silicon, `SMS_ARCH=arm64`: `build/macos-arm64/`) | `sms` | [`SMS.app`](#macos-app) |
 | [Windows](#windows-msys2-mingw64) | MSYS2 MINGW64, or PowerShell with `build.cmd` / `run.cmd` | `build/windows-64/` | `sms.exe` | `sms-standalone.exe` |
 
-- **The game comes from your disc image**: Super Mario Sunshine, North America (GMSE01), Rev 0, as `.iso`, `.gcm` or Dolphin `.ciso`.
+- **The game comes from your disc image**: Super Mario Sunshine, North America (GMSE01), Rev 0, as `.iso`, `.gcm`, Dolphin `.ciso` or Dolphin `.rvz` (Zstandard or uncompressed).
+  The standalone executable needs an `.iso`, `.gcm` or `.ciso`; with an `.rvz`, `./build.sh` builds `sms` only and the game reads the RVZ in place.
   Put it in [`rom/`](rom/), pass its path, or set `SMS_DISC_IMAGE`.
   The port reads it in place; nothing is extracted or copied.
 - **`./build.sh`** updates the pinned `decomp/` submodule, configures `build/<os>-<arch>/` with CMake and compiles `sms`.

@@ -3,8 +3,10 @@
 //  - every FST entry resolves by path back to itself, files lie inside the
 //    image, sizes match the extracted files;
 //  - system files equal orig/<ID>/sys/*; chosen files are byte-identical;
-//  - a synthetic CISO of a synthetic disc reads back identically.
+//  - a synthetic CISO of a synthetic disc reads back identically;
+//  - with RVZ=, the RVZ of the same disc reads byte-identical to ISO.
 //   make -C platform/disc/tests run ISO=... FILES=.../files [FULL=1]
+//   make -C platform/disc/tests run ISO=... RVZ=...
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -125,10 +127,57 @@ static void test_ciso(const char* tmpdir)
 	printf("ciso: synthetic image ok\n");
 }
 
+// Whole-disc compare in 1 MiB reads, then odd-sized reads that straddle
+// RVZ chunk boundaries.
+static void test_rvz(const char* iso_path, const char* rvz_path)
+{
+	GCDisc* a = gcdisc_open(iso_path, 1);
+	GCDisc* r = gcdisc_open(rvz_path, 1);
+	CHECK(a && r, "open %s and %s", iso_path, rvz_path);
+	if (!a || !r) {
+		gcdisc_close(a);
+		gcdisc_close(r);
+		return;
+	}
+	CHECK(gcdisc_size(a) == gcdisc_size(r), "RVZ size %llu vs ISO %llu", (unsigned long long)gcdisc_size(r),
+	      (unsigned long long)gcdisc_size(a));
+	CHECK(strcmp(gcdisc_game_id(a), gcdisc_game_id(r)) == 0, "RVZ game ID");
+	const uint32_t step = 1u << 20;
+	std::vector<uint8_t> x(step), y(step);
+	uint64_t size = gcdisc_size(a), bad = 0;
+	for (uint64_t off = 0; off < size; off += step) {
+		uint32_t n = (uint32_t)(size - off < step ? size - off : step);
+		if (gcdisc_read(a, off, x.data(), n) != n || gcdisc_read(r, off, y.data(), n) != n ||
+		    memcmp(x.data(), y.data(), n) != 0) {
+			CHECK(false, "RVZ differs from ISO in the MiB at %#llx", (unsigned long long)off);
+			bad++;
+		}
+	}
+	unsigned long long seed = 12345;
+	for (int i = 0; i < 2000; i++) {
+		seed           = seed * 6364136223846793005ull + 1442695040888963407ull;
+		uint64_t off   = (seed >> 11) % size;
+		uint32_t n     = (uint32_t)((seed >> 3) % (300 * 1024)) + 1;
+		uint32_t got_a = gcdisc_read(a, off, x.data(), n > step ? step : n);
+		uint32_t got_r = gcdisc_read(r, off, y.data(), n > step ? step : n);
+		CHECK(got_a == got_r && memcmp(x.data(), y.data(), got_a) == 0, "RVZ random read at %#llx",
+		      (unsigned long long)off);
+	}
+	printf("rvz: %s \"%s\" reads byte-identical to the ISO (%llu bytes, %llu bad MiB)\n", gcdisc_game_id(r),
+	       (const char*)gcdisc_header(r) + 0x20, (unsigned long long)size, (unsigned long long)bad);
+	gcdisc_close(a);
+	gcdisc_close(r);
+}
+
 int main()
 {
+	if (getenv("ISO") && getenv("RVZ") && !getenv("FILES")) {
+		test_rvz(getenv("ISO"), getenv("RVZ"));
+		printf("%d checks, %d failures\n", g_checks, g_fail);
+		return g_fail ? 1 : 0;
+	}
 	if (!getenv("ISO") || !getenv("FILES")) {
-		fprintf(stderr, "set ISO=<GMSE01 disc image> and FILES=<its extracted files/ folder>\n");
+		fprintf(stderr, "set ISO=<GMSE01 disc image> and FILES=<its extracted files/ folder>, or ISO= and RVZ=\n");
 		return 2;
 	}
 	std::string iso   = getenv("ISO");
@@ -137,6 +186,8 @@ int main()
 	const char* tmp   = getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp";
 
 	test_ciso(tmp);
+	if (getenv("RVZ"))
+		test_rvz(iso.c_str(), getenv("RVZ"));
 
 	GCDisc* d = gcdisc_open(iso.c_str(), 1);
 	CHECK(d, "open %s", iso.c_str());

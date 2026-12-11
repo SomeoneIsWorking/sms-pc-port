@@ -50,7 +50,7 @@ fi
 [[ -e "$exe" ]] || sms_die "No build in $sms_build_dir/: run ./build.sh first."
 if (( have_disc == 0 )); then
   rom=$(sms_find_rom)
-  [[ -n "$rom" ]] || sms_die "No game: put your GMSE01 disc image (.iso, .gcm or .ciso) in rom/, or pass its path: ./run.sh /path/to/GMSE01.iso"
+  [[ -n "$rom" ]] || sms_die "No game: put your GMSE01 disc image (.iso, .gcm, .ciso or .rvz) in rom/, or pass its path: ./run.sh /path/to/GMSE01.iso"
   set -- "$rom" "$@"
 fi
 run_game "$exe" "$@"

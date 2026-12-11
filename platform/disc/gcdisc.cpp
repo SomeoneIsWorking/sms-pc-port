@@ -1,4 +1,4 @@
-// GameCube disc-image reader: plain .iso/.gcm and CISO. See gcdisc.h.
+// GameCube disc-image reader: plain .iso/.gcm, CISO and RVZ (rvz.cpp). See gcdisc.h.
 //
 // Disc layout (all big-endian):
 //   0x000  boot.bin: game ID [6], ..., magic 0xC2339F3D at 0x1C, title at
@@ -12,6 +12,7 @@
 // CISO (Dolphin): "CISO", u32 block size (little-endian), u8 map[0x8000-8]
 // (1 = block stored), stored blocks follow the 0x8000-byte header in order.
 #include "gcdisc.h"
+#include "rvz.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -38,6 +39,7 @@
 #include <windows.h>
 #endif
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -61,6 +63,7 @@ struct GCDisc {
 	bool ciso;
 	uint32_t block_size;
 	std::vector<int64_t> block_pos; // file offset of each block, -1 if not stored
+	std::unique_ptr<gcdisc::RvzImage> rvz;
 	// disc
 	uint8_t header[0x440];
 	char id[7];
@@ -103,6 +106,8 @@ extern "C" uint32_t gcdisc_read(GCDisc* d, uint64_t offset, void* buf, uint32_t 
 		return 0;
 	if (size > d->size - offset)
 		size = (uint32_t)(d->size - offset);
+	if (d->rvz)
+		return d->rvz->read(offset, (uint8_t*)buf, size);
 	if (!d->ciso)
 		return pread_all(d->fd, buf, size, d->base + offset) ? size : 0;
 	uint8_t* out = (uint8_t*)buf;
@@ -175,10 +180,17 @@ static GCDisc* open_at(int fd, uint64_t base, uint64_t size, const char* path, i
 	uint8_t magic[4] = { 0 };
 	pread_all(fd, magic, 4, base);
 	const char* why = NULL;
+	std::string rvz_why;
 	if (memcmp(magic, "CISO", 4) == 0 && !setup_ciso(d))
 		why = "bad CISO header";
-	else if (!memcmp(magic, "RVZ\x01", 4) || !memcmp(magic, "WIA\x01", 4) || be32(magic) == 0xB10BC001)
-		why = "RVZ/WIA/GCZ images are not supported; convert to .iso with Dolphin (Convert File...)";
+	else if (!memcmp(magic, "RVZ\x01", 4)) {
+		d->rvz = gcdisc::RvzImage::open(fd, base, rvz_why);
+		if (d->rvz)
+			d->size = d->rvz->size();
+		else
+			why = rvz_why.c_str();
+	} else if (!memcmp(magic, "WIA\x01", 4) || be32(magic) == 0xB10BC001)
+		why = "WIA/GCZ images are not supported; convert to .rvz or .iso with Dolphin (Convert File...)";
 	if (!why && gcdisc_read(d, 0, d->header, sizeof d->header) != sizeof d->header)
 		why = "image too small";
 	if (!why && be32(d->header + 0x1C) != kMagic)

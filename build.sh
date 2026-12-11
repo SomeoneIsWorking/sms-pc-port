@@ -170,10 +170,10 @@ if [[ -n "$disc" ]]; then
   fi
 fi
 
-# Skip `git submodule` when decomp and sdk (the mod SDK) are already at their
+# Skip `git submodule` when decomp, sdk (the mod SDK) and zstd are already at their
 # commits: older Git for Windows runs it as a shell script whose forks can
 # fail (e.g. Windows 7).
-for sub in decomp sdk; do
+for sub in decomp sdk zstd; do
   [[ "$(git -C "$sub" rev-parse HEAD 2>/dev/null)" == "$(git rev-parse ":$sub")" ]] || git submodule update --init "$sub"
 done
 cmake -S . -B "$bdir" ${cmake_args[@]+"${cmake_args[@]}"} \
@@ -198,6 +198,8 @@ echo
 if [[ "$sms_arch" == arm64 ]]; then echo "Built $exe ($sms_os, native arm64)"; else echo "Built $exe ($sms_os, $sms_arch-bit)"; fi
 if [[ -n "$disc" && "${SMS_STANDALONE:-1}" == 0 ]]; then
   echo "Play: ./run.sh \"$disc\""
+elif [[ -n "$disc" && "$(head -c 4 "$disc")" == RVZ$'\x01' ]]; then
+  echo "Play: ./run.sh \"$disc\"   (the game reads the RVZ in place; the standalone executable needs an .iso, .gcm or .ciso)"
 elif [[ -n "$disc" ]]; then
   cmake --build "$bdir" --target sms_standalone
   if [[ "$sms_os" == macos ]]; then

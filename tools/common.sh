@@ -12,7 +12,7 @@ sms_die() {
   exit 1
 }
 
-sms_image_exts=(iso gcm ciso ISO GCM CISO)
+sms_image_exts=(iso gcm ciso rvz ISO GCM CISO RVZ)
 
 # Sets sms_os (linux, macos, windows), sms_arches (supported word sizes,
 # default first) and sms_exe_suffix.

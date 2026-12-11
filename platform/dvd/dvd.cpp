@@ -480,7 +480,7 @@ void prepare_patched(u32 entry)
 } // namespace
 
 // The disc source: SMS_DISC_IMAGE; or port_disc_root when the command line or
-// SMS_DISC_ROOT names an image file (.iso/.gcm/.ciso); else the image bundled
+// SMS_DISC_ROOT names an image file (.iso/.gcm/.ciso/.rvz); else the image bundled
 // into the executable, if any; else port_disc_root (the platform default) as
 // an image or as an extracted files/ folder.
 static bool open_image()
@@ -743,7 +743,7 @@ static GCDisc* sunshine_disc(std::string* name)
 			std::string ext = n.size() > 4 ? n.substr(n.size() - 4) : std::string();
 			for (char& c : ext)
 				c = (char)tolower((unsigned char)c);
-			if (ext == ".iso" || ext == ".gcm" || (n.size() > 5 && !strcasecmp(n.c_str() + n.size() - 5, ".ciso")))
+			if (ext == ".iso" || ext == ".gcm" || ext == ".rvz" || (n.size() > 5 && !strcasecmp(n.c_str() + n.size() - 5, ".ciso")))
 				images.push_back(std::string(rom) + "/" + n);
 		}
 		closedir(dp);

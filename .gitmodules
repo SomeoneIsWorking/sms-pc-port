@@ -6,3 +6,6 @@
 	path = sdk
 	url = https://github.com/chasem-dev/sms-mod-sdk.git
 	branch = main
+[submodule "zstd"]
+	path = zstd
+	url = https://github.com/facebook/zstd.git

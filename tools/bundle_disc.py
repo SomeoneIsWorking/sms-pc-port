@@ -43,7 +43,7 @@ class Disc:
                 if flag:
                     pos += self.block
         if head[:4] in (b"RVZ\x01", b"WIA\x01") or head[:4] == b"\xb1\x0b\xc0\x01":
-            sys.exit("%s: RVZ/WIA/GCZ images are not supported; convert to .iso with Dolphin" % path)
+            sys.exit("%s: RVZ/WIA/GCZ images cannot be bundled (the game itself reads RVZ in place); convert to .iso with Dolphin" % path)
 
     def read(self, off, n):
         if not self.ciso:

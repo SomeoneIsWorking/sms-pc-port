@@ -51,7 +51,7 @@ The 64-bit builds keep every address the game sees below 4 GiB; see [docs/64-BIT
 
 2. **Install the prerequisites** for your system: [Linux](BUILD.md#linux), [macOS](BUILD.md#macos), [Windows](BUILD.md#windows-msys2-mingw64).
 
-3. **Put your disc image in [`rom/`](rom/)**: one `.iso`, `.gcm` or Dolphin `.ciso` of GMSE01 Rev 0.
+3. **Put your disc image in [`rom/`](rom/)**: one `.iso`, `.gcm`, Dolphin `.ciso` or Dolphin `.rvz` of GMSE01 Rev 0.
 
 4. **Build and play:**
 

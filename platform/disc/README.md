@@ -7,9 +7,13 @@ The DVD layer can serve the game from the user's `.iso` this way, with no extrac
 |---|---|
 | `.iso` / `.gcm` (1:1 dump) | yes |
 | `.ciso` (Dolphin's sparse block format) | yes; unstored blocks read as zero |
-| `.rvz`, `.wia`, `.gcz` | no: recognised and refused with a message to convert to `.iso` in Dolphin. RVZ would need zstd/LZMA and its own partition format. |
+| `.rvz` (Dolphin, GameCube disc) | yes, Zstandard or uncompressed groups (Dolphin's defaults); `rvz.cpp`, decompressed with the pinned `zstd/` submodule. bzip2/LZMA RVZ and Wii RVZ are refused with a message. |
+| `.wia`, `.gcz` | no: recognised and refused with a message to convert to `.rvz` or `.iso` in Dolphin. |
 
-The image is recognised by content (magic `0xC2339F3D` at `0x1C`, or `CISO`), not by extension.
+The image is recognised by content (magic `0xC2339F3D` at `0x1C`, `CISO`, or `RVZ\x01`), not by extension.
+
+`rvz.cpp` implements the GameCube subset of Dolphin's [WIA/RVZ format description](https://github.com/dolphin-emu/dolphin/blob/master/docs/WiaAndRvz.md): the raw-data and group tables, Zstandard groups, and RVZ packing, whose padding it regenerates with the discs' lagged Fibonacci generator.
+It keeps the last decoded group (one chunk, 128 KiB in Dolphin's default) and serialises reads with a mutex.
 
 `gcdisc_open_embedded()` opens an image bundled into the running executable by `tools/bundle_disc.py`: the file ends with a 32-byte trailer `{"SMSDISC1", u64 LE image offset, u64 LE image size, 8 zero bytes}`, and the image (a trimmed but valid disc: system files, FST, then the files packed 32-byte aligned) sits at that offset.
 On macOS it falls back to `Contents/Resources/disc.gcm` of the app bundle the executable runs in (`SMS.app`, built by `tools/make_mac_app.sh`), since appending to a signed executable would break its signature.
@@ -73,6 +77,8 @@ Against the retail North American image (GMSE01) and its extracted `files/`:
 - **System files:** `boot.bin`, `bi2.bin`, `apploader.img`, `main.dol` and `fst.bin` read from the image are byte-identical to `orig/GMSE01/sys/*`.
 - **File contents:** `FULL=1` compares all 174 files with the extracted copies; all are byte-identical.
   The default run compares eight: `nintendo.szs`, `mario.szs`, `scene/dolpic0.szs`, `openingA.thp`, `PerformLists.bin`, `stageArc.bin`, `mSound.asn`, `opening.bnr`.
+- **RVZ:** `make -C platform/disc/tests run ISO=GMSE01.iso RVZ=GMSE01.rvz` reads the whole disc from both in 1 MiB steps plus 2000 random reads that straddle chunks.
+  Against an RVZ made by Dolphin (Zstandard, 128 KiB chunks) and the ISO Dolphin converts it back to, all 1,459,978,240 bytes are identical.
 - **CISO:** a synthetic disc is written as `.iso` and as `.ciso` to a temporary directory (`build-disc-test/`) and deleted afterwards.
   Both read back identically, and an unstored block reads as zeros.
 
