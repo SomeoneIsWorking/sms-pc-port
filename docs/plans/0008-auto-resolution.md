@@ -34,4 +34,4 @@ mode uses, without the upscaler).
   960 x 792", and picking Auto from 2x resizes to that.
 - 2026-12-15: sent upstream with plan 0005 as chasem-dev/sms-pc-port#432 (branch `pr/auto-resolution-options`,
   the commits cherry-picked onto upstream's main without our records; built there, not run: upstream
-  cannot read the RVZ disc here).
+  cannot read the RVZ disc here). Screenshots: the fork's `pr-432-media` prerelease.
