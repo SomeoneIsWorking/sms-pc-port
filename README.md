@@ -204,6 +204,7 @@ The default keys are laid out for keyboard and mouse, with mouse look on:
 | Ground pound, sidestep (L) | Left Shift |
 | Map (Z) | Tab |
 | Pause (Start) | Enter |
+| Skip a cutscene: a movie, a stage's opening flyover, or one camera shot of a cutscene during play (not a conversation) | A, B or Start (left click, right click, Enter) |
 | D-pad | 1 2 3 4 (up, down, left, right) or keypad 8 2 4 6 |
 | Debug overlay (frame rate, stats, keys) | ` (backtick) |
 | Game and movie speed x1 / x2 / x4 / x10 (overlay open) | F7 |

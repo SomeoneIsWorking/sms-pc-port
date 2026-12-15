@@ -9,7 +9,7 @@ cutscenes skippable.
 
 ## Current focus
 
-Plan 0009: more cutscenes skippable.
+Plan 0010: the Lucent bug report.
 
 ## Capability inventory
 
@@ -24,6 +24,6 @@ Plan 0009: more cutscenes skippable.
 | S007 | Xbox button prompts with Xbox shapes | verified: the default, port-assets art, no launcher (`SMS_WARP=0,0`, talk prompt) | plan 0006 | G001 |
 | S008 | Crisp text at high resolution | verified: the texture pack's 8x font sheets (outline font dropped) | plan 0001, plan 0007 | G001 |
 | S009 | Auto resolution option | verified: follows the window (`SMS_GX_SCALE=auto`, menu Auto) | plan 0008 | G001 |
-| S010 | More cutscenes skippable | missing | plan 0009 | G001 |
+| S010 | More cutscenes skippable | verified: camera shots during play (`tools/regress/demo_skip.py`) | plan 0009 | G001 |
 | S011 | In-game bug report (Lucent) | missing | plan 0010 | G001 |
 | S012 | Works fully without SMS Launcher | missing | plan 0012 | G001 |
