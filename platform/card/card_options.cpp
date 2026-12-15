@@ -9,9 +9,9 @@
 namespace port::card {
 namespace {
 
-// Retail's behaviour unless settings.txt, the environment or the menu says otherwise.
-inline constexpr bool kDefaultPrompts = true;
-inline constexpr bool kDefaultInstant = false;
+// No questions and no waits unless settings.txt, the environment or the menu says otherwise.
+inline constexpr bool kDefaultPrompts = false;
+inline constexpr bool kDefaultInstant = true;
 
 class Options {
 public:

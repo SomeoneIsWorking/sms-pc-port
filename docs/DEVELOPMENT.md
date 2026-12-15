@@ -293,8 +293,8 @@ The everyday options are in the [README](../README.md#options); this is the full
 | `SMS_ARCH=32\|64` | which build `build.sh` and `run.sh` use (see [BUILD.md](../BUILD.md)) |
 | `SMS_DISC_IMAGE`, `SMS_DISC_ROOT` | game source (image file, or extracted `files/` folder); either, or a disc argument, overrides files bundled into the executable |
 | `SMS_SAVE_DIR` | memory card directory |
-| `SMS_CARD_PROMPTS=0\|1` | `card_prompts`: ask before making the save file and say "File created." (on by default) |
-| `SMS_INSTANT_SAVES=0\|1` | `instant_saves`: Saved as soon as the card is written, without the game's fixed wait (off by default) |
+| `SMS_CARD_PROMPTS=0\|1` | `card_prompts`: ask before making the save file and say "File created." (off by default) |
+| `SMS_INSTANT_SAVES=0\|1` | `instant_saves`: Saved as soon as the card is written, without the game's fixed wait (on by default) |
 | `SMS_SAVE_STATE_DIR` | save state directory (default: `savestates` beside the memory card directory; [SAVE-STATES.md](SAVE-STATES.md)) |
 | `SMS_HEADLESS=1` / `--headless` | no window (offscreen EGL; Linux only) |
 | `SMS_BINDINGS` | key bindings file (default `./bindings.txt`, then `../../bindings.txt` when started from `build/<os>-<arch>/`) |

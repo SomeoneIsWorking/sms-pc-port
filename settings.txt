@@ -118,11 +118,11 @@ frame_rate = 60
 # settings' Save Prompts). On by default.
 # auto_save = on
 # Ask before making the save file on the memory card, and say "File created."
-# Off makes it without asking. On by default, as the game always has.
-# card_prompts = on
+# Off by default: it is made without asking.
+# card_prompts = off
 # Show Saved as soon as the save is written, without the game's fixed wait.
-# Off by default.
-# instant_saves = off
+# On by default.
+# instant_saves = on
 # The radar at the HUD's top right: the stage close around Mario, north up,
 # with an arrow for the way he faces and the stage's Shines and blue coins.
 # Its maps are in assets/maps (tools/radar/gen_maps.py makes them from the

@@ -9,9 +9,9 @@
 extern "C" {
 #endif
 
-// 1: TCardLoad and TCardSave ask before making the save file and say "File created.", as retail.
+// 1: TCardLoad and TCardSave ask before making the save file and say "File created.", as retail (off by default).
 int port_card_prompts(void);
-// 1: TCardSave shows Saved as soon as the card is written, without retail's 300-frame hold.
+// 1: TCardSave shows Saved as soon as the card is written, without retail's 300-frame hold (on by default).
 int port_instant_saves(void);
 
 #ifdef __cplusplus

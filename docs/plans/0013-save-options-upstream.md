@@ -36,3 +36,6 @@ reading the code first.
   to create a file...", "Creating file..." and "File created."; `=0` on "Select data." with the
   file made. Plaza pause Save with `SMS_AUTO_SAVE=0 SMS_CARD_PROMPTS=0` (`scratch/p0013/instant-*`):
   `SMS_INSTANT_SAVES=0` holds "Saving file..." about 140 frames, `=1` shows "Save complete." within 40.
+- 2026-12-15: this fork's defaults are Memory Card Prompts off and Instant Saves on (Auto Save was
+  already on); the plaza's settings menu, Gameplay page, shows Auto Save On, Memory Card Prompts
+  Off, Instant Saves On (`scratch/p0013/menu`).
