@@ -35,3 +35,7 @@ mode uses, without the upscaler).
 - 2026-12-15: sent upstream with plan 0005 as chasem-dev/sms-pc-port#432 (branch `pr/auto-resolution-options`,
   the commits cherry-picked onto upstream's main without our records; built there, not run: upstream
   cannot read the RVZ disc here). Screenshots: the fork's `pr-432-media` prerelease.
+- 2026-12-15 (Fedora desktop, KDE at 250%): the user asked that a scaled desktop not hand the game a
+  lower resolution. A 960x720 window drew at 960x720 (scale 1.5) because sdl2-compat 2.32.74 sets
+  `SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1` at `SDL_Init`; gx_platform.cpp `openWindow` now sets it to 0 at
+  override priority, and the same window draws at 2400x1800 (scale 3.75). Fullscreen: 3840x2160, 4.50.

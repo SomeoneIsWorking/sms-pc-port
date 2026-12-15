@@ -536,6 +536,8 @@ bool openWindow(float scale, bool vulkan) {
 #ifdef SDL_HINT_WINDOWS_DPI_SCALING
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_SCALING, "1");
 #endif
+    // Real pixels on a scaled Wayland desktop; sdl2-compat 2.32.74 forces 1 at SDL_Init unless overridden.
+    SDL_SetHintWithPriority("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "0", SDL_HINT_OVERRIDE);
     s_windowFailure = WF_NONE;
     s_videoDriver[0] = 0;
     // GameCube adapters: SDL's HIDAPI driver turns each plugged port into a
