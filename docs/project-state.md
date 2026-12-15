@@ -9,7 +9,7 @@ cutscenes skippable.
 
 ## Current focus
 
-Plan 0005: Options as a pause menu item.
+Plan 0006: Xbox button prompts with Xbox shapes.
 
 ## Capability inventory
 
@@ -20,7 +20,7 @@ Plan 0005: Options as a pause menu item.
 | S003 | No memory card prompts | verified | plan 0002 | G001 |
 | S004 | Memory card operations are instant | verified | plan 0003 | G001 |
 | S005 | Save prompts replaced by auto save without pausing, with a saving icon | verified | plan 0004 | G001 |
-| S006 | Options is an item of the pause menu | missing: opened by Y | plan 0005 | G001 |
+| S006 | Options is an item of the pause menu | verified | plan 0005 | G001 |
 | S007 | Xbox button prompts with Xbox shapes | partial: `button_prompts = xbox` exists, default gamecube | plan 0006 | G001 |
 | S008 | Text drawn from a scalable outline font | missing | plan 0007 | G001 |
 | S009 | Auto resolution option | missing | plan 0008 | G001 |

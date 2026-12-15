@@ -1,4 +1,9 @@
-// Port: the picture of the pause menu's QUIT GAME item (port_pause_item_art.h).
+// Port: the pictures of the pause menu's OPTIONS and QUIT GAME items
+// (port_pause_item_art.h).
+//
+// OPTIONS is the file select's OPTIONS word (option.szs), restyled as QUIT is
+// below where it stands for QUIT GAME: the pack's picture of it when the pack
+// has one, else the disc's.
 //
 // The menu's items are pictures of their words (pause_tx_1 to 3 in game_6:
 // CONTINUE, SAVE, EXIT AREA), so this one is a picture too, made from the
@@ -282,8 +287,9 @@ int composeQuitGame(Ink& word, const Letters& in)
 	return x - kGap * s + kPad * s;
 }
 
-// The file select's QUIT, whatever its language: all its letters, narrowed.
-int composeQuit(Ink& word, const Ink& quit, int scale)
+// A file select word (QUIT, OPTIONS), whatever its language: all its
+// letters, narrowed.
+int composeFileSelectWord(Ink& word, const Ink& quit, int scale)
 {
 	// a pack's upscale leaves a faint haze around the letters
 	const float faint = scale > 1 ? 0.02f : 0.0f;
@@ -498,18 +504,24 @@ struct Art {
 	const ResTIMG* timg;
 	int layoutW;
 };
-Art sArt[2]; // at the disc's size, and at a pack's
+Art sArt[PAUSE_ITEM_ART_COUNT][2]; // at the disc's size, and at a pack's
 
-const ResTIMG* make(bool pack, int* layoutW)
+const char* const kItemName[PAUSE_ITEM_ART_COUNT] = { "OPTIONS", "QUIT GAME" };
+
+const ResTIMG* make(PauseItemArtKind kind, bool pack, int* layoutW)
 {
+	const bool quitGame = kind == PAUSE_ITEM_QUIT_GAME;
 	const ResTIMG* like = nullptr;
 	const Source tx1 = gamePicture("pause_tx_1", nullptr), tx3 = gamePicture("pause_tx_3", &like);
 	unsigned quitSize = 0, monoSize = 0;
-	u8* quitFile = (u8*)port_disc_archive_file("/data/option.szs", "select_quit.bti", &quitSize);
+	// `quit` is the file select's word the item is made from (QUIT, or OPTIONS)
+	u8* quitFile = (u8*)port_disc_archive_file("/data/option.szs", quitGame ? "select_quit.bti" : "select_options.bti",
+	                                           &quitSize);
 	u8* monoFile = (u8*)port_disc_archive_file("/data/option.szs", "select_mono.bti", &monoSize);
 	const Source quit = discPicture(quitFile, quitSize), mono = discPicture(monoFile, monoSize);
-	const bool us = isUS(tx1, 96, 0x64F46869u) && isUS(tx3, 100, 0x7BAC9E8Bu) && isUS(quit, 68, 0x932BE423u)
-	                && isUS(mono, 72, 0xC51053BEu);
+	// QUIT GAME is put together from the US disc's letters (composeQuitGame)
+	const bool us = quitGame && isUS(tx1, 96, 0x64F46869u) && isUS(tx3, 100, 0x7BAC9E8Bu)
+	                && isUS(quit, 68, 0x932BE423u) && isUS(mono, 72, 0xC51053BEu);
 
 	Letters in;
 	memset(&in, 0, sizeof in);
@@ -537,7 +549,7 @@ const ResTIMG* make(bool pack, int* layoutW)
 	int w         = 0;
 	float outline = 0.0f;
 	if (ok && like && inkNew(word, kMaxW * in.scale, kH * in.scale)) {
-		w = us ? composeQuitGame(word, in) : composeQuit(word, in.quit, in.scale);
+		w = us ? composeQuitGame(word, in) : composeFileSelectWord(word, in.quit, in.scale);
 		if (w > 0 && w <= word.w) {
 			// as wide as the word
 			Ink tight;
@@ -558,7 +570,10 @@ const ResTIMG* make(bool pack, int* layoutW)
 	free(quitFile);
 	free(monoFile);
 	*layoutW = art ? w / in.scale : 0;
-	if (!art) {
+	if (!art && !quitGame)
+		OSReport("[pause] OPTIONS: the file select's OPTIONS %s, letters %s, EXIT AREA's picture %s\n",
+		         quit.img ? "found" : "missing", ok ? "read" : "not read", like ? "found" : "missing");
+	if (!art && quitGame) {
 		OSReport("[pause] QUIT GAME: the disc's letters not usable (menu words %s%s, file select's QUIT %s, MONO %s, "
 		         "letters %s, EXIT AREA's picture %s): its own letters\n",
 		         tx1.img ? "CONTINUE" : "no CONTINUE", tx3.img ? " EXIT AREA" : " no EXIT AREA",
@@ -571,12 +586,13 @@ const ResTIMG* make(bool pack, int* layoutW)
 		in.scale = kFallbackScale;
 		outline  = kOutline * kFallbackScale;
 	}
-	const bool font = art && !us && w == kFallbackW * kFallbackScale;
-	OSReport("[pause] QUIT GAME item: %s, %d x %d, outline %.2f%s\n",
+	const bool font = art && quitGame && !us && w == kFallbackW * kFallbackScale;
+	OSReport("[pause] %s item: %s, %d x %d, outline %.2f%s\n", kItemName[kind],
 	         !art             ? "no picture"
 	         : font           ? "QUIT GAME (in the Super Mario 256 font)"
 	         : us             ? "QUIT GAME"
-	                          : "the file select's QUIT",
+	         : quitGame       ? "the file select's QUIT"
+	                          : "the file select's OPTIONS",
 	         w, kH * in.scale, outline, art && in.scale > 1 && !font ? " (from the texture pack's)" : "");
 	return art;
 }
@@ -590,15 +606,15 @@ bool packHasLetters()
 
 } // namespace
 
-const ResTIMG* PauseQuitArt(int* layoutWidth)
+const ResTIMG* PauseItemArt(PauseItemArtKind kind, int* layoutWidth)
 {
 	// the pack's when it has the letters (and made from them), else the disc's
 	bool pack = packHasLetters();
 	for (int i = 0; i < 2; i++, pack = false) {
-		Art& a = sArt[pack ? 1 : 0];
+		Art& a = sArt[kind][pack ? 1 : 0];
 		if (!a.tried) {
 			a.tried = true;
-			a.timg  = make(pack, &a.layoutW);
+			a.timg  = make(kind, pack, &a.layoutW);
 		}
 		if (a.timg) {
 			*layoutWidth = a.layoutW;
