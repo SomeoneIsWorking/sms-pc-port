@@ -47,7 +47,10 @@ Two ways to end these "the way their natural end ends them":
    (or the next conversation). Every object ends exactly where its own code puts it; one owner for
    every case. It takes the machine's time to run the remaining ticks (not measured yet), not zero.
 
-Choice pending with the user.
+Chosen 2026-12-15 (Fedora desktop): fast-forward. The user asked what happens if a dialog opens and
+Mario never gets control back: the fast-forward also stops as soon as anything waits for the player
+(a conversation or its camera, director modes 1, 2 and 4; a billboard; a save or memory card
+prompt; the pause menu; a movie; a stage change), and after a cap on ticks.
 
 ## Progress
 
