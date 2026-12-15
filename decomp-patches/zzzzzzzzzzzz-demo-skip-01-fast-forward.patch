@@ -1,0 +1,46 @@
+Reason: port: A skips where the player cannot move Mario (a camera shot, Mario's own script, his entry, the stage-clear wait) by running many simulation ticks a frame with no sound effects until he can move or the game waits for the player (src/fast_forward.cpp)
+--- a/src/System/MarDirectorDirect.cpp
++++ b/src/System/MarDirectorDirect.cpp
+@@ -1,6 +1,7 @@
+ #include <System/MarDirector.hpp>
+ #ifdef TARGET_PC
+ #include "port_ext.h"
++#include "port_fast_forward.h"
+ #endif
+ #include <JSystem/JDrama/JDRNameRefGen.hpp>
+ #include <JSystem/JKernel/JKRFileLoader.hpp>
+@@ -113,6 +114,10 @@
+ 	JDrama::TGraphics local_140;
+ 
+ 	u8 prevSeGateMask = SMSGetMSound()->mSeGateMask;
++#ifdef TARGET_PC
++	// port: A skips where Mario cannot be moved, as many ticks a frame (port_fast_forward.h)
++	dt *= port::skip::frameTicks(*this);
++#endif
+ 	unk54 += dt;
+ 
+ 	int i = 0;
+@@ -121,6 +126,11 @@
+ 			++i;
+ 			if (i == 1)
+ 				onFlag(DIRECTOR_FLAG_FIRST_SIMULATION_TICK);
++#ifdef TARGET_PC
++			// port: Mario can be moved again: this tick is the frame's last
++			if (!port::skip::carryOn(*this) && unk54 > 5)
++				unk54 = 5;
++#endif
+ 			unk54 -= 5;
+ 			if (unk54 < 5)
+ 				onFlag(DIRECTOR_FLAG_LAST_SIMULATION_TICK);
+@@ -135,6 +145,11 @@
+ 				blacklistedCues |= CUE_CALC_ANIM;
+ 				seGateMask &= ~MSSeGate_Continuous;
+ 			}
++#ifdef TARGET_PC
++			// port: a skip plays none of the sound effects it passes
++			if (port::skip::active())
++				seGateMask = MSSeGate_None;
++#endif
+ 			SMSGetMSound()->mSeGateMask = seGateMask;
+ 
+ #ifdef TARGET_PC

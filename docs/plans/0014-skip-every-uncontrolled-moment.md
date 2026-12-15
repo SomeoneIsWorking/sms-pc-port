@@ -55,3 +55,17 @@ prompt; the pause menu; a movie; a stage change), and after a cap on ticks.
 ## Progress
 
 - 2026-12-15: recorded.
+- 2026-12-15: measured (plaza, 960x720, presenting every frame): about 16 M instructions and 5.8 ms
+  of the main thread a field, most of it the game's own work rather than sms_gx, so a fast-forward
+  through the presenter alone would be about 3x real time. The director's catch-up loop is used
+  instead: `TMarDirector::direct` multiplies the frame's time, so it runs 16 times the simulation
+  ticks per drawn frame (`src/fast_forward.cpp`, patch `zzzzzzzzzzzz-demo-skip-01`, which replaces
+  plan 0009's shot cut). Starts on A in director states 2, 3, 7, or 4 with a camera shot or Mario
+  in a scripted status (not a billboard, not the title stage); stops at the first tick Mario can
+  move, on a conversation, prompt, pause, map or stage exit, or after two minutes of play. Sound
+  effects are gated off while it runs.
+- 2026-12-15: Sirena hotel rise (`tools/regress/demo_skip.py`): with A the hotel shot's 1800 ticks
+  ran in 117 game frames and the Shine shot's 720 in 12, and back in play the Shine is landed and
+  collectable (state 0x11, collision on); `--negative` runs both at the game's 4 ticks a frame
+  and the Shine lands the same. Still to show in the game: Shine Get, a stage entry, a lost life,
+  a warp pipe.

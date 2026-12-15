@@ -320,6 +320,8 @@ target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/pause_item_art.cpp ${SMS_PORT_SR
 # The radar, drawn by the HUD the same way (port_radar.h); its stage maps are
 # loaded by sms_gx (gx_radar_maps.cpp).
 target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/radar.cpp)
+# A skips where Mario cannot be moved (port_fast_forward.h).
+target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/fast_forward.cpp)
 # port_include must stay ahead of the game headers: its dolphin/types.h
 # overrides the decomp's (LP64 integer widths, weak AT_ADDRESS globals).
 if(DEFINED SMS_CP932_ROOT)

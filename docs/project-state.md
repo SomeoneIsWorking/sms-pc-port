@@ -9,7 +9,7 @@ cutscenes skippable.
 
 ## Current focus
 
-Issue 0011: Polluted Piranha Plant spit judder.
+Plan 0014: A skips every stretch where Mario cannot be moved (fast-forward).
 
 ## Capability inventory
 
@@ -24,6 +24,6 @@ Issue 0011: Polluted Piranha Plant spit judder.
 | S007 | Xbox button prompts with Xbox shapes | verified: the default, port-assets art, no launcher (`SMS_WARP=0,0`, talk prompt) | plan 0006 | G001 |
 | S008 | Crisp text at high resolution | verified: the texture pack's 8x font sheets (outline font dropped) | plan 0001, plan 0007 | G001 |
 | S009 | Auto resolution option | verified: follows the window (`SMS_GX_SCALE=auto`, menu Auto) | plan 0008 | G001 |
-| S010 | More cutscenes skippable | verified: camera shots during play (`tools/regress/demo_skip.py`) | plan 0009 | G001 |
+| S010 | More cutscenes skippable | partial: A fast-forwards where Mario cannot move; shown on Sirena's hotel rise with its Shine landed (`tools/regress/demo_skip.py`); Shine Get, entries, lost lives and warps not yet shown | plan 0009, plan 0014 | G001 |
 | S011 | In-game bug report (Lucent) | verified: B, the form, the report folder and its replay (`tools/regress/bug_report.py`) | plan 0010 | G001 |
 | S012 | Works fully without SMS Launcher | missing | plan 0012 | G001 |

@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Check that A skips a cutscene's camera shot during play (demo-skip-01).
+"""Check that A skips a cutscene during play by fast-forwarding it (demo-skip-01, src/fast_forward.cpp).
 
 Run from the port checkout; --disc accepts a GMSE01 image (ISO or RVZ) or an
 extracted files folder. Inside gdb, this script warps to Sirena Beach episode
 1 and starts the hotel's rise the way the Phantamanta's defeat does
 (TMapEventSirenaSink::unk64): a camera shot of the hotel rising, then one of
 its Shine appearing. A is pressed every 40 fields (SMS_AUTOPRESS, the
-player's input path). Each shot the director ends (TMarDirector::
-updateGameMode in mode 3) is reported with the frames its camera still had
-to run; a shot ended with frames left was skipped. The check passes when a
-shot is skipped and the director is back in play (mode 0) afterwards. Each
-report names the director's frame count (TMarDirector::unk5C).
+player's input path). For each shot the director runs (TMarDirector::
+updateGameMode in mode 3) it reports the simulation ticks it took
+(TMarDirector::unk5C) and the game frames it took (TMarDirector::direct calls). A skipped
+shot still runs every tick to its natural end, in far fewer frames. The check
+passes when a shot ran at least 8 ticks a game frame (the game itself runs at
+most 4: 30 fps, a frame's time of 20 at 5 a tick), the director is back in play
+(mode 0) afterwards, and the hotel's Shine (taken from TShine::
+appearWithTimeCallback) has landed: collectable (STATE_UNK11) with collision
+on, as at the natural end of its flight.
 
---negative presses nothing: every shot must then run to its end (this checks
-that the check can fail). Prints "demo skip: PASS" or "demo skip: FAIL".
+--negative presses nothing: every shot must then run at the game's own rate (this checks that the check can fail). Prints "demo skip: PASS" or
+"demo skip: FAIL".
 """
 import os
 
@@ -23,11 +27,16 @@ except ImportError:
     gdb = None
 
 MODE_PLAY, MODE_CAMERA_DEMO = 0, 3
+SHINE_LANDED = 0x11  # TShine::STATE_UNK11
+HIT_FLAG_NO_COLLISION = 0x1
+# twice the most simulation ticks a game frame runs without a skip (4, at 30 fps)
+FAST_TICKS_PER_FRAME = 8
 
 
 def install_breakpoints():
     negative = os.environ.get('DEMO_SKIP_NEGATIVE') == '1'
-    state = dict(visits=0, mode=None, shot=None, rest=None, ends=[], back_in_play=False, done=False, after=0)
+    state = dict(visits=0, mode=None, shot=None, rest=None, ends=[], back_in_play=False, done=False, after=0,
+                 start=0, frames=0, copies=0, shine=None)
 
     def report(message):
         print('demo skip: ' + message, flush=True)
@@ -51,28 +60,49 @@ def install_breakpoints():
                 return state['after'] >= 60
             mode = int(value('this->unk124'))
             shot = int(value('this->unk24D'))
-            if mode == MODE_CAMERA_DEMO:
-                if state['mode'] == MODE_CAMERA_DEMO and shot != state['shot']:
-                    state['ends'].append(state['rest'])
-                    report('shot %d ended with %d frames left at director frame %d' %
-                           (state['shot'], state['rest'], int(value('this->unk5C'))))
-                state['rest'] = int(value('gpCamera->mCameraDemo->mRemainingFrames'))
-            elif state['mode'] == MODE_CAMERA_DEMO:
-                state['ends'].append(state['rest'])
-                report('shot %d ended with %d frames left at director frame %d; back to mode %d' %
-                       (state['shot'], state['rest'], int(value('this->unk5C')), mode))
+            ticks = int(value('this->unk5C'))
+            frame = state['copies']
+            ended = state['mode'] == MODE_CAMERA_DEMO and (mode != MODE_CAMERA_DEMO or shot != state['shot'])
+            if ended:
+                spent, drawn = ticks - state['start'], frame - state['frames']
+                state['ends'].append((spent, drawn))
+                report('shot %d ran %d ticks in %d frames (%d frames left on its camera); now mode %d' %
+                       (state['shot'], spent, drawn, state['rest'], mode))
                 state['back_in_play'] = mode == MODE_PLAY
+            if mode == MODE_CAMERA_DEMO:
+                if state['mode'] != MODE_CAMERA_DEMO or shot != state['shot']:
+                    state['start'], state['frames'] = ticks, frame
+                state['rest'] = int(value('gpCamera->mCameraDemo->mRemainingFrames'))
             state['mode'], state['shot'] = mode, shot
-            if state['back_in_play'] and len(state['ends']) >= 1:
-                skipped = [r for r in state['ends'] if r > 0]
-                ok = (not skipped) if negative else bool(skipped)
-                report('%s%s: %d shot(s), %d skipped' % ('PASS' if ok else 'FAIL',
-                                                         ' (negative)' if negative else '',
-                                                         len(state['ends']), len(skipped)))
+            if state['back_in_play'] and state['ends']:
+                fast = [e for e in state['ends'] if e[1] and e[0] >= FAST_TICKS_PER_FRAME * e[1]]
+                landed = False
+                if state['shine'] is not None:
+                    shine = '((TShine*)%d)' % state['shine']
+                    shine_state = int(value(shine + '->mState'))
+                    solid = not (int(value(shine + '->mHitFlags')) & HIT_FLAG_NO_COLLISION)
+                    landed = shine_state == SHINE_LANDED and solid
+                    report('the Shine is in state 0x%x, collision %s' % (shine_state, 'on' if solid else 'off'))
+                ok = ((not fast) if negative else bool(fast)) and landed
+                report('%s%s: %d shot(s), %d fast-forwarded' % ('PASS' if ok else 'FAIL',
+                                                                ' (negative)' if negative else '',
+                                                                len(state['ends']), len(fast)))
                 state['done'] = True
             return False
 
+    class ShineFlight(gdb.Breakpoint):
+        def stop(self):
+            state['shine'] = int(value('param_1'))
+            return False
+
+    class Copy(gdb.Breakpoint):
+        def stop(self):
+            state['copies'] += 1
+            return False
+
     Watch('TMapEventSirenaSink::watch', internal=True)
+    Copy('TMarDirector::direct', internal=True)
+    ShineFlight('TShine::appearWithTimeCallback', internal=True)
     Mode('TMarDirector::updateGameMode', internal=True)
 
 
@@ -84,7 +114,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disc', help='GMSE01 image or extracted files folder')
     parser.add_argument('--build', default='build/linux-64')
-    parser.add_argument('--negative', action='store_true', help='press nothing; expects no shot skipped')
+    parser.add_argument('--negative', action='store_true', help='press nothing; expects no shot fast-forwarded')
     parser.add_argument('--work', default='scratch/demo-skip')
     parser.add_argument('--shots', help='SMS_SHOTS fields to capture (XFB, into --work)')
     parser.add_argument('--timeout', type=int, default=400)
