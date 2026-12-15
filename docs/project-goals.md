@@ -14,7 +14,7 @@ Success conditions:
 - No memory card prompt or wait appears anywhere in normal play; saving happens by itself.
 - Settings are an item of the pause menu.
 - Button prompts show Xbox buttons in their Xbox shapes.
-- Text is crisp at any resolution.
+- Text is crisp at high resolution (the texture pack's font).
 - Resolution can follow the window by itself.
 - Cutscenes can be skipped as the in-game ones can.
 - Every feature works from the port alone, without SMS Launcher (plan 0012).
