@@ -1,7 +1,7 @@
 ---
 id: 0008
 title: Auto resolution option
-status: planned
+status: done
 created: 2026-12-15
 ---
 
@@ -15,8 +15,20 @@ Add an "Auto" resolution option.
 
 ## Design
 
-To be written after reading the owning code.
+The internal resolution (the EFB scale, platform/gx) gains an Auto value: the scale that makes the
+picture as wide in pixels as it is on screen (gx_resolution_fit.cpp, the same fit FSR 1's Native
+mode uses, without the upscaler).
+
+- `resolution = auto` in settings.txt (`SMS_GX_SCALE=auto`) starts with it, from the window's or
+  the fullscreen display's size.
+- The settings menu's Resolution lists Auto first; picking it applies the window's fit at once.
+- While on, the scale follows the window: once a new drawable size (or picture shape) has held for
+  ten presents, the renderer is resized to it. A scale that does not fit in video memory is not
+  retried at that size.
+- FSR 1 and NIS keep setting the scale from their mode; Auto resumes when they are turned off.
 
 ## Progress
 
-- none yet
+- Done: a 960x720 window starts at 1.5x; resized to 1920x1080 it goes to 2.25x, to 800x600 to
+  1.25x (`SDL_VIDEODRIVER=x11`, `xdotool windowsize`); the Graphics page shows Auto and "Drawing at
+  960 x 792", and picking Auto from 2x resizes to that.

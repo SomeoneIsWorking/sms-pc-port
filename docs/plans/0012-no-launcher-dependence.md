@@ -23,7 +23,8 @@ source for it. Known so far (from `git grep -i launcher`):
 - Button prompt pictures (`SMS_BUTTON_PROMPT_DIR`): drawn by the launcher. Xbox ones now come from
   port-assets (plan 0006); PlayStation, Steam Deck, Nintendo and keyboard still need the folder.
 - Settings saved from the in-game menu: written only to the file `SMS_SETTINGS_SAVE` names, which
-  the launcher sets.
+  the launcher sets. Without the launcher, menu changes are lost when the game closes
+  (platform/misc/port_settings.cpp `save`).
 - HD movie patches: installed by the launcher from the player's disc.
 - Discord Rich Presence (`SMS_PRESENCE`): printed for the launcher to forward.
 - Multiplayer host/join: the launcher's button, otherwise environment variables only.
