@@ -2,7 +2,7 @@
 
 Saves by itself where the game would ask the player to save: after a Shine, a blue coin, a nozzle's box opened for good, and Yoshi hatched, and for the pause menu's Save and the ending's Save? prompt.
 The stage goes on without the prompt. While it saves, a Shine turns at the bottom left of the game's picture. Then it stops beside "Saved", the save sound from the game's own prompt plays, and the panel fades out.
-It's on unless `SMS_AUTO_SAVE=0` (`auto_save = off` in settings.txt), as in SMS Launcher (Settings → Gameplay → Auto Save).
+It's on unless `SMS_AUTO_SAVE=0` (`auto_save = off` in settings.txt), as in SMS Launcher (Settings → Gameplay → Auto Save) and the game's own settings menu (Gameplay → Auto Save, from the next prompt).
 
 | Variable | What it does |
 | --- | --- |
@@ -12,7 +12,7 @@ It's on unless `SMS_AUTO_SAVE=0` (`auto_save = off` in settings.txt), as in SMS 
 
 It saves the way the prompt's Save does (`TCardSave`). First it reads the card's slots. Then it writes the file's slot (`TFlagManager::save`), marks the flags as saved (`saveSuccess`), and writes the options block.
 It saves only over the file's own last save or an empty slot.
-Anything the prompt has to ask the player about is left to the prompt, which opens as usual: no card, a slot another game has saved over since, or a damaged file. With no save file on the card yet, the prompt makes it without asking (`zzzzzzzzzzz-card-01`) and asks auto save again, which then saves.
+Anything the prompt has to ask the player about is left to the prompt, which opens as usual: no card, a slot another game has saved over since, or a damaged file. With no save file on the card yet, the prompt makes it (without asking when `card_prompts` is off, `zzzzzzzzzzz-card-01`) and asks auto save again, which then saves.
 
 The card's commands run on its own thread, which has a higher priority than the game's (`TCardManager`, priority 14), so each command is done by the time the call that asks for it returns. A save takes a moment of one frame, and its outcome is known before the game decides whether to open the prompt.
 If the card is ever still busy, the save carries on over the next frames. If it then fails, the panel says the game couldn't save, and auto save stays off until the game restarts, so the next prompt asks.

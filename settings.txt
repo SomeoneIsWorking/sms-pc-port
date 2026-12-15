@@ -117,6 +117,12 @@ frame_rate = 60
 # opens the prompt; so does a game over. Super Mario Eclipse has its own (its
 # settings' Save Prompts). On by default.
 # auto_save = on
+# Ask before making the save file on the memory card, and say "File created."
+# Off makes it without asking. On by default, as the game always has.
+# card_prompts = on
+# Show Saved as soon as the save is written, without the game's fixed wait.
+# Off by default.
+# instant_saves = off
 # The radar at the HUD's top right: the stage close around Mario, north up,
 # with an arrow for the way he faces and the stage's Shines and blue coins.
 # Its maps are in assets/maps (tools/radar/gen_maps.py makes them from the

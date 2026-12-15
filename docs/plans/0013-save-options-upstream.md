@@ -31,3 +31,8 @@ reading the code first.
 - 2026-12-15: blue coin checked statically: `TMarDirector::fireGetBlueCoin` sets the save-pending
   flag with kind 1, and `zzzzz-ext-09` asks `savePrompt(1)` before the prompt opens, which auto save
   takes; without a save file the prompt makes it (card-01) and asks auto save again.
+- 2026-12-15: options in (`platform/card/card_options.cpp`, Auto Save's row in ext/autosave).
+  Empty card, file select (`scratch/p0013/prompts-*`): `SMS_CARD_PROMPTS=1` opens on "Do you want
+  to create a file...", "Creating file..." and "File created."; `=0` on "Select data." with the
+  file made. Plaza pause Save with `SMS_AUTO_SAVE=0 SMS_CARD_PROMPTS=0` (`scratch/p0013/instant-*`):
+  `SMS_INSTANT_SAVES=0` holds "Saving file..." about 140 frames, `=1` shows "Save complete." within 40.
