@@ -216,6 +216,12 @@ void platformRequestRawMouse(bool on);
 // now (0 without a window).
 int platformFsrModeAtStart();
 float platformFsrScale(int mode);
+// The internal resolution that draws the picture at 1/ratio of its width on screen (outW x outH
+// pixels); the picture is as wide as that, or as its height allows at the game's shape unless it is
+// stretched (gx_resolution_fit.cpp). Its width on screen goes to *picWidth when asked.
+float fitScale(float ratio, float outW, float outH, bool stretch, float* picWidth);
+// FSR 1 or NIS (PostSettings::filter 3 or 4): the upscaler's mode sets the internal resolution.
+bool upscalingFilter(int filter);
 // adds a primitive; vertices already decoded
 // Packed vertex formats: a vertex holds only the attributes its GX vertex
 // descriptor enables (position always); see vtxFmtLayout in gx_fifo.cpp.
