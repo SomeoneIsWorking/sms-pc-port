@@ -170,10 +170,10 @@ if [[ -n "$disc" ]]; then
   fi
 fi
 
-# Skip `git submodule` when decomp, sdk (the mod SDK) and zstd are already at their
+# Skip `git submodule` when decomp, sdk (the mod SDK), zstd and port-assets are already at their
 # commits: older Git for Windows runs it as a shell script whose forks can
 # fail (e.g. Windows 7).
-for sub in decomp sdk zstd; do
+for sub in decomp sdk zstd port-assets; do
   [[ "$(git -C "$sub" rev-parse HEAD 2>/dev/null)" == "$(git rev-parse ":$sub")" ]] || git submodule update --init "$sub"
 done
 cmake -S . -B "$bdir" ${cmake_args[@]+"${cmake_args[@]}"} \

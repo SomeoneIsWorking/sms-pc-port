@@ -20,8 +20,8 @@ files, pictures, settings or setup. The launcher may stay an optional convenienc
 Audit each place the port takes something only the launcher provides, and give the port its own
 source for it. Known so far (from `git grep -i launcher`):
 
-- Button prompt pictures (`SMS_BUTTON_PROMPT_DIR`): drawn by the launcher; plan 0006 draws them in
-  the port.
+- Button prompt pictures (`SMS_BUTTON_PROMPT_DIR`): drawn by the launcher. Xbox ones now come from
+  port-assets (plan 0006); PlayStation, Steam Deck, Nintendo and keyboard still need the folder.
 - Settings saved from the in-game menu: written only to the file `SMS_SETTINGS_SAVE` names, which
   the launcher sets.
 - HD movie patches: installed by the launcher from the player's disc.
@@ -33,4 +33,4 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
 
 ## Progress
 
-- none yet
+- Xbox prompts need no launcher (plan 0006).

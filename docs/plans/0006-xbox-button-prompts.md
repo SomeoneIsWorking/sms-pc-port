@@ -1,7 +1,7 @@
 ---
 id: 0006
 title: Xbox button prompts with Xbox shapes
-status: planned
+status: done
 created: 2026-12-15
 ---
 
@@ -15,8 +15,24 @@ Button prompts show Xbox buttons, drawn in the Xbox buttons' shapes.
 
 ## Design
 
-To be written after reading the owning code.
+The port already had an Xbox prompt style (platform/gx/src/gx_prompts.cpp), but its pictures came
+only from `SMS_BUTTON_PROMPT_DIR`, which SMS Launcher fills; without the launcher nothing showed
+(plan 0012). The pictures now come from the shared port-assets repo's `gamepad-xbox360` SVGs (the
+`port-assets/` submodule), embedded at build time (platform/gx/CMakeLists.txt) and rasterised with
+nanosvg (platform/gx/src/gx_prompt_art.cpp).
+
+- A, B, X, Y: green, red, blue and yellow discs with white round-stroke letters.
+- Z: the right bumper (RB); L and R: the triggers (LT, RT); the C-stick: the right stick (RS).
+- A picture folder, when set, still replaces them.
+- Xbox is the default style; the settings menu's Button Prompts option is always shown.
+- The pause menu's save state hint keeps writing its buttons as text (LB + RB) unless the folder
+  holds their pictures.
+
+On 2026-12-15 (Fedora desktop) the user liked the stroke-lettered drawings first made for this
+plan better than port-assets' set, and pointed at port-assets as the home for such art; the
+drawings moved there (port-assets 725a1a2) instead of staying in the port.
 
 ## Progress
 
-- none yet
+- Xbox pictures from port-assets, the Xbox default: the airstrip's talk prompt (`SMS_WARP=0,0`,
+  field 1100) shows the port-assets B where the GameCube style shows the game's own.

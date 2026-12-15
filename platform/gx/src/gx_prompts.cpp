@@ -1,7 +1,7 @@
 // Button prompts for other controllers: the system font's eight button glyphs
 // (A B X Y Z L R and the C-stick) drawn as the buttons of the controller being
-// used. SMS_BUTTON_PROMPTS picks the style: gamecube (the game's own glyphs,
-// the default), xbox, playstation, steamdeck, nintendo, keyboard, or auto,
+// used. SMS_BUTTON_PROMPTS picks the style: xbox (the default), gamecube (the
+// game's own glyphs), playstation, steamdeck, nintendo, keyboard, or auto,
 // which follows the last device used (keyboard and mouse, or the controller
 // type SDL reports). With auto, SMS_BUTTON_PROMPT_PAD (gamecube, xbox,
 // playstation, steamdeck or nintendo) picks how every controller's prompts
@@ -13,8 +13,9 @@
 // printed like Nintendo's (A right, B bottom, X top, Y left), as some
 // controllers that SDL reads as an Xbox pad are: their A and B, and X and Y,
 // are swapped as they are read (gx_platform.cpp), and match shows Nintendo
-// prompts for them too. The glyph images come
-// from SMS_BUTTON_PROMPT_DIR/<style>.png: eight 64x64 cells in a row, in the
+// prompts for them too. The Xbox images are port-assets' SVGs (gx_prompt_art.cpp).
+// SMS_BUTTON_PROMPT_DIR/<style>.png, when it holds one, replaces a style's:
+// eight 64x64 cells in a row, in the
 // order A B X Y Z L R C, then (from newer launchers) the one or two keys or
 // buttons of SAVE_STATE, which the pause menu's save state hint draws in the
 // style of the device in use, whatever the prompt setting. SMS Launcher draws
@@ -59,7 +60,7 @@ struct Atlas {
 };
 
 bool s_inited, s_auto;
-int s_fixed = S_GAMECUBE;
+int s_fixed = S_XBOX;
 // auto's style for every controller, or -1 to match the controller's kind
 int s_pad = -1;
 std::string s_dir;
@@ -99,42 +100,59 @@ void toGxRgba8(const uint8_t* rgba, int stride, uint8_t* out) {
         }
 }
 
+// Keeps n cells of row-major RGBA (64x64 each, `stride` bytes a row) as the
+// style's atlas, in both layouts.
+bool keepCells(Atlas& a, const uint8_t* px, int stride, int n, const char* what) {
+    const size_t cellBytes = kCell * kCell * 4;
+    uint8_t* low = (uint8_t*)port_low_alloc(cellBytes * n);
+    if (!low) {
+        gx::logmsg("button prompts: no memory below 4 GiB for %s", what);
+        return false;
+    }
+    a.cells = n;
+    for (int i = 0; i < n; i++) {
+        a.tex[i] = low + i * cellBytes;
+        toGxRgba8(px + i * kCell * 4, stride, a.tex[i]);
+        a.rgba[i].resize(cellBytes);
+        for (int y = 0; y < kCell; y++)
+            memcpy(&a.rgba[i][y * kCell * 4], px + y * stride + i * kCell * 4, kCell * 4);
+    }
+    a.ok = true;
+    return true;
+}
+
+// The style's pictures from SMS_BUTTON_PROMPT_DIR, or else the port's own
+// (port-assets' SVGs, gx_prompt_art.cpp), which Xbox has; null when there are none.
 const Atlas* atlas(int style) {
     Atlas& a = s_atlas[style];
     if (a.tried) return a.ok ? &a : nullptr;
     a.tried = true;
-    if (s_dir.empty()) return nullptr;
-    const std::string path = s_dir + "/" + kStyleNames[style] + ".png";
+    const std::string path = s_dir.empty() ? std::string() : s_dir + "/" + kStyleNames[style] + ".png";
     int w = 0, h = 0, n = 0;
-    uint8_t* px = stbi_load(path.c_str(), &w, &h, &n, 4);
-    if (!px) {
-        gx::logmsg("button prompts: cannot read %s", path.c_str());
-        return nullptr;
-    }
-    if (w < kCell * kGlyphs || h < kCell) {
+    uint8_t* px = path.empty() ? nullptr : stbi_load(path.c_str(), &w, &h, &n, 4);
+    if (!path.empty() && !px) gx::logmsg("button prompts: cannot read %s", path.c_str());
+    if (px && (w < kCell * kGlyphs || h < kCell)) {
         gx::logmsg("button prompts: %s is %dx%d, expected %dx%d", path.c_str(), w, h, kCell * kGlyphs, kCell);
         stbi_image_free(px);
-        return nullptr;
+        px = nullptr;
     }
-    a.cells = w >= kCell * kCells ? kCells : kGlyphs;
-    const size_t cellBytes = kCell * kCell * 4;
-    uint8_t* low = (uint8_t*)port_low_alloc(cellBytes * a.cells);
-    if (!low) {
-        gx::logmsg("button prompts: no memory below 4 GiB for %s", path.c_str());
+    if (px) {
+        keepCells(a, px, w * 4, w >= kCell * kCells ? kCells : kGlyphs, path.c_str());
         stbi_image_free(px);
-        return nullptr;
+        if (a.ok) gx::logmsg("button prompts: loaded %s", path.c_str());
+        return a.ok ? &a : nullptr;
     }
-    for (int i = 0; i < a.cells; i++) {
-        a.tex[i] = low + i * cellBytes;
-        toGxRgba8(px + i * kCell * 4, w * 4, a.tex[i]);
-        a.rgba[i].resize(kCell * kCell * 4);
+    if (style != S_XBOX) return nullptr;
+    std::vector<uint8_t> row(size_t(kCell) * kGlyphs * kCell * 4);
+    std::vector<uint8_t> cell(size_t(kCell) * kCell * 4);
+    for (int g = 0; g < kGlyphs; g++) {
+        if (!gx::drawXboxPrompt(g, kCell, cell.data())) return nullptr;
         for (int y = 0; y < kCell; y++)
-            memcpy(&a.rgba[i][y * kCell * 4], px + y * w * 4 + i * kCell * 4, kCell * 4);
+            memcpy(&row[(size_t(y) * kCell * kGlyphs + g * kCell) * 4], &cell[size_t(y) * kCell * 4], kCell * 4);
     }
-    stbi_image_free(px);
-    a.ok = true;
-    gx::logmsg("button prompts: loaded %s", path.c_str());
-    return &a;
+    keepCells(a, row.data(), kCell * kGlyphs * 4, kGlyphs, "the xbox prompts");
+    if (a.ok) gx::logmsg("button prompts: xbox pictures from port-assets");
+    return a.ok ? &a : nullptr;
 }
 
 // the glyph index for a system-font character code, -1 for other characters
@@ -187,11 +205,6 @@ const uint8_t* promptImage(int glyph, int* style) {
 // next draw. The style is 0 the game's own (GameCube), 1 automatic, then Xbox, PlayStation, Steam
 // Deck, Nintendo and keyboard; the pad is 0 matched to the controller, then GameCube, Xbox,
 // PlayStation, Steam Deck and Nintendo.
-bool promptsAvailable() {
-    init();
-    return !s_dir.empty();
-}
-
 int promptsStyle() {
     init();
     if (s_auto) return 1;

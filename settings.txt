@@ -131,12 +131,13 @@ frame_rate = 60
 # radar_zoom = 2500
 # radar_size = 100
 # radar_place = yield
-# The buttons shown in the game's text and on the FLUDD gauge: gamecube (the
-# game's own), xbox, playstation, steamdeck, nintendo, keyboard, or auto
-# (keyboard and mouse, or the controller in use). Other than gamecube, they need the images
-# in button_prompt_dir (<style>.png: eight 64x64 icons in a row, A B X Y Z L R
-# C-stick), which SMS Launcher draws from your bindings.
-# button_prompts = gamecube
+# The buttons shown in the game's text and on the FLUDD gauge: xbox (the
+# default), gamecube (the game's own), playstation, steamdeck, nintendo,
+# keyboard, or auto (keyboard and mouse, or the controller in use). The game
+# draws the Xbox ones itself; the others need the images in button_prompt_dir
+# (<style>.png: eight 64x64 icons in a row, A B X Y Z L R C-stick), which SMS
+# Launcher draws from your bindings, and which replace the game's Xbox ones.
+# button_prompts = xbox
 # With auto, how every controller's prompts look: xbox, playstation, steamdeck,
 # nintendo or gamecube; match follows the controller.
 # button_prompt_pad = match

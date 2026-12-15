@@ -235,7 +235,6 @@ int highlightsSet(int i) {
 }
 
 // ------------------------------------------------------------------ button prompts
-int promptsAvail() { return promptsAvailable(); }
 int promptStyleCount() { return 7; }
 const char* promptStyleName(int i) {
     static const char* const kNames[] = {"GameCube", "Auto", "Xbox", "PlayStation", "Steam Deck", "Nintendo", "Keyboard"};
@@ -323,10 +322,10 @@ const PortSetting kSettings[] = {
      "How far the brightest parts reach toward the peak. 0 keeps white at paper white.", 0, hdrAvailable,
      highlightsCount, highlightsName, highlightsGet, highlightsSet},
     {"buttonPrompts", PORT_SETTINGS_PAGE_CONTROLS, 30, "Button Prompts",
-     "Which buttons the game's text shows. Auto follows the controller last used.", 0, promptsAvail,
+     "Which buttons the game's text shows. Auto follows the controller last used.", 0, nullptr,
      promptStyleCount, promptStyleName, promptStyleGet, promptStyleSet},
     {"promptPad", PORT_SETTINGS_PAGE_CONTROLS, 40, "Prompt Controller",
-     "With Auto prompts, how every controller's buttons look. Match follows the pad.", 0, promptsAvail,
+     "With Auto prompts, how every controller's buttons look. Match follows the pad.", 0, nullptr,
      promptPadCount, promptPadName, promptPadGet, promptPadSet},
     {"textures", PORT_SETTINGS_PAGE_GRAPHICS, 100, "HD Textures",
      "Replaces the game's textures with the HD pack. Needs a lot of video memory.", 0, texturesAvailable,

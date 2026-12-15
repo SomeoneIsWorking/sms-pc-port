@@ -19,6 +19,7 @@ set(SMS_GX_SOURCES
     src/gx_overlay.cpp
     src/gx_path.cpp
     src/gx_platform.cpp
+    src/gx_prompt_art.cpp
     src/gx_prompts.cpp
     src/gx_radar_maps.cpp
     src/gx_render.cpp
@@ -52,10 +53,27 @@ if(DEFINED SMS_PORT_SRC)
     set(SMS_GX_TYPES_INCLUDE ${SMS_PORT_SRC}/port_include)
 endif()
 
+# The Xbox button prompts: port-assets' gamepad-xbox360 SVGs (the port-assets
+# submodule), embedded in the order of the prompt glyphs A B X Y Z L R C-stick.
+set(SMS_PORT_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../port-assets" CACHE PATH "Path to port-assets")
+set(_prompt_svgs "")
+foreach(_glyph face_a face_b face_x face_y rb lt rt rs)
+    set(_svg "${SMS_PORT_ASSETS_DIR}/sets/gamepad-xbox360/${_glyph}.svg")
+    if(NOT EXISTS "${_svg}")
+        message(FATAL_ERROR "${_svg} is missing: run `git submodule update --init port-assets`")
+    endif()
+    file(READ "${_svg}" _text)
+    string(APPEND _prompt_svgs "R\"svg(${_text})svg\",\n")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_svg}")
+endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc.new" "${_prompt_svgs}")
+configure_file("${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc.new" "${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc" COPYONLY)
+
 add_library(sms_gx STATIC ${SMS_GX_SOURCES} ${SMS_GX_GD_SOURCES})
 target_include_directories(sms_gx
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/port_include ${SMS_GX_TYPES_INCLUDE} ${SMS_GX_DECOMP_INCLUDE}
+    ${CMAKE_CURRENT_BINARY_DIR}
     # port_fpu.h (the SDK's float-to-unsigned conversion, port_cvt_fp2unsigned)
     ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 # macOS has no system GL/glcorearb.h; ship Khronos headers under third_party/.

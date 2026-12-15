@@ -9,3 +9,6 @@
 [submodule "zstd"]
 	path = zstd
 	url = https://github.com/facebook/zstd.git
+[submodule "port-assets"]
+	path = port-assets
+	url = https://github.com/SomeoneIsWorking/port-assets.git

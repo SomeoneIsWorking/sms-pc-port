@@ -248,7 +248,7 @@ The game's only part in it is calling `sms_server_init` first thing (`platform/p
 `build.sh` is a thin wrapper around CMake; this is what it runs (Linux, 32-bit):
 
 ```sh
-git submodule update --init decomp
+git submodule update --init decomp sdk zstd port-assets
 cmake -S . -B build/linux-32 -DSMS_ARCH=32 -DSMS_GX_BUILD_TESTS=OFF
 cmake --build build/linux-32 --target sms --parallel
 ```
