@@ -41,6 +41,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -110,6 +111,13 @@ int g_pending = PORT_SAVESTATE_NONE;
 std::string g_pendingPath;
 std::atomic<int> g_ready(0);
 std::atomic<bool> g_writing(false);
+// SMS_LOAD_STATE (port_savestate_set_ready): read once; cleared once its load is asked for
+bool g_bootLoadRead;
+std::string g_bootLoad;
+// the ready frames it has waited for an exact load: just after a warp the stage's loader threads are
+// still at work, so the threads are not yet as a state saved in play has them
+int g_bootLoadFrames;
+const int kBootLoadFrames = 300;
 std::string g_message;
 double g_messageUntil;
 
@@ -367,23 +375,29 @@ struct Pending {
 
 // Compresses and writes on a thread of its own, so saving costs the game only
 // the copies.
+// Compresses the copies and writes the file.
+bool write_job(Pending* job)
+{
+	std::vector<Chunk> chunks;
+	chunks.swap(job->small);
+	if (!job->mem1.empty()) {
+		chunks.push_back(savestate::make_chunk("MEM1", job->mem1.data(), job->mem1.size(), true));
+		std::vector<uint8_t>().swap(job->mem1);
+		chunks.push_back(savestate::make_chunk("ARAM", job->aram.data(), job->aram.size(), true));
+		std::vector<uint8_t>().swap(job->aram);
+		chunks.push_back(savestate::make_chunk("GLOB", job->globals.data(), job->globals.size(), true));
+		std::vector<uint8_t>().swap(job->globals);
+	}
+	const bool ok = savestate::write_file(job->path, chunks);
+	if (!ok)
+		port_log("[savestate] writing %s failed\n", job->path.c_str());
+	return ok;
+}
+
 void write_in_background(Pending* job)
 {
 	std::thread([job]() {
-		std::vector<Chunk> chunks;
-		chunks.swap(job->small);
-		if (!job->mem1.empty()) {
-			chunks.push_back(savestate::make_chunk("MEM1", job->mem1.data(), job->mem1.size(), true));
-			std::vector<uint8_t>().swap(job->mem1);
-			chunks.push_back(savestate::make_chunk("ARAM", job->aram.data(), job->aram.size(), true));
-			std::vector<uint8_t>().swap(job->aram);
-			chunks.push_back(savestate::make_chunk("GLOB", job->globals.data(), job->globals.size(), true));
-			std::vector<uint8_t>().swap(job->globals);
-		}
-		const bool ok = savestate::write_file(job->path, chunks);
-		set_message(ok ? "State saved" : "Could not save the state");
-		if (!ok)
-			port_log("[savestate] writing %s failed\n", job->path.c_str());
+		set_message(write_job(job) ? "State saved" : "Could not save the state");
 		delete job;
 		g_writing = false;
 	}).detach();
@@ -526,7 +540,24 @@ int port_savestate_take(char* path, int pathLen)
 	return action;
 }
 
-void port_savestate_set_ready(int ready) { g_ready = ready != 0; }
+void port_savestate_set_ready(int ready)
+{
+	g_ready = ready != 0;
+	if (!g_bootLoadRead) {
+		g_bootLoadRead = true;
+		if (const char* path = getenv("SMS_LOAD_STATE"))
+			g_bootLoad = path;
+	}
+	if (!g_ready || g_bootLoad.empty())
+		return;
+	const bool exact = port_savestate_can_load_exact(g_bootLoad.c_str());
+	if (!exact && ++g_bootLoadFrames < kBootLoadFrames)
+		return;
+	port_log("[savestate] SMS_LOAD_STATE: loading %s%s\n", g_bootLoad.c_str(),
+	         exact ? "" : " (it cannot load exactly here)");
+	port_savestate_request_load(g_bootLoad.c_str());
+	g_bootLoad.clear();
+}
 int port_savestate_ready(void) { return g_ready; }
 
 void port_savestate_notify(const char* text) { set_message(text); }
@@ -581,36 +612,12 @@ static bool game_busy(std::string* why = nullptr)
 static int g_busyFrames;
 static const int kBusyFrames = 30;
 
-int port_savestate_save(const PortSaveStatePortable* portable)
+// The state's chunks and copies, for `path`: the game as it is now.
+static Pending* collect_job(const PortSaveStatePortable* portable, const Info& info, const std::string& path)
 {
-	if (g_writing.exchange(true)) {
-		set_message("Still saving the last state");
-		return 0;
-	}
-	std::string why;
-	if (game_busy(&why)) {
-		g_writing = false;
-		if (++g_busyFrames < kBusyFrames) {
-			std::lock_guard<std::mutex> l(g_lock);
-			if (g_pending == PORT_SAVESTATE_NONE)
-				g_pending = PORT_SAVESTATE_SAVE;
-			return 0;
-		}
-		g_busyFrames = 0;
-		// what was busy, in the message too: players report it by screenshot
-		port_log("[savestate] could not save: busy for %d frames (%s)\n", kBusyFrames, why.c_str());
-		set_message(("Could not save the state: the game is busy (" + why + ")").c_str());
-		return 0;
-	}
-	g_busyFrames = 0;
-	const Info info = current_info();
 	const bool exact = info.rangeCount && has_fingerprint();
 	Pending* job = new Pending;
-	job->path = state_dir() + "/" + file_name(*portable, (time_t)info.created) + ".smsstate";
-	// another state this second: keep both
-	for (int n = 2; exists(job->path) && n < 100; n++)
-		job->path = state_dir() + "/" + file_name(*portable, (time_t)info.created) + " (" + std::to_string(n) + ").smsstate";
-
+	job->path = path;
 	const std::string json = metadata(info, *portable, exact);
 	job->small.push_back(savestate::make_chunk("JSON", json.data(), json.size(), false));
 	const std::vector<uint8_t> png = thumbnail();
@@ -635,8 +642,46 @@ int port_savestate_save(const PortSaveStatePortable* portable)
 		}
 	}
 	port_log("[savestate] saving %s (%s)\n", job->path.c_str(), exact ? "exact" : "position only");
-	write_in_background(job);
+	return job;
+}
+
+int port_savestate_save(const PortSaveStatePortable* portable)
+{
+	if (g_writing.exchange(true)) {
+		set_message("Still saving the last state");
+		return 0;
+	}
+	std::string why;
+	if (game_busy(&why)) {
+		g_writing = false;
+		if (++g_busyFrames < kBusyFrames) {
+			std::lock_guard<std::mutex> l(g_lock);
+			if (g_pending == PORT_SAVESTATE_NONE)
+				g_pending = PORT_SAVESTATE_SAVE;
+			return 0;
+		}
+		g_busyFrames = 0;
+		// what was busy, in the message too: players report it by screenshot
+		port_log("[savestate] could not save: busy for %d frames (%s)\n", kBusyFrames, why.c_str());
+		set_message(("Could not save the state: the game is busy (" + why + ")").c_str());
+		return 0;
+	}
+	g_busyFrames = 0;
+	const Info info = current_info();
+	std::string path = state_dir() + "/" + file_name(*portable, (time_t)info.created) + ".smsstate";
+	// another state this second: keep both
+	for (int n = 2; exists(path) && n < 100; n++)
+		path = state_dir() + "/" + file_name(*portable, (time_t)info.created) + " (" + std::to_string(n) + ").smsstate";
+	write_in_background(collect_job(portable, info, path));
 	return 1;
+}
+
+int port_savestate_save_to(const PortSaveStatePortable* portable, const char* path)
+{
+	if (game_busy())
+		return -1;
+	std::unique_ptr<Pending> job(collect_job(portable, current_info(), path));
+	return write_job(job.get()) ? 1 : 0;
 }
 
 int port_savestate_can_load_exact(const char* path)

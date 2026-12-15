@@ -12,6 +12,8 @@
 #include "port_compat.h"
 #include "port_platform.h"
 #include "port_savestate.h"
+#include "port_bug_report.h"
+#include "pad.h"
 #include "port_character.h"
 #include "gc_adapter.h"
 #include "port_setting_list.h"
@@ -25,6 +27,7 @@
 #include <math.h>
 #include <dlfcn.h>
 #include <algorithm>
+#include <string>
 #include <chrono>
 #include <vector>
 
@@ -93,6 +96,7 @@ __attribute__((weak)) int GXPC_ControllerCount(void);
 __attribute__((weak)) int GXPC_ControllerType(int which);
 __attribute__((weak)) int GXPC_MouseCaptured(void);
 __attribute__((weak)) int GXPC_GameInputBlocked(void);
+__attribute__((weak)) void GXPC_InjectTextInput(const char* utf8);
 __attribute__((weak)) int GXPC_SettingsMenuIsOpen(void);
 __attribute__((weak)) int GXPC_RequestQuit(void);
 }
@@ -177,7 +181,8 @@ enum Control {
 	C_DUP, C_DDOWN, C_DLEFT, C_DRIGHT,
 	C_UP, C_DOWN, C_LEFT, C_RIGHT,
 	C_CUP, C_CDOWN, C_CLEFT, C_CRIGHT,
-	C_HALF, C_QUIT, C_LSOFT, C_RSOFT, C_SAVESTATE, C_LOADSTATE, C_MAP, C_CZOOM, C_HUD, C_CHARACTER, C_COUNT
+	C_HALF, C_QUIT, C_LSOFT, C_RSOFT, C_SAVESTATE, C_LOADSTATE, C_MAP, C_CZOOM, C_HUD, C_CHARACTER, C_BUGREPORT,
+	C_COUNT
 };
 const char* const kControlNames[C_COUNT] = {
 	"A", "B", "X", "Y", "Z", "L", "R", "START",
@@ -185,7 +190,7 @@ const char* const kControlNames[C_COUNT] = {
 	"STICK_UP", "STICK_DOWN", "STICK_LEFT", "STICK_RIGHT",
 	"CSTICK_UP", "CSTICK_DOWN", "CSTICK_LEFT", "CSTICK_RIGHT",
 	"HALF_TILT", "QUIT", "L_SOFT", "R_SOFT", "SAVE_STATE", "LOAD_STATE", "MAP", "CAMERA_ZOOM",
-	"HUD_TOGGLE", "CHARACTER_NEXT",
+	"HUD_TOGGLE", "CHARACTER_NEXT", "BUG_REPORT",
 };
 // SAVE_STATE / LOAD_STATE are the port's, not the GameCube's: a press saves a
 // save state, or loads the newest (port_savestate.h). Their bindings are often
@@ -197,7 +202,12 @@ const char* const kControlNames[C_COUNT] = {
 // HUD page's Hide HUD (port_hud_settings.h). H by default.
 // CHARACTER_NEXT is the port's as well: a press plays as the next character
 // (port_character.h), counted in port_character_presses.
-bool is_port_action(int c) { return c == C_SAVESTATE || c == C_LOADSTATE || c == C_MAP || c == C_HUD || c == C_CHARACTER; }
+// BUG_REPORT is the port's: a press freezes the game under the bug report form
+// (port_bug_report.h). B by default.
+bool is_port_action(int c)
+{
+	return c == C_SAVESTATE || c == C_LOADSTATE || c == C_MAP || c == C_HUD || c == C_CHARACTER || c == C_BUGREPORT;
+}
 // CAMERA_ZOOM is the port's as well, and no button of the game's: with C-stick
 // orbit on (SMS_CSTICK_ORBIT), holding it gives the C-stick's up and down back
 // its own job of moving the camera nearer or further. The right stick's press
@@ -281,7 +291,8 @@ const char* const kDefaultBindings =
     "LOAD_STATE = F6\n"
     "MAP = M\n"
     "HUD_TOGGLE = H\n"
-    "CHARACTER_NEXT = F4\n";
+    "CHARACTER_NEXT = F4\n"
+    "BUG_REPORT = B\n";
 
 // A binding is one key or controller button, or two held together, written
 // FIRST+SECOND (PAD_LB+PAD_RB, LCTRL+S): the second's code plus one sits above
@@ -1062,7 +1073,102 @@ void automouse_field(u32 field)
 	}
 }
 
+// --- Test input: SMS_AUTOTYPE=frame:text|frame:{KEY}|... --------------------
+// e.g. SMS_AUTOTYPE="5:Water judders|10:{TAB}|15:{ENTER}" types into the bug
+// report's form: {KEY} (a bindings.txt key name) as the key's press and
+// release, pushed with SDL_PushEvent as a keyboard's would be, and text as text
+// input events through the GX layer's event dispatch (GXPC_InjectTextInput: SDL
+// over sdl2-compat cannot push them). Frames are the form's (port_pad_held_frame).
+struct AutoType {
+	u32 at;
+	std::string text; // or the key below
+	int key;
+};
+std::vector<AutoType> g_autoType;
+PushEventFn g_typePush;
+bool g_autoTypeInited;
+
+void autotype_init()
+{
+	const char* e = getenv("SMS_AUTOTYPE");
+	if (!e || !*e)
+		return;
+	const std::string spec = e;
+	size_t start = 0;
+	while (start <= spec.size()) {
+		size_t end = spec.find('|', start);
+		if (end == std::string::npos)
+			end = spec.size();
+		const std::string item = spec.substr(start, end - start);
+		start = end + 1;
+		const size_t colon = item.find(':');
+		if (colon == std::string::npos) {
+			port_log("[pad] SMS_AUTOTYPE: cannot read '%s'\n", item.c_str());
+			continue;
+		}
+		AutoType a = { (u32)atoi(item.c_str()), item.substr(colon + 1), -1 };
+		if (a.text.size() > 2 && a.text[0] == '{' && a.text[a.text.size() - 1] == '}') {
+			a.key = key_code(a.text.substr(1, a.text.size() - 2).c_str());
+			if (a.key < 0 || a.key >= kMouseBase) {
+				port_log("[pad] SMS_AUTOTYPE: unknown key '%s'\n", a.text.c_str());
+				continue;
+			}
+		}
+		g_autoType.push_back(a);
+	}
+	if (!(GXPC_IsHeadless && GXPC_IsHeadless()))
+		g_typePush = (PushEventFn)dlsym(RTLD_DEFAULT, "SDL_PushEvent");
+	port_log("[pad] SMS_AUTOTYPE: %u scripted entries\n", (unsigned)g_autoType.size());
+}
+
+void autotype_key(int scancode, bool down)
+{
+	union {
+		sdl::KeyboardEvent k;
+		u8 raw[56];
+	} ev;
+	memset(&ev, 0, sizeof ev);
+	ev.k.type     = down ? sdl::KEYDOWN : sdl::KEYUP;
+	ev.k.state    = down ? 1 : 0;
+	ev.k.scancode = scancode;
+	g_typePush(&ev);
+}
+
+void autotype_text(const std::string& text)
+{
+	// SDL's text events carry up to 31 bytes; split between UTF-8 sequences
+	for (size_t at = 0; at < text.size();) {
+		size_t n = std::min<size_t>(31, text.size() - at);
+		while (n > 1 && at + n < text.size() && ((unsigned char)text[at + n] & 0xC0) == 0x80)
+			n--;
+		GXPC_InjectTextInput(text.substr(at, n).c_str());
+		at += n;
+	}
+}
+
 } // namespace
+
+extern "C" void port_pad_held_frame(unsigned frame)
+{
+	if (!g_autoTypeInited) {
+		g_autoTypeInited = true;
+		autotype_init();
+	}
+	if (!g_typePush || !GXPC_InjectTextInput)
+		return;
+	for (size_t i = 0; i < g_autoType.size(); i++) {
+		const AutoType& a = g_autoType[i];
+		if (a.at != frame)
+			continue;
+		port_log("[pad] autotype %s at held frame %u\n", a.text.c_str(), frame);
+		if (a.key >= 0) {
+			autotype_key(a.key, true);
+			autotype_key(a.key, false);
+		} else {
+			autotype_text(a.text);
+		}
+	}
+}
 
 extern "C" void port_pad_autopress_field(u32 field)
 {
@@ -1894,6 +2000,11 @@ extern "C" u32 PADRead(PADStatus* status)
 		}
 	}
 	wasCharacter = characterKey;
+	static bool wasBugReport;
+	const bool bugReportKey = held(C_BUGREPORT);
+	if (bugReportKey && !wasBugReport && !blocked)
+		port_bug_report_request();
+	wasBugReport = bugReportKey;
 	update_fludd_trigger(blocked);
 	if (blocked)
 		return PAD_CHAN0_BIT;

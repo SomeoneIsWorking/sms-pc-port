@@ -65,6 +65,19 @@ int GXPC_SettingsMenuIsOpen(void);
 /* The quit key: opens the "are you sure" prompt, whose Quit button exits.
  * 0 without a window (headless), where the caller exits straight away. */
 int GXPC_RequestQuit(void);
+/* The bug report's form (gx_bug_report_form.cpp), shown while platform/bugreport holds the game.
+ * Open shows it over the last frame, `where` under its title; 0 without a window. Each Step
+ * presents that frame with the form once, handles the input and returns the form's state; after
+ * SEND, Text gives the player's words and Done shows the outcome until the player closes it. */
+enum { GXPC_BUG_FORM_EDITING, GXPC_BUG_FORM_SEND, GXPC_BUG_FORM_CLOSED };
+int GXPC_BugReportFormOpen(const char* where);
+int GXPC_BugReportFormStep(void);
+void GXPC_BugReportFormText(char* summary, int summaryCap, char* details, int detailsCap);
+void GXPC_BugReportFormDone(int ok, const char* message);
+/* The last frame shown, full size, as a PNG at `path`; 0 if there is none or writing failed. */
+int GXPC_WriteFramePng(const char* path);
+/* Test typing (SMS_AUTOTYPE): a text-input event of up to 31 bytes, dispatched at the next event pump. */
+void GXPC_InjectTextInput(const char* utf8);
 /* Texture packs and one of the game's textures (its image data, GX format and size; not
  * mipmapped, no palette): whether the packs, when on, replace it, and that replacement as RGBA8,
  * *outW x *outH, malloc'ed for the caller to free (null when they are off or have none). The pause

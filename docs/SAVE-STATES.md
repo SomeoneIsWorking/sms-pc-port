@@ -53,6 +53,13 @@ interrupt work or the audio DSP under way keeps the press for the next frames, u
 before it gives up with "the game is busy", naming what was (disc, interrupts, audio or movie) in the
 message and the log.
 
+A bug report (B) saves one too, into its own folder (`port_savestate_save_to`): written before it returns, as
+the game is held under the report's form meanwhile, and only where a save would be (playing in a level; not
+while a multiplayer extension switches states off). `SMS_LOAD_STATE=path` loads a state once the level is ready
+and the state can load exactly there (just after a warp the stage's loader threads are still at work), or
+by position after 300 ready frames; with `SMS_WARP` and `SMS_WARP_DIRECT=1` that is the report's
+`Reproduction.command`.
+
 The state menu (`src/savestate_menu.cpp`) is game code, built into the game library and drawn by the game:
 the system font, and the HUD's art from `game_6` (the brushstroke behind its counters, the Shine, coin and
 life icons, the counter digits, the pointing hand), in GX quads as the font draws its glyphs. It lists the

@@ -8,6 +8,7 @@
 #include "gx_cheat_menu.h"
 #include "gx_warp_menu.h"
 #include "gx_quit_prompt.h"
+#include "gx_bug_report_form.h"
 #include "gx_savestate_overlay.h"
 #include "gx_autosave_overlay.h"
 #include "gx_coop_overlay.h"
@@ -353,7 +354,7 @@ void setFullscreen(bool on) {
 // cursor, which they click with.
 bool s_menuOpen = false, s_capturedBeforeMenu = false, s_menuCursor = false;
 
-bool menuVisible() { return cheatMenuVisible() || warpMenuVisible() || quitPromptVisible(); }
+bool menuVisible() { return cheatMenuVisible() || warpMenuVisible() || quitPromptVisible() || bugReportFormVisible(); }
 bool mouseFree() { return menuVisible() || s_settingsMenuOpen; }
 // Fullscreen (borderless or exclusive) hides the cursor. When F10 releases
 // mouse look the cursor must come back, or the release looks like it did
@@ -967,6 +968,18 @@ void onDisplayCopy(const void* xfb) {
 
 namespace gx {
 const char* vulkanMissing() { return s_vulkanMissing.c_str(); }
+bool windowOpen() {
+#ifdef SMS_GX_HAVE_SDL2
+    return s_mode == MODE_WINDOW && s_window;
+#else
+    return false;
+#endif
+}
+void menusChanged() {
+#ifdef SMS_GX_HAVE_SDL2
+    syncMenuInput();
+#endif
+}
 bool platformGeometryShaders() {
 #ifdef SMS_GX_HAVE_VULKAN
     if (s_vulkan) return glvk::geometryShaders();
@@ -1363,11 +1376,12 @@ void GXPC_Present(const void* xfb) {
             cheatMenuRender(w, h);
             warpMenuRender(w, h);
             quitPromptRender(w, h);
+            bugReportFormRender(w, h);
             savestateOverlayRender(w, h);
             autosaveOverlayRender(w, h);
             coopOverlayRender(w, h);
             extOverlayRender(w, h);
-            captureWindow(s_frame, w, h);
+            captureWindow(s_frame, bugReportFormHeldPresent(), w, h);
             t1 = nowSeconds();
             if (hdr) hdrFrameEnd();  // unlock the picture (or copy it) for Direct3D, which presents it below
 #ifdef SMS_GX_HAVE_VULKAN
@@ -1489,6 +1503,151 @@ static void noteInputDevice(const SDL_Event& ev) {
 }
 #endif
 
+#ifdef SMS_GX_HAVE_SDL2
+namespace {
+// Text typed by test input (GXPC_InjectTextInput), dispatched at the next pump.
+std::vector<std::string> s_injectedText;
+
+// One event, from SDL's queue or injected: the port's menus first, then the pad layer.
+void dispatchEvent(SDL_Event& ev) {
+    nintendoLetters(ev);
+    if (!menuVisible()) noteInputDevice(ev);
+    switch (ev.type) {
+    case SDL_CONTROLLERDEVICEADDED:
+        if (SDL_IsGameController(ev.cdevice.which)) {
+            if (SDL_GameController* c = SDL_GameControllerOpen(ev.cdevice.which)) {
+                const char* name = SDL_GameControllerName(c);
+                s_pads.push_back({c, SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(c)),
+                                  int(SDL_GameControllerGetType(c)), name ? name : ""});
+                // in the log, so one controller seen twice (a remapper's beside it) shows
+                logmsg("controller %d connected: %s", int(s_pads.back().id), name ? name : "(no name)");
+                if (s_rumblePad < 0) s_rumblePad = s_pads.back().id;
+            }
+        }
+        break;
+    case SDL_CONTROLLERDEVICEREMOVED:
+        for (size_t i = 0; i < s_pads.size(); i++)
+            if (s_pads[i].id == ev.cdevice.which) {
+                std::lock_guard<std::mutex> l(s_padLock);  // not while the rumble thread uses it
+                SDL_GameControllerClose(s_pads[i].c);
+                s_pads.erase(s_pads.begin() + long(i));
+                break;
+            }
+        if (s_rumblePad == ev.cdevice.which)
+            s_rumblePad = s_pads.empty() ? -1 : s_pads[0].id;
+        break;
+    default:
+        break;
+    }
+    // The quit prompt, while open, has every key and button; Quit ends the game
+    if (quitPromptHandleEvent(ev)) {
+        syncMenuInput();
+        if (quitPromptConfirmed()) {
+            logmsg("quit confirmed, exiting");
+            GXPC_Shutdown();
+            exit(0);
+        }
+        return;
+    }
+    // The bug report's form, while open, has every key and button (the game is held under it)
+    if (bugReportFormHandleEvent(ev)) {
+        syncMenuInput();
+        return;
+    }
+    // backtick toggles the debug overlay and is kept from the pad layer
+    if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_GRAVE) {
+        if (ev.type == SDL_KEYDOWN && !ev.key.repeat) GXPC_OverlayToggle();
+        return;
+    }
+    // F9 opens and closes the cheat menu and is kept from the pad layer
+    if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_F9) {
+        if (ev.type == SDL_KEYDOWN && !ev.key.repeat && multiplayerGuest() && !cheatMenuVisible()) {
+            guestMenuRefused("cheat");
+        } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
+            if (warpMenuVisible()) warpMenuToggle();
+            cheatMenuToggle();
+            syncMenuInput();
+        }
+        return;
+    }
+    // F8 or a controller's Back (Select) button opens the warp menu while
+    // the debug overlay is open, and closes it; a press that does either
+    // is kept from the pad layer, release included. Otherwise they reach
+    // the pad layer as any key or button does (PAD_BACK can be bound).
+    const bool warpKey = (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_F8;
+    const bool warpButton = (ev.type == SDL_CONTROLLERBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONUP) &&
+                            ev.cbutton.button == SDL_CONTROLLER_BUTTON_BACK;
+    if (warpKey || warpButton) {
+        bool& held = s_warpToggleHeld[warpButton];
+        const bool down = ev.type == SDL_KEYDOWN || ev.type == SDL_CONTROLLERBUTTONDOWN;
+        const bool repeat = warpKey && ev.key.repeat;
+        if (down && !repeat && !warpMenuVisible() && GXPC_OverlayVisible() && multiplayerGuest()) {
+            guestMenuRefused("warp");
+        } else if (down && !repeat && (warpMenuVisible() || GXPC_OverlayVisible())) {
+            if (cheatMenuVisible()) cheatMenuToggle();
+            warpMenuToggle();
+            syncMenuInput();
+            held = true;
+            return;
+        }
+        if (held) {
+            if (!down) held = false;
+            return;
+        }
+    }
+    if (s_mouseCamera && !mouseFree()) {
+        if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) captureMouse(false);
+        if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED && !s_mouseReleased)
+            captureMouse(true);
+        // The click that takes the mouse back presses nothing; where the mouse
+        // cannot be taken it is a click like any other (left click jumps).
+        if (ev.type == SDL_MOUSEBUTTONDOWN && !s_mouseCaptured) {
+            s_mouseReleased = false;
+            captureMouse(true);
+            showReleasedCursor();
+            if (s_mouseCaptured) return;
+        }
+        if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_F10) {
+            if (!ev.key.repeat) {
+                s_mouseReleased = s_mouseCaptured;
+                captureMouse(!s_mouseCaptured);
+                showReleasedCursor();
+            }
+            return;
+        }
+    }
+    // F11 or Alt+Enter toggles fullscreen and is kept from the pad layer
+    if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) &&
+        (ev.key.keysym.scancode == SDL_SCANCODE_F11 ||
+         ((ev.key.keysym.scancode == SDL_SCANCODE_RETURN || ev.key.keysym.scancode == SDL_SCANCODE_KP_ENTER) &&
+          (ev.key.keysym.mod & KMOD_ALT)))) {
+        if (ev.type == SDL_KEYDOWN && !ev.key.repeat) setFullscreen(!s_isFullscreen);
+        return;
+    }
+    // F7 with the overlay open cycles the game speed
+    if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_F7 && GXPC_OverlayVisible()) {
+        if (!ev.key.repeat) GXPC_CycleSpeed();
+        return;
+    }
+    // The menus' own keys, buttons and clicks never reach the pad layer (Escape would quit)
+    if (cheatMenuHandleEvent(ev) || warpMenuHandleEvent(ev)) {
+        syncMenuInput();
+        return;
+    }
+    // native mods' keys (ext/modapi): a key a mod consumes never reaches the pad layer
+    if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && modKeyEvent(ev)) return;
+    if (s_eventCb) s_eventCb(&ev);
+    syncMenuInput();  // the pad layer's quit key opens the quit prompt (GXPC_RequestQuit)
+    if (ev.type == SDL_QUIT ||
+        (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_CLOSE)) {
+        logmsg("window closed, exiting");
+        GXPC_Shutdown();
+        exit(0);
+    }
+}
+}  // namespace
+#endif
+
 void sms_gx_pump_events(void) {
 #ifdef SMS_GX_HAVE_SDL2
     if (s_mode != MODE_WINDOW) return;
@@ -1502,138 +1661,27 @@ void sms_gx_pump_events(void) {
         if (pads.owns_lock()) SDL_PumpEvents();
     }
     SDL_Event ev;
-    while (SDL_PeepEvents(&ev, 1, SDL_GETEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT) > 0) {
-        nintendoLetters(ev);
-        if (!menuVisible()) noteInputDevice(ev);
-        switch (ev.type) {
-        case SDL_CONTROLLERDEVICEADDED:
-            if (SDL_IsGameController(ev.cdevice.which)) {
-                if (SDL_GameController* c = SDL_GameControllerOpen(ev.cdevice.which)) {
-                    const char* name = SDL_GameControllerName(c);
-                    s_pads.push_back({c, SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(c)),
-                                      int(SDL_GameControllerGetType(c)), name ? name : ""});
-                    // in the log, so one controller seen twice (a remapper's beside it) shows
-                    logmsg("controller %d connected: %s", int(s_pads.back().id), name ? name : "(no name)");
-                    if (s_rumblePad < 0) s_rumblePad = s_pads.back().id;
-                }
-            }
-            break;
-        case SDL_CONTROLLERDEVICEREMOVED:
-            for (size_t i = 0; i < s_pads.size(); i++)
-                if (s_pads[i].id == ev.cdevice.which) {
-                    std::lock_guard<std::mutex> l(s_padLock);  // not while the rumble thread uses it
-                    SDL_GameControllerClose(s_pads[i].c);
-                    s_pads.erase(s_pads.begin() + long(i));
-                    break;
-                }
-            if (s_rumblePad == ev.cdevice.which)
-                s_rumblePad = s_pads.empty() ? -1 : s_pads[0].id;
-            break;
-        default:
-            break;
-        }
-        // The quit prompt, while open, has every key and button; Quit ends the game
-        if (quitPromptHandleEvent(ev)) {
-            syncMenuInput();
-            if (quitPromptConfirmed()) {
-                logmsg("quit confirmed, exiting");
-                GXPC_Shutdown();
-                exit(0);
-            }
-            continue;
-        }
-        // backtick toggles the debug overlay and is kept from the pad layer
-        if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_GRAVE) {
-            if (ev.type == SDL_KEYDOWN && !ev.key.repeat) GXPC_OverlayToggle();
-            continue;
-        }
-        // F9 opens and closes the cheat menu and is kept from the pad layer
-        if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_F9) {
-            if (ev.type == SDL_KEYDOWN && !ev.key.repeat && multiplayerGuest() && !cheatMenuVisible()) {
-                guestMenuRefused("cheat");
-            } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
-                if (warpMenuVisible()) warpMenuToggle();
-                cheatMenuToggle();
-                syncMenuInput();
-            }
-            continue;
-        }
-        // F8 or a controller's Back (Select) button opens the warp menu while
-        // the debug overlay is open, and closes it; a press that does either
-        // is kept from the pad layer, release included. Otherwise they reach
-        // the pad layer as any key or button does (PAD_BACK can be bound).
-        const bool warpKey = (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_F8;
-        const bool warpButton = (ev.type == SDL_CONTROLLERBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONUP) &&
-                                ev.cbutton.button == SDL_CONTROLLER_BUTTON_BACK;
-        if (warpKey || warpButton) {
-            bool& held = s_warpToggleHeld[warpButton];
-            const bool down = ev.type == SDL_KEYDOWN || ev.type == SDL_CONTROLLERBUTTONDOWN;
-            const bool repeat = warpKey && ev.key.repeat;
-            if (down && !repeat && !warpMenuVisible() && GXPC_OverlayVisible() && multiplayerGuest()) {
-                guestMenuRefused("warp");
-            } else if (down && !repeat && (warpMenuVisible() || GXPC_OverlayVisible())) {
-                if (cheatMenuVisible()) cheatMenuToggle();
-                warpMenuToggle();
-                syncMenuInput();
-                held = true;
-                continue;
-            }
-            if (held) {
-                if (!down) held = false;
-                continue;
-            }
-        }
-        if (s_mouseCamera && !mouseFree()) {
-            if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) captureMouse(false);
-            if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED && !s_mouseReleased)
-                captureMouse(true);
-            // The click that takes the mouse back presses nothing; where the mouse
-            // cannot be taken it is a click like any other (left click jumps).
-            if (ev.type == SDL_MOUSEBUTTONDOWN && !s_mouseCaptured) {
-                s_mouseReleased = false;
-                captureMouse(true);
-                showReleasedCursor();
-                if (s_mouseCaptured) continue;
-            }
-            if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_F10) {
-                if (!ev.key.repeat) {
-                    s_mouseReleased = s_mouseCaptured;
-                    captureMouse(!s_mouseCaptured);
-                    showReleasedCursor();
-                }
-                continue;
-            }
-        }
-        // F11 or Alt+Enter toggles fullscreen and is kept from the pad layer
-        if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) &&
-            (ev.key.keysym.scancode == SDL_SCANCODE_F11 ||
-             ((ev.key.keysym.scancode == SDL_SCANCODE_RETURN || ev.key.keysym.scancode == SDL_SCANCODE_KP_ENTER) &&
-              (ev.key.keysym.mod & KMOD_ALT)))) {
-            if (ev.type == SDL_KEYDOWN && !ev.key.repeat) setFullscreen(!s_isFullscreen);
-            continue;
-        }
-        // F7 with the overlay open cycles the game speed
-        if (ev.type == SDL_KEYDOWN && ev.key.keysym.scancode == SDL_SCANCODE_F7 && GXPC_OverlayVisible()) {
-            if (!ev.key.repeat) GXPC_CycleSpeed();
-            continue;
-        }
-        // The menus' own keys, buttons and clicks never reach the pad layer (Escape would quit)
-        if (cheatMenuHandleEvent(ev) || warpMenuHandleEvent(ev)) {
-            syncMenuInput();
-            continue;
-        }
-        // native mods' keys (ext/modapi): a key a mod consumes never reaches the pad layer
-        if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && modKeyEvent(ev)) continue;
-        if (s_eventCb) s_eventCb(&ev);
-        syncMenuInput();  // the pad layer's quit key opens the quit prompt (GXPC_RequestQuit)
-        if (ev.type == SDL_QUIT ||
-            (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_CLOSE)) {
-            logmsg("window closed, exiting");
-            GXPC_Shutdown();
-            exit(0);
-        }
+    while (SDL_PeepEvents(&ev, 1, SDL_GETEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT) > 0) dispatchEvent(ev);
+    std::vector<std::string> typed;
+    typed.swap(s_injectedText);
+    for (const std::string& text : typed) {
+        SDL_Event tev = {};
+        tev.text.type = SDL_TEXTINPUT;
+        tev.text.timestamp = SDL_GetTicks();
+        snprintf(tev.text.text, sizeof tev.text.text, "%s", text.c_str());
+        dispatchEvent(tev);
     }
     warpMenuTick();
+#endif
+}
+
+// SDL2 can push text events, but sdl2-compat cannot (it drops them on the way to SDL3), so test
+// typing comes in here and goes through the same dispatch as SDL's events. Up to 31 bytes each.
+extern "C" void GXPC_InjectTextInput(const char* utf8) {
+#ifdef SMS_GX_HAVE_SDL2
+    s_injectedText.emplace_back(utf8);
+#else
+    (void)utf8;
 #endif
 }
 

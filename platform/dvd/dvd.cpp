@@ -483,6 +483,8 @@ void prepare_patched(u32 entry)
 // SMS_DISC_ROOT names an image file (.iso/.gcm/.ciso/.rvz); else the image bundled
 // into the executable, if any; else port_disc_root (the platform default) as
 // an image or as an extracted files/ folder.
+static std::string g_image; // the image's path, for port_dvd_image
+
 static bool open_image()
 {
 	const char* img = getenv("SMS_DISC_IMAGE");
@@ -498,6 +500,7 @@ static bool open_image()
 	}
 	if (!img)
 		return false;
+	g_image = img;
 	if (!g_disc)
 		g_disc = gcdisc_open(img, 1);
 	if (!g_disc) {
@@ -1010,6 +1013,8 @@ void poll_reads()
 
 // A read is still on its way (save states wait for the drive to be idle).
 extern "C" int port_dvd_busy(void) { return !g_pending_reads.empty(); }
+
+extern "C" const char* port_dvd_image(void) { return g_image.empty() ? NULL : g_image.c_str(); }
 
 extern "C" s32 DVDReadPrio(DVDFileInfo* fi, void* addr, s32 length, s32 offset, s32 prio)
 {

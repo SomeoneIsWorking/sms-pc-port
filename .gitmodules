@@ -12,3 +12,6 @@
 [submodule "port-assets"]
 	path = port-assets
 	url = https://github.com/SomeoneIsWorking/port-assets.git
+[submodule "lucent"]
+	path = lucent
+	url = https://github.com/SomeoneIsWorking/lucent.git

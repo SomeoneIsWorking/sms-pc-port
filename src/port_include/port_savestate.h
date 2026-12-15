@@ -108,9 +108,16 @@ enum {
 int port_savestate_take(char* path, int pathLen);
 // Whether a state can be saved or loaded right now (the game has to be in a
 // stage with nothing loading); the menu and the controls say so when not.
+// SMS_LOAD_STATE=path asks for that state's load once it is ready and the state
+// can load exactly (a bug report's Reproduction.command), or by position after
+// 300 ready frames.
 void port_savestate_set_ready(int ready);
 // Saves the game as it is now; the portable part from the caller. 1 if written.
 int port_savestate_save(const PortSaveStatePortable* portable);
+// Saves the game as it is now to `path`, before returning (the bug report's
+// state): 1 if written, 0 if writing failed, -1 if the game is busy (a disc
+// read under way) and the caller should ask again next frame.
+int port_savestate_save_to(const PortSaveStatePortable* portable, const char* path);
 // Whether `path` would load exactly now (reads only its small chunks): the
 // game fades out first when it will.
 int port_savestate_can_load_exact(const char* path);

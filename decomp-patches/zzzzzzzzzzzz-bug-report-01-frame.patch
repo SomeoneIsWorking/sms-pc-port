@@ -1,0 +1,51 @@
+Reason: port: the bug report key (port_bug_report.h) is taken at the top of the frame loop, after save states, and holds the game there while the form is open
+--- a/src/System/Application.cpp
++++ b/src/System/Application.cpp
+@@ -1907,6 +1907,35 @@
+ }
+ #endif
+ 
++#ifdef TARGET_PC
++#include "port_bug_report.h"
++
++// The bug report key (port_bug_report.h): the game holds here, between
++// frames, while the form is open over its last one.
++static void ApplicationBugReportFrame(TApplication* app)
++{
++	if (!port_bug_report_take())
++		return;
++	PortBugReportPlace place;
++	memset(&place, 0, sizeof place);
++	place.appState = app->mAppState;
++	TMarDirector* dir
++	    = app->mAppState == TApplication::APP_STATE_GAMEPLAY ? gpMarDirector : nullptr;
++	if (dir) {
++		ApplicationStateCollect(app, &place.portable);
++		// as a save state's: Mario playing, and states allowed (multiplayer shares one world)
++		const char* offReason = nullptr;
++		place.inLevel = gpMarioOriginal && dir->mState == TMarDirector::STATE_UNK4
++		                && !dir->checkUnk4CFlag(TMarDirector::DIRECTOR_FLAG_STAGE_TRANSITION_PENDING)
++		                && port_ext_allow_save_states(&offReason);
++	} else {
++		place.portable.area    = app->mCurrArea.getStage();
++		place.portable.episode = app->mCurrArea.getScenario();
++	}
++	port_bug_report_run(&place);
++}
++#endif
++
+ // TODO: frame 0x50 short (0x70 before the display's video was read through
+ // getVideo()): retail's low region runs to 0xac (the TRect temp) where ours
+ // ended at 0x38, i.e. inline temporaries from an expansion this body lacks;
+@@ -1916,9 +1945,10 @@
+ 	u32 nextState = APP_STATE_DEFAULT;
+ 	while (nextState <= APP_STATE_DEFAULT) {
+ #ifdef TARGET_PC
+-		// extensions (port_ext.h), then save states
++		// extensions (port_ext.h), then save states and bug reports
+ 		port_ext_frame();
+ 		ApplicationSaveStateFrame(this);
++		ApplicationBugReportFrame(this);
+ #endif
+ 		mDisplay->startRendering();
+ 

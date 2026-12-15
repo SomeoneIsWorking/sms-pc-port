@@ -1,7 +1,7 @@
 // Save states' share of the window (src/port_include/port_savestate.h): the
 // line that says a state was saved or loaded, drawn with the debug overlay's
-// renderer, and the picture of the last frame a new state keeps. The state
-// menu itself is the game's (src/savestate_menu.cpp).
+// renderer, and the pictures of the last frame shown that a new state and a bug
+// report keep. The state menu itself is the game's (src/savestate_menu.cpp).
 #include "gx_savestate_overlay.h"
 #include "gx_internal.h"
 
@@ -95,6 +95,16 @@ extern "C" uint8_t* GXPC_SaveStateThumbnail(size_t* size) {
     }
     STBIW_FREE(png);
     return out;
+}
+
+// The last frame shown, full size, for a bug report (platform/bugreport).
+extern "C" int GXPC_WriteFramePng(const char* path) {
+    int w = 0, h = 0;
+    if (!GXPC_ReadXFB(nullptr, nullptr, &w, &h) || w <= 0 || h <= 0) return 0;
+    std::vector<uint8_t> full(size_t(w) * h * 4);
+    if (!GXPC_ReadXFB(nullptr, full.data(), &w, &h)) return 0;
+    for (size_t i = 3; i < full.size(); i += 4) full[i] = 255;
+    return stbi_write_png(path, w, h, 4, full.data(), w * 4) ? 1 : 0;
 }
 
 namespace gx {

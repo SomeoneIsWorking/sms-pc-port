@@ -17,6 +17,8 @@
 #include <map>
 #include <unordered_map>
 
+extern "C" __attribute__((weak)) void port_log(const char* fmt, ...);
+
 namespace gx {
 
 State g;
@@ -41,12 +43,14 @@ double monoSeconds() {
 }
 
 void logmsg(const char* fmt, ...) {
+    char line[1024];
     va_list ap;
     va_start(ap, fmt);
-    fprintf(stderr, "[sms_gx] ");
-    vfprintf(stderr, fmt, ap);
-    fprintf(stderr, "\n");
+    vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
+    // the game's log (its tail goes into bug reports); the GX tests have none
+    if (port_log) port_log("[sms_gx] %s\n", line);
+    else fprintf(stderr, "[sms_gx] %s\n", line);
 }
 
 void fatal(const char* fmt, ...) {

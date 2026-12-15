@@ -6,11 +6,16 @@ extern "C" {
 #endif
 void port_init(int argc, char** argv);
 void port_log(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+// The log's last lines (up to 64 KiB, whole lines) into out, NUL-ended; their length.
+int port_log_tail(char* out, int cap);
 extern const char* port_disc_root;
 // 1 when the command line or SMS_DISC_ROOT chose the game source.
 extern int port_disc_explicit;
 // A whole disc file (malloc'd, caller frees), or NULL. After port_dvd_init.
 void* port_dvd_read_file(const char* path, size_t* size);
+// The disc image the game runs from (a path, or "bundled with the executable"); NULL for an
+// extracted files/ folder. After port_dvd_init.
+const char* port_dvd_image(void);
 // Gives the window the game's memory-card icon (platform/misc/window_icon.cpp).
 void port_window_icon_init(void);
 // Names the game and its version in the window's title (platform/misc/window_title.cpp).

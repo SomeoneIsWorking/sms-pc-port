@@ -19,6 +19,10 @@ namespace gx {
 // Monotonic seconds. macOS's clock_gettime is slow (more so under Rosetta),
 // and the overlay's timers read the clock around every batch and primitive.
 double monoSeconds();
+// A window is open (not headless).
+bool windowOpen();
+// A GX menu opened or closed outside the event pump: the cursor and the mouse follow.
+void menusChanged();
 
 // ---------------------------------------------------------------- registers
 enum : uint32_t {
@@ -412,6 +416,7 @@ enum OverlaySlot {
     OVERLAY_CHEAT_MENU,
     OVERLAY_WARP_MENU,
     OVERLAY_QUIT_PROMPT,
+    OVERLAY_BUG_REPORT,  // the bug report's form (gx_bug_report_form.cpp)
     OVERLAY_STATE_MENU,
     OVERLAY_STATE_TOAST,
     OVERLAY_EXT_NOTICE,  // extensions' text (gx_ext_overlay.cpp)
@@ -437,7 +442,8 @@ unsigned compileInternalProgram(const char* vs, const char* fs, const char* cons
 void modLayerRender(int winW, int winH);
 void drawOverlayPanel(OverlaySlot slot, const uint8_t* rgba, int w, int h, int x, int y, int scale, int winW, int winH);
 // SMS_WINDOW_SHOTS: the window as shown, menus included, at GX frame `frame` (GL thread, before the swap).
-void captureWindow(uint32_t frame, int w, int h);
+// `held`: the present's number while a form holds the game (gx_bug_report_form.cpp), else -1.
+void captureWindow(uint32_t frame, int held, int w, int h);
 // Panel bitmaps (gx_overlay.cpp): RGBA8, w x h, row 0 at the top. Text shares
 // one scratch buffer, so panels are rasterised on the GL thread only.
 void overlayFillRect(std::vector<uint8_t>& px, int w, int h, int x0, int y0, int x1, int y1, const uint8_t c[4]);

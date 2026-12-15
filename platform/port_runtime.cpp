@@ -11,6 +11,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
+#include <string>
+#include <mutex>
 #include <signal.h>
 #include "port_settings.h"
 #include <execinfo.h>
@@ -120,13 +123,48 @@ static float parse_widescreen(const char* v)
 	return f;
 }
 
+// The log's last lines, for a bug report (port_log_tail).
+static std::mutex s_logTailLock;
+static std::string s_logTail;
+static const size_t kLogTailBytes = 64 * 1024;
+
 extern "C" void port_log(const char* fmt, ...)
 {
-	va_list ap;
+	char buf[1024];
+	va_list ap, again;
 	va_start(ap, fmt);
-	std::vfprintf(stderr, fmt, ap);
+	va_copy(again, ap);
+	const int n = std::vsnprintf(buf, sizeof buf, fmt, ap);
 	va_end(ap);
+	std::string longer;
+	if (n >= (int)sizeof buf) {
+		longer.resize(n + 1);
+		std::vsnprintf(&longer[0], longer.size(), fmt, again);
+		longer.resize(n);
+	}
+	va_end(again);
+	const char* line = longer.empty() ? buf : longer.c_str();
+	std::fputs(line, stderr);
 	std::fflush(stderr);
+	// never waits: a crash inside port_log must not hang its own report
+	std::unique_lock<std::mutex> l(s_logTailLock, std::try_to_lock);
+	if (!l.owns_lock())
+		return;
+	s_logTail += line;
+	if (s_logTail.size() > kLogTailBytes) {
+		const size_t cut = s_logTail.find('\n', s_logTail.size() - kLogTailBytes);
+		s_logTail.erase(0, cut == std::string::npos ? s_logTail.size() - kLogTailBytes : cut + 1);
+	}
+}
+
+extern "C" int port_log_tail(char* out, int cap)
+{
+	std::lock_guard<std::mutex> l(s_logTailLock);
+	const int n = (int)std::min(s_logTail.size(), (size_t)(cap > 0 ? cap - 1 : 0));
+	std::memcpy(out, s_logTail.data() + s_logTail.size() - n, n);
+	if (cap > 0)
+		out[n] = 0;
+	return n;
 }
 
 static port_stub_rec* s_stub_list;
