@@ -25,3 +25,4 @@ Plan 0001: install the UHD texture pack.
 | S008 | Text drawn from a scalable outline font | missing | plan 0007 | G001 |
 | S009 | Auto resolution option | missing | plan 0008 | G001 |
 | S010 | More cutscenes skippable | missing | plan 0009 | G001 |
+| S011 | In-game bug report (Lucent) | missing | plan 0010 | G001 |
