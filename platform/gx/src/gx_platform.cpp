@@ -168,6 +168,10 @@ bool envTrue(const char* name) {
     return v && *v && strcmp(v, "0") != 0;
 }
 
+// SMS_HIDDEN_WINDOW=1, for tools: the window is made but never mapped, without vsync, the mouse or
+// dialogs, so captures (SMS_WINDOW_SHOTS) show the port's overlays without a window on the desktop.
+bool hiddenWindow() { return envTrue("SMS_HIDDEN_WINDOW"); }
+
 #ifdef SMS_GX_HAVE_SDL2
 void* sdlGetProc(const char* name) { return SDL_GL_GetProcAddress(name); }
 
@@ -218,7 +222,7 @@ void setMouseHints() {
 }
 
 void captureMouse(bool on) {
-    if (!s_mouseCamera) on = false;
+    if (!s_mouseCamera || hiddenWindow()) on = false;
     if (on == s_mouseCaptured) return;
     if (on) setMouseHints();
     if (SDL_SetRelativeMouseMode(on ? SDL_TRUE : SDL_FALSE) == 0) s_mouseCaptured = on;
@@ -701,7 +705,13 @@ bool openWindow(float scale, bool vulkan) {
         SDL_Quit();
         return false;
     }
-    SDL_ShowWindow(s_window);
+    const bool hidden = hiddenWindow();
+    if (hidden) {
+        logmsg("hidden window (SMS_HIDDEN_WINDOW): never shown, no vsync");
+        s_vsync = 0;
+    } else {
+        SDL_ShowWindow(s_window);
+    }
 #ifdef _WIN32
     // A launcher that starts the game with its console hidden (SW_HIDE in the
     // startup info, as SMS Launcher does) makes Windows apply that to the first
@@ -719,9 +729,9 @@ bool openWindow(float scale, bool vulkan) {
     // window. Center the decorated frame after showing it, using a conservative
     // title-bar allowance if the platform cannot report its borders yet.
     WindowBorders borders = {48, 8, 8, 8};
-    if (SDL_GetWindowBordersSize(s_window, &borders.top, &borders.left, &borders.bottom, &borders.right) != 0)
+    if (!hidden && SDL_GetWindowBordersSize(s_window, &borders.top, &borders.left, &borders.bottom, &borders.right) != 0)
         borders = {48, 8, 8, 8};
-    SDL_SetWindowPosition(s_window,
+    if (!hidden) SDL_SetWindowPosition(s_window,
         desktop.x + (desktop.w - layout.w - borders.left - borders.right) / 2 + borders.left,
         desktop.y + (desktop.h - layout.h - borders.top - borders.bottom) / 2 + borders.top);
     // Apply the launcher's choice after normal placement so fullscreen uses
@@ -742,7 +752,7 @@ bool openWindow(float scale, bool vulkan) {
         }
     }
     if (windowsHdrOn()) logmsg("Windows HDR is on for this monitor");
-    if (envTrue("SMS_FULLSCREEN")) setFullscreen(true);
+    if (envTrue("SMS_FULLSCREEN") && !hidden) setFullscreen(true);
 #ifdef _WIN32
     {  // SMS_HDR: present in HDR through Direct3D (gx_hdr.cpp)
         SDL_SysWMinfo wm;
@@ -1285,7 +1295,7 @@ int GXPC_InitAuto(float efbScale) {
                      "setting SDL_VIDEODRIVER=x11 or =wayland, may help.",
                      s_windowError);
             logmsg("no window could be opened on this display (%s); exiting", s_windowError);
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Super Mario Sunshine", msg, nullptr);
+            if (!hiddenWindow()) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Super Mario Sunshine", msg, nullptr);
             exit(1);
         }
         logmsg("no display (%s), continuing headless", s_windowError);
