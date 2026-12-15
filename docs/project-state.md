@@ -9,14 +9,14 @@ cutscenes skippable.
 
 ## Current focus
 
-Plan 0001: install the UHD texture pack.
+Plans 0002-0004: memory card prompts, card waits and auto save.
 
 ## Capability inventory
 
 | ID | Capability or outcome | State | Factual dependency | Goals |
 |---|---|---|---|---|
 | S001 | Plays the user's RVZ disc in place | verified | e88c317 | G002 |
-| S002 | User's install has an HD texture pack | missing | plan 0001 | G001, G002 |
+| S002 | User's install has an HD texture pack | verified | plan 0001 | G001, G002 |
 | S003 | No memory card prompts | missing | plan 0002 | G001 |
 | S004 | Memory card operations are instant | missing | plan 0003 | G001 |
 | S005 | Save prompts replaced by auto save without pausing | partial: `auto_save` exists, off by default | plan 0004 | G001 |
