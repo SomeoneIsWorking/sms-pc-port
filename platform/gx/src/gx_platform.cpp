@@ -489,16 +489,6 @@ const struct { const char* name; float ratio; } kFsrModes[] = {
     {"native", 1.0f}, {"quality", 1.5f}, {"balanced", 1.7f}, {"performance", 2.0f}, {"ultraperformance", 3.0f}};
 const int kFsrModeCount = int(sizeof kFsrModes / sizeof kFsrModes[0]);
 
-// The internal resolution that draws the picture at 1/ratio of its width on screen; the picture is as
-// wide as the window, or as the window's height allows at the game's shape unless it is stretched.
-float fsrInternalScale(float ratio, float outW, float outH, bool stretch, float* picWidth) {
-    const float wide = GXPC_GetWidescreen();
-    const float aspect = 4.0f / 3.0f * wide;
-    const float picW = stretch ? outW : std::min(outW, outH * aspect);
-    if (picWidth) *picWidth = picW;
-    return std::max(1.0f, std::min(8.0f, picW / (640.0f * wide * ratio)));
-}
-
 int fsrModeByName(const char* mode) {
     for (int i = 0; i < kFsrModeCount; i++)
         if (mode && !strcmp(mode, kFsrModes[i].name)) return i;
@@ -513,7 +503,7 @@ static float fsrScale(float scale, float outW, float outH) {
     if (index < 0 || outW <= 0.0f || outH <= 0.0f) return scale;
     const char* fit = getenv("SMS_ASPECT");
     float picW = 0.0f;
-    const float s = fsrInternalScale(kFsrModes[index].ratio, outW, outH, fit && !strcmp(fit, "stretch"), &picW);
+    const float s = fitScale(kFsrModes[index].ratio, outW, outH, fit && !strcmp(fit, "stretch"), &picW);
     logmsg("%s %s: the picture is %d pixels wide on screen, so internal resolution scale %.2f",
            strcmp(filter, "nis") == 0 ? "NIS" : "FSR 1", mode,
            int(picW + 0.5f), double(s));
@@ -1169,7 +1159,7 @@ float platformFsrScale(int mode) {
 #endif
         SDL_GL_GetDrawableSize(s_window, &w, &h);
     if (w <= 0 || h <= 0) return 0.0f;
-    return fsrInternalScale(kFsrModes[mode].ratio, float(w), float(h), postSettings().aspect == 1, nullptr);
+    return fitScale(kFsrModes[mode].ratio, float(w), float(h), postSettings().aspect == 1, nullptr);
 #else
     (void)mode;
     return 0.0f;
