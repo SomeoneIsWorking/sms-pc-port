@@ -108,6 +108,9 @@ void ensureResolution() {
     if (!s_choices[RESOLUTION].empty() && fabsf(now - listedFor) < 0.005f) return;
     listedFor = now;
     list(RESOLUTION, kScales, now, 0.0f, resolutionName);
+    Choice automatic = {};  // value 0: the scale follows the window (gx_resolution_fit.cpp)
+    snprintf(automatic.name, sizeof automatic.name, "Auto");
+    s_choices[RESOLUTION].insert(s_choices[RESOLUTION].begin(), automatic);
 }
 
 bool lessSize(const DisplaySize& a, const DisplaySize& b) { return a.w != b.w ? a.w < b.w : a.h < b.h; }
@@ -265,7 +268,7 @@ int get(int id) {
     if (c.empty()) return 0;
     const PostSettings post = postSettings();
     switch (id) {
-    case RESOLUTION: return nearest(c, efbScale());
+    case RESOLUTION: return autoResolution() ? 0 : nearest(c, efbScale());
     case MSAA: return nearest(c, float(rendererMsaa()));
     case ANISOTROPIC: return nearest(c, textureAniso());
     case FXAA: return post.fxaa ? 1 : 0;
@@ -308,6 +311,19 @@ int set(int id, int value) {
     case FULLSCREEN_TYPE: platformRequestExclusive(v >= 0.5f); return 1;
     case FULLSCREEN_SIZE: platformRequestFullscreenSize(choice.w, choice.h); return 1;
     case MONITOR: platformRequestDisplay(int(v + 0.5f)); return 1;
+    case RESOLUTION:
+        if (v == 0.0f) {  // Auto: from the window as it is now, then as it changes
+            const float scale = platformFitScale(1.0f);
+            if (scale <= 0.0f) return 0;
+            glt::sync([&] {
+                if (fabsf(scale - efbScale()) < 0.005f) return;
+                ok = rendererResize(scale, rendererMsaa());
+                if (ok) textureResetSamplers(textureAniso());  // an effect's LOD bias follows the resolution
+            });
+            if (ok) setAutoResolution(true);
+            return ok;
+        }
+        break;
     case MOUSE_LOOK: platformRequestMouseLook(v >= 0.5f); return 1;
     case RAW_MOUSE: platformRequestRawMouse(v >= 0.5f); return 1;
     case FSR_MODE: {
@@ -330,6 +346,7 @@ int set(int id, int value) {
         case RESOLUTION:
             ok = rendererResize(v, rendererMsaa());
             if (ok) {
+                setAutoResolution(false);
                 s_scaleOutsideFsr = v;
                 textureResetSamplers(textureAniso());  // an effect's LOD bias follows the resolution
             }
@@ -396,7 +413,7 @@ extern "C" {
 const PortSetting* gx_port_settings(int* count) {
     static const PortSetting kTable[] = {
         row<RESOLUTION>("resolution", PORT_SETTINGS_PAGE_GRAPHICS, 10, "Resolution",
-                        "Sharper picture, but costs speed and memory. Native is the GameCube's own."),
+                        "Auto fits the window. Higher is sharper but slower. Native is the GameCube's."),
         row<MSAA>("msaa", PORT_SETTINGS_PAGE_GRAPHICS, 20, "Anti-Aliasing",
                   "Smooths the edges of shapes. Costs speed and memory at high resolutions."),
         row<FXAA>("fxaa", PORT_SETTINGS_PAGE_GRAPHICS, 30, "FXAA",
