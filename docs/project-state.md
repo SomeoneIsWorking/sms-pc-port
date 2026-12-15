@@ -1,0 +1,27 @@
+# Project state
+
+## Comparison baseline
+
+Upstream chasem-dev/sms-pc-port at the fork point (a95d5a4) with its default settings: the
+GameCube's memory card screens and save prompts, settings opened with Y from the pause menu,
+GameCube button prompts, the disc's bitmap font, a fixed internal resolution, only some
+cutscenes skippable.
+
+## Current focus
+
+Plan 0001: install the UHD texture pack.
+
+## Capability inventory
+
+| ID | Capability or outcome | State | Factual dependency | Goals |
+|---|---|---|---|---|
+| S001 | Plays the user's RVZ disc in place | verified | e88c317 | G002 |
+| S002 | User's install has an HD texture pack | missing | plan 0001 | G001, G002 |
+| S003 | No memory card prompts | missing | plan 0002 | G001 |
+| S004 | Memory card operations are instant | missing | plan 0003 | G001 |
+| S005 | Save prompts replaced by auto save without pausing | partial: `auto_save` exists, off by default | plan 0004 | G001 |
+| S006 | Options is an item of the pause menu | missing: opened by Y | plan 0005 | G001 |
+| S007 | Xbox button prompts with Xbox shapes | partial: `button_prompts = xbox` exists, default gamecube | plan 0006 | G001 |
+| S008 | Text drawn from a scalable outline font | missing | plan 0007 | G001 |
+| S009 | Auto resolution option | missing | plan 0008 | G001 |
+| S010 | More cutscenes skippable | missing | plan 0009 | G001 |
