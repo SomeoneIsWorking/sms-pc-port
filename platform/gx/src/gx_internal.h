@@ -222,6 +222,14 @@ float platformFsrScale(int mode);
 float fitScale(float ratio, float outW, float outH, bool stretch, float* picWidth);
 // FSR 1 or NIS (PostSettings::filter 3 or 4): the upscaler's mode sets the internal resolution.
 bool upscalingFilter(int filter);
+// The Auto resolution (SMS_GX_SCALE=auto, or Auto in the settings menu): the internal resolution as
+// wide as the picture on screen. autoResolutionFollow is given the window's drawable size at every
+// present and resizes once a new size has held (gx_resolution_fit.cpp). Not with FSR 1 or NIS.
+bool autoResolution();
+void setAutoResolution(bool on);
+void autoResolutionFollow(int w, int h);
+// fitScale for the window as it is now; 0 without a window (gx_platform.cpp).
+float platformFitScale(float ratio);
 // adds a primitive; vertices already decoded
 // Packed vertex formats: a vertex holds only the attributes its GX vertex
 // descriptor enables (position always); see vtxFmtLayout in gx_fifo.cpp.

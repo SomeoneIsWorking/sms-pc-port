@@ -670,6 +670,12 @@ bool openWindow(float scale, bool vulkan) {
                 outH = float(mh);
             }
         }
+        // the renderer has not read its picture settings yet
+        const char* fit = getenv("SMS_ASPECT");
+        if (autoResolution()) {
+            scale = fitScale(1.0f, outW, outH, fit && !strcmp(fit, "stretch"), nullptr);
+            logmsg("auto resolution: %dx%d on screen, internal resolution scale %.2f", int(outW), int(outH), double(scale));
+        }
         scale = fsrScale(scale, outW, outH);
     }
     s_vulkan = vulkan;
@@ -1140,8 +1146,11 @@ int platformFsrModeAtStart() {
 #endif
 }
 float platformFsrScale(int mode) {
+    return mode >= 0 && mode < kFsrModeCount ? platformFitScale(kFsrModes[mode].ratio) : 0.0f;
+}
+float platformFitScale(float ratio) {
 #ifdef SMS_GX_HAVE_SDL2
-    if (s_mode != MODE_WINDOW || !s_window || mode < 0 || mode >= kFsrModeCount) return 0.0f;
+    if (s_mode != MODE_WINDOW || !s_window) return 0.0f;
     int w = 0, h = 0;
 #ifdef SMS_GX_HAVE_VULKAN
     if (s_vulkan) SDL_Vulkan_GetDrawableSize(s_window, &w, &h);
@@ -1149,9 +1158,9 @@ float platformFsrScale(int mode) {
 #endif
         SDL_GL_GetDrawableSize(s_window, &w, &h);
     if (w <= 0 || h <= 0) return 0.0f;
-    return fitScale(kFsrModes[mode].ratio, float(w), float(h), postSettings().aspect == 1, nullptr);
+    return fitScale(ratio, float(w), float(h), postSettings().aspect == 1, nullptr);
 #else
-    (void)mode;
+    (void)ratio;
     return 0.0f;
 #endif
 }
@@ -1242,7 +1251,10 @@ uint32_t GXPC_FrameCount(void) { return s_frame; }
 
 int GXPC_InitAuto(float efbScale) {
     if (rendererReady()) return 1;
-    if (const char* e = getenv("SMS_GX_SCALE")) efbScale = atof(e) >= 1.0 ? std::min(8.0f, float(atof(e))) : efbScale;
+    if (const char* e = getenv("SMS_GX_SCALE")) {
+        if (!strcmp(e, "auto")) setAutoResolution(true);  // set from the window once it is open
+        else efbScale = atof(e) >= 1.0 ? std::min(8.0f, float(atof(e))) : efbScale;
+    }
     if (envTrue("SMS_VSYNC")) s_vsync = strcmp(getenv("SMS_VSYNC"), "adaptive") == 0 ? -1 : 1;
     // SMS_GX_BACKEND=none: no window, no context, nothing drawn (a dedicated
     // server: the game runs on, as on a computer with no OpenGL at all)
@@ -1313,6 +1325,7 @@ void GXPC_Present(const void* xfb) {
         else
 #endif
             SDL_GL_GetDrawableSize(s_window, &w, &h);
+        autoResolutionFollow(w, h);
         double t0 = 0, t1 = 0, tSwapped = 0;
         // HDR (gx_hdr.cpp): Direct3D's swap chain is used on this thread, the window's, because DXGI may wait
         // for the window's thread, which must not be the one waiting for the GL thread below. So the picture's
