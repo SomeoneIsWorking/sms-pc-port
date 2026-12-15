@@ -32,3 +32,6 @@ mode uses, without the upscaler).
 - Done: a 960x720 window starts at 1.5x; resized to 1920x1080 it goes to 2.25x, to 800x600 to
   1.25x (`SDL_VIDEODRIVER=x11`, `xdotool windowsize`); the Graphics page shows Auto and "Drawing at
   960 x 792", and picking Auto from 2x resizes to that.
+- 2026-12-15: sent upstream with plan 0005 as chasem-dev/sms-pc-port#432 (branch `pr/auto-resolution-options`,
+  the commits cherry-picked onto upstream's main without our records; built there, not run: upstream
+  cannot read the RVZ disc here).

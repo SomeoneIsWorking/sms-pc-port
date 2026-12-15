@@ -30,3 +30,6 @@ menu over the pause menu. The Y binding and its SETTINGS hint are gone (`zzzz-ui
   Plaza with the UHD pack shows CONTINUE, SAVE, OPTIONS, QUIT GAME and no SETTINGS hint; A on
   OPTIONS opens the SETTINGS menu. Bianco Hills (`SMS_WARP=2,1`) shows the five rows clear of
   "BIANCO HILLS / Down with Petey Piranha!".
+- 2026-12-15: sent upstream with plan 0008 as chasem-dev/sms-pc-port#432 (branch `pr/auto-resolution-options`,
+  the commits cherry-picked onto upstream's main without our records; built there, not run: upstream
+  cannot read the RVZ disc here).
