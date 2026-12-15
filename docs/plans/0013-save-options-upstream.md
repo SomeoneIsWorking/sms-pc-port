@@ -1,7 +1,7 @@
 ---
 id: 0013
 title: Save changes as options, sent upstream
-status: in-progress
+status: done
 created: 2026-12-15
 ---
 
@@ -39,3 +39,7 @@ reading the code first.
 - 2026-12-15: this fork's defaults are Memory Card Prompts off and Instant Saves on (Auto Save was
   already on); the plaza's settings menu, Gameplay page, shows Auto Save On, Memory Card Prompts
   Off, Instant Saves On (`scratch/p0013/menu`).
+- 2026-12-15: sent upstream as chasem-dev/sms-pc-port#433 (branch `pr/save-options`, one commit on
+  upstream's main with its defaults: Auto Save off, Memory Card Prompts on, Instant Saves off; built
+  there, not run: upstream cannot read the RVZ disc here). Screenshots: the fork's `pr-433-media`
+  prerelease.
