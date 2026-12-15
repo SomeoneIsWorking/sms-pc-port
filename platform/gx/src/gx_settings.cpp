@@ -62,8 +62,6 @@ int s_sizesDisplay = -1;  // the display the exclusive sizes were listed for
 // The launcher's choices (Picture sharpness and Anti-aliasing), so that what the menu picks is one it can keep.
 const float kScales[] = {1, 2, 3, 4};
 
-bool upscaling(int filter) { return filter == 3 || filter == 4; }
-
 void resolutionName(float v, char* out, size_t n) {
     if (v == 1.0f) snprintf(out, n, "Native");
     else if (v == floorf(v)) snprintf(out, n, "%dx", int(v));
@@ -166,7 +164,7 @@ void build() {
     s_fsrPreferred = platformFsrModeAtStart() >= 0 ? platformFsrModeAtStart() : 1;
     // With FSR 1 or NIS at the start, the mode made the scale; SMS_GX_SCALE is the one to go back to without them.
     s_scaleOutsideFsr = efbScale();
-    if (upscaling(post.filter)) {
+    if (upscalingFilter(post.filter)) {
         const char* e = getenv("SMS_GX_SCALE");
         const float asked = e ? float(atof(e)) : 0.0f;
         s_scaleOutsideFsr = asked >= 1.0f ? std::min(8.0f, asked) : std::max(1.0f, floorf(efbScale() + 0.5f));
@@ -240,7 +238,7 @@ int available(int id) {
     if (!rendererReady()) return 0;
     build();
     switch (id) {
-    case RESOLUTION: return !upscaling(postSettings().filter);  // the upscaling mode sets it then
+    case RESOLUTION: return !upscalingFilter(postSettings().filter);  // the upscaling mode sets it then
     case MSAA: return rendererMaxSamples() >= 2;
     case ANISOTROPIC: return s_maxAniso >= 2.0f;
     case FSR_MODE: {
@@ -343,9 +341,9 @@ int set(int id, int value) {
             // FSR 1 and NIS draw at their mode's scale, as when the game starts with one; without them it is the
             // resolution again
             const int filter = int(v + 0.5f);
-            if (upscaling(filter) != upscaling(post.filter)) {
-                const float scale = upscaling(filter) ? fsrScale : s_scaleOutsideFsr;
-                if (upscaling(filter)) s_scaleOutsideFsr = efbScale();
+            if (upscalingFilter(filter) != upscalingFilter(post.filter)) {
+                const float scale = upscalingFilter(filter) ? fsrScale : s_scaleOutsideFsr;
+                if (upscalingFilter(filter)) s_scaleOutsideFsr = efbScale();
                 if (scale > 0.0f && fabsf(scale - efbScale()) >= 0.005f) {
                     ok = rendererResize(scale, rendererMsaa());
                     if (!ok) return;
