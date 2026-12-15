@@ -1,6 +1,7 @@
-// Auto save (ext/autosave/README.md): with SMS_AUTO_SAVE=1 (auto_save = on)
+// Auto save (ext/autosave/README.md): unless SMS_AUTO_SAVE=0 (auto_save = off)
 // the game saves by itself where it would ask the player to save: after a
-// Shine, a blue coin, a nozzle's box opened for good and Yoshi hatched. A
+// Shine, a blue coin, a nozzle's box opened for good and Yoshi hatched, and
+// for the pause menu's Save and the ending's Save? prompt. A
 // Shine turns at the bottom left of the window while it saves (sms_gx's
 // GXPC_AutoSaveIndicator), then stops and says Saved, to the save sound of
 // the game's own prompt.
@@ -63,7 +64,7 @@ bool enabled()
 {
 	if (s_on < 0) {
 		const char* v = getenv("SMS_AUTO_SAVE");
-		s_on = v && *v && strcmp(v, "0") != 0 && strcmp(v, "off") != 0;
+		s_on = !v || !*v || (strcmp(v, "0") != 0 && strcmp(v, "off") != 0);
 		if (s_on)
 			fprintf(stderr, "[autosave] on: the game saves by itself after Shines and blue coins\n");
 	}
@@ -160,7 +161,7 @@ int advance()
 
 int savePrompt(int kind)
 {
-	if (kind != 1 && (kind < 3 || kind > 6))
+	if (kind != 1 && (kind < 3 || kind > 6) && kind != PORT_SAVE_PROMPT_CARD_SAVE)
 		return 0; // a game over's: Continue or quit
 	if (!enabled() || !gpCardManager)
 		return 0;

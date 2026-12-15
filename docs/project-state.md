@@ -9,7 +9,7 @@ cutscenes skippable.
 
 ## Current focus
 
-Plans 0002-0004: memory card prompts, card waits and auto save.
+Plan 0005: Options as a pause menu item.
 
 ## Capability inventory
 
@@ -17,9 +17,9 @@ Plans 0002-0004: memory card prompts, card waits and auto save.
 |---|---|---|---|---|
 | S001 | Plays the user's RVZ disc in place | verified | e88c317 | G002 |
 | S002 | User's install has an HD texture pack | verified | plan 0001 | G001, G002 |
-| S003 | No memory card prompts | missing | plan 0002 | G001 |
-| S004 | Memory card operations are instant | missing | plan 0003 | G001 |
-| S005 | Save prompts replaced by auto save without pausing | partial: `auto_save` exists, off by default | plan 0004 | G001 |
+| S003 | No memory card prompts | verified | plan 0002 | G001 |
+| S004 | Memory card operations are instant | verified | plan 0003 | G001 |
+| S005 | Save prompts replaced by auto save without pausing, with a saving icon | verified | plan 0004 | G001 |
 | S006 | Options is an item of the pause menu | missing: opened by Y | plan 0005 | G001 |
 | S007 | Xbox button prompts with Xbox shapes | partial: `button_prompts = xbox` exists, default gamecube | plan 0006 | G001 |
 | S008 | Text drawn from a scalable outline font | missing | plan 0007 | G001 |
