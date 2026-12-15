@@ -17,6 +17,7 @@ Success conditions:
 - Text is crisp at any resolution.
 - Resolution can follow the window by itself.
 - Cutscenes can be skipped as the in-game ones can.
+- Every feature works from the port alone, without SMS Launcher (plan 0012).
 
 Constraints and non-goals:
 

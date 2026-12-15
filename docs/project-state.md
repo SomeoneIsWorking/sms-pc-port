@@ -26,3 +26,4 @@ Plan 0006: Xbox button prompts with Xbox shapes.
 | S009 | Auto resolution option | missing | plan 0008 | G001 |
 | S010 | More cutscenes skippable | missing | plan 0009 | G001 |
 | S011 | In-game bug report (Lucent) | missing | plan 0010 | G001 |
+| S012 | Works fully without SMS Launcher | missing | plan 0012 | G001 |

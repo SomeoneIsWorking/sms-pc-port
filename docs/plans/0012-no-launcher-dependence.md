@@ -1,0 +1,36 @@
+---
+id: 0012
+title: Every feature works without SMS Launcher
+status: planned
+created: 2026-12-15
+---
+
+# Every feature works without SMS Launcher
+
+Requested by the user on 2026-12-15 (Fedora desktop), said while plan 0006 was found to depend on
+the launcher's prompt pictures. The user dislikes ports that need a launcher to be whole.
+
+## Request
+
+The port is complete on its own: nothing the player sees or sets needs SMS Launcher to supply
+files, pictures, settings or setup. The launcher may stay an optional convenience.
+
+## Design
+
+Audit each place the port takes something only the launcher provides, and give the port its own
+source for it. Known so far (from `git grep -i launcher`):
+
+- Button prompt pictures (`SMS_BUTTON_PROMPT_DIR`): drawn by the launcher; plan 0006 draws them in
+  the port.
+- Settings saved from the in-game menu: written only to the file `SMS_SETTINGS_SAVE` names, which
+  the launcher sets.
+- HD movie patches: installed by the launcher from the player's disc.
+- Discord Rich Presence (`SMS_PRESENCE`): printed for the launcher to forward.
+- Multiplayer host/join: the launcher's button, otherwise environment variables only.
+- GameCube adapter permissions on Linux: the launcher's setup step.
+
+Each is checked on the install started with `./sms <disc>` and no launcher variables.
+
+## Progress
+
+- none yet
