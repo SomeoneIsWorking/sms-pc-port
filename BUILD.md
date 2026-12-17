@@ -67,6 +67,13 @@ Then build and run:
 
 `./run.sh --headless` (or `SMS_HEADLESS=1`) renders offscreen through EGL with no window.
 
+### Player install
+
+`tools/install_player.py --disc IMAGE` copies a build (`--build`, default `build/linux-64`) into a player folder (`--dest`, default `~/Games/sms-pc-port`): `sms`, the checkout's `assets/` and `mods/`, and `settings.txt` and `bindings.txt` where the folder has none yet.
+It writes a menu entry and a Desktop entry that start `sms IMAGE` in that folder, with the memory-card Mario head as the icon (made from an `.iso`, `.gcm` or `.ciso` by `tools/extract_icon.py`, or given with `--icon`).
+`--host HOST` installs on another Linux computer over ssh and rsync; `--disc` and `--dest` are then paths on that computer.
+Run it again after each build to update the install.
+
 ## macOS
 
 macOS builds an **x86_64** program by default, which runs natively on Intel Macs and under **Rosetta 2** on Apple Silicon.

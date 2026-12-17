@@ -35,3 +35,7 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
 ## Progress
 
 - Xbox prompts need no launcher (plan 0006).
+- Linux player installs need no launcher: `tools/install_player.py` lays out the folder and its
+  menu and Desktop entries, locally or on another computer over ssh. Asked for on 2026-12-17
+  (Fedora) to put the port on the user's handheld; shown on it starting from the menu entry's
+  command to the title screen with the texture pack.
