@@ -39,3 +39,10 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
   menu and Desktop entries, locally or on another computer over ssh. Asked for on 2026-12-17
   (Fedora) to put the port on the user's handheld; shown on it starting from the menu entry's
   command to the title screen with the texture pack.
+- Settings saved from the in-game menu need no launcher: started without `SMS_SETTINGS_SAVE`, each
+  change is written into the `settings.txt` the game read (or would have: `SMS_SETTINGS`, else the
+  working directory's), replacing the line for its variable by either name or adding one, as the
+  launcher would set it (`platform/misc/port_settings.cpp` `recordForFile`, `rewrite`). Auto
+  resolution saves as `resolution = auto`. Player collision and HDR calibration have no
+  `settings.txt` line and are not saved. Asked for on 2026-12-17 after the user's menu changes on
+  the handheld reset each start; checked by `sms_port_settings_test`.
