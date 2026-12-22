@@ -16,6 +16,7 @@ Direction: `decomp-patches` call `src/`; `src/` calls `platform/` through `src/p
 | `platform/misc/port_settings.cpp` | the options' pages, presets and saving | `port_settings_*` |
 | `platform/misc/port_cheats.cpp` | the cheats and their page of OPTIONS | `port_cheat_settings` |
 | `platform/gx/src/gx_settings*.cpp`, `platform/pad`, `platform/audio` | each module's own options | its `PortSetting` table |
-| `platform/gx/src/gx_overlay.cpp` | window panels over the picture: quit, bug report, warp, notices | `overlayText` |
+| `platform/gx/src/gx_window_art.cpp` | drawing for windows over the picture (quit, bug report, notices, names, co-op's card): panel, the game's font, lettering, buttons | `gx::WindowArt` |
+| `platform/gx/src/gx_overlay.cpp`, `gx_warp_menu.cpp` | developer tools: performance panel, warp list; uploading panels | `developerTools`, `drawOverlayPanel` |
 
 The rest of `platform/` is listed in `docs/DEVELOPMENT.md`.

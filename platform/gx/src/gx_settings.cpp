@@ -255,8 +255,8 @@ int available(int id) {
     case FULLSCREEN:
     case FULLSCREEN_TYPE:
     case VSYNC:
-    case OVERLAY:
     case MOUSE_LOOK: return platformHasWindow();
+    case OVERLAY: return platformHasWindow() && developerTools();
     case RAW_MOUSE: return platformHasWindow() && platformRawMouseMatters();  // Windows and X11
     default: return 1;
     }

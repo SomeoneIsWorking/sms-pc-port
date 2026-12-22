@@ -1,9 +1,9 @@
 // Save states' share of the window (src/port_include/port_savestate.h): the
-// line that says a state was saved or loaded, drawn with the debug overlay's
-// renderer, and the pictures of the last frame shown that a new state and a bug
+// line that says a state was saved or loaded (gx_window_art.h), and the pictures of the last frame shown that a new state and a bug
 // report keep. The state menu itself is the game's (src/savestate_menu.cpp).
 #include "gx_savestate_overlay.h"
 #include "gx_internal.h"
+#include "gx_window_art.h"
 
 #include "port_include/port_savestate.h"
 #include "sms_gx/gx_pc.h"
@@ -20,41 +20,34 @@
 
 namespace {
 
-const int kCapH = 7;  // stb_easy_font's capitals are 7 font pixels high
-const uint8_t kPanelBg[4] = {15, 15, 15, 240};
-const uint8_t kText[4] = {255, 255, 255, 255};
-const uint8_t kAccent[4] = {66, 150, 250, 255};
-
 // The port's side (platform/savestate); none in the GX tests.
 const PortSaveStateOverlayApi* s_api;
 
 std::vector<uint8_t> s_toastPixels;
 std::string s_toastShown;
-int s_toastW = 0, s_toastH = 0, s_toastGlyph = 0;
+int s_toastW = 0, s_toastH = 0, s_toastWinH = 0;
 
-// The message ("State saved") in a small panel low in the window, between the
-// HUD's corners.
+// The message ("State saved") in a small window under the lives, as extensions' notices are.
 void renderToast(int winW, int winH) {
     char message[128];
     if (!s_api || s_api->message(message, sizeof message) <= 0) {
         s_toastShown.clear();
         return;
     }
-    const int glyph = std::max(2, (winH + 360) / 720);
-    const bool changed = message != s_toastShown || glyph != s_toastGlyph;
+    const bool changed = message != s_toastShown || winH != s_toastWinH;
     if (changed) {
         s_toastShown = message;
-        s_toastGlyph = glyph;
-        const int pad = 6 * glyph;
-        s_toastW = gx::overlayTextWidth(message) * glyph + 2 * pad;
-        s_toastH = kCapH * glyph + 2 * pad;
+        s_toastWinH = winH;
+        const float u = winH / 720.0f, cap = 13 * u, pad = 14 * u;
+        s_toastW = int(gx::gameTextWidth(message, cap) + 2 * pad + 4 * u);
+        s_toastH = int(cap + 2 * pad);
         s_toastPixels.assign(size_t(s_toastW) * s_toastH * 4, 0);
-        gx::overlayFillRect(s_toastPixels, s_toastW, s_toastH, 0, 0, s_toastW, s_toastH, kPanelBg);
-        gx::overlayFillRect(s_toastPixels, s_toastW, s_toastH, 0, 0, 2 * glyph, s_toastH, kAccent);
-        gx::overlayText(s_toastPixels, s_toastW, s_toastH, pad, pad, message, kText, glyph);
+        gx::WindowArt art{s_toastPixels, s_toastW, s_toastH};
+        art.window(0, 0, float(s_toastW), float(s_toastH), u);
+        art.text(pad + 2 * u, pad, message, gx::kWindowText, cap);
     }
     gx::drawOverlayPanel(gx::OVERLAY_STATE_TOAST, changed ? s_toastPixels.data() : nullptr, s_toastW, s_toastH,
-                         (winW - s_toastW) / 2, winH - s_toastH - winH / 10, 1, winW, winH);
+                         (winW - s_toastW) / 2, winH * 17 / 100, 1, winW, winH);
 }
 
 }  // namespace

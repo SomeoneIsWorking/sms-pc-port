@@ -1,5 +1,5 @@
-// The bug report's form (platform/bugreport), drawn with the debug overlay's
-// renderer over the frame the game is held on: a one-line summary, details,
+// The bug report's form (platform/bugreport), drawn as a window
+// (gx_window_art.h) over the frame the game is held on: a one-line summary, details,
 // Send and Cancel, then where the report went.
 #ifndef SMS_GX_BUG_REPORT_FORM_H
 #define SMS_GX_BUG_REPORT_FORM_H

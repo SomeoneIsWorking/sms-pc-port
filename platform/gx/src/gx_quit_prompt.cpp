@@ -1,5 +1,6 @@
 #include "gx_quit_prompt.h"
 #include "gx_internal.h"
+#include "gx_window_art.h"
 
 #include <SDL.h>
 
@@ -10,33 +11,24 @@
 
 namespace {
 
-// Layout units, except kCapH: stb_easy_font's capitals are 7 font pixels high.
-const int kCapH = 7;
-const int kPad = 8, kTitleH = 17, kBodyH = 26, kButtonH = 17, kFooterH = 18;
-const int kButtonW = 60, kButtonGap = 12;
-const float kSizeScale = 1.20f;  // as the warp menu's
+// In 720ths of the window's height (less in a narrow window).
+const float kWidth = 520, kHeight = 218;
+const float kTitleY = 42, kTitleCap = 25, kBodyY = 78, kBodyCap = 11.5f;
+const float kChoiceY = 130, kChoiceCap = 24, kChoiceApart = 170;
+const float kLegendY = 188, kLegendCap = 11, kLegendButton = 27;
 
-const char* const kTitle = "Quit the game?";
+const char* const kTitle = "QUIT GAME";
 const char* const kBody = "Progress since your last save will be lost.";
-const char* const kHint = "Y Quit   N/Esc/B Cancel";
-const char* const kButtons[2] = {"Quit", "Cancel"};
+const char* const kChoices[2] = {"YES", "NO"};
 
-const uint8_t kPanelBg[4] = {15, 15, 15, 240};
-const uint8_t kLine[4] = {80, 80, 92, 240};
-const uint8_t kTitleBg[4] = {41, 74, 122, 255};
-const uint8_t kText[4] = {255, 255, 255, 255};
-const uint8_t kTextDim[4] = {128, 128, 128, 255};
-const uint8_t kButton[4] = {29, 47, 73, 240};
-const uint8_t kButtonSelected[4] = {52, 96, 150, 255};
-const uint8_t kAccent[4] = {66, 150, 250, 255};
-
-enum { QUIT, CANCEL };
+enum { QUIT, CANCEL };  // YES and NO
 
 bool s_visible = false;
 bool s_confirmed = false;
 int s_selected = CANCEL;  // so the game's Start (Enter) pressed right after a stray Escape does not quit
 bool s_heldKey[SDL_NUM_SCANCODES];
 bool s_heldButton[SDL_CONTROLLER_BUTTON_MAX];
+int s_stick = 0;  // the side the left stick is pushed to
 
 // GL thread: the bitmap last uploaded and what it shows
 typedef std::array<int, 3> Shown;
@@ -49,80 +41,56 @@ struct Rect {
     bool contains(int x, int y) const { return x >= x0 && x < x1 && y >= y0 && y < y1; }
 };
 
-int buttonsTop() { return kTitleH + kBodyH; }
-int footerTop() { return buttonsTop() + kButtonH + kPad; }
-
-// The panel's rectangles, in window pixels from its top-left.
+// The window's place, in window pixels, and its units.
 struct Layout {
-    int glyph;         // window pixels per font pixel
-    float unit;        // window pixels per layout unit
-    int logicalWidth;  // layout units
-    int width, height;
-    int x, y;  // the panel's top-left in the window
+    float unit;
+    int width, height, x, y;
 
-    int at(float units) const { return int(std::lround(units * unit)); }
-    int textY(const Rect& band) const { return band.y0 + (band.y1 - band.y0 - kCapH * glyph) / 2; }
-    Rect title() const { return {0, 0, width, at(kTitleH)}; }
-    Rect body() const { return {0, at(kTitleH), width, at(buttonsTop())}; }
-    Rect button(int i) const {
-        const float x0 = (logicalWidth - 2 * kButtonW - kButtonGap) / 2.0f + i * (kButtonW + kButtonGap);
-        return {at(x0), at(buttonsTop()), at(x0 + kButtonW), at(buttonsTop() + kButtonH)};
+    // Around a choice's word, from the window's top left.
+    Rect choice(int i) const {
+        const float cx = kWidth / 2 + (i ? 0.5f : -0.5f) * kChoiceApart;
+        const auto at = [&](float v) { return int(std::lround(v * unit)); };
+        return {at(cx - kChoiceApart / 2), at(kChoiceY - kChoiceCap), at(cx + kChoiceApart / 2), at(kChoiceY + kChoiceCap)};
     }
 };
 
-Layout placedAt(int glyph, int logicalWidth, int winW, int winH) {
-    Layout l;
-    l.glyph = glyph;
-    l.unit = glyph * kSizeScale;
-    l.logicalWidth = logicalWidth;
-    l.width = l.at(logicalWidth);
-    l.height = l.at(footerTop() + kFooterH);
-    l.x = (winW - l.width) / 2;
-    l.y = std::max(0, (winH - l.height) / 2);
-    return l;
-}
-
 Layout layoutFor(int winW, int winH) {
-    const int textW = std::max({gx::overlayTextWidth(kTitle), gx::overlayTextWidth(kBody), gx::overlayTextWidth(kHint)});
-    const int logicalWidth = std::max(kPad + int(std::ceil(textW / kSizeScale)) + kPad, 2 * kButtonW + kButtonGap + 2 * kPad);
-    int glyph = std::max(2, (winH + 360) / 720);  // a font pixel is about a 720th of the height
-    Layout l = placedAt(glyph, logicalWidth, winW, winH);
-    while (glyph > 1 && (l.x < 0 || l.height > winH)) l = placedAt(--glyph, logicalWidth, winW, winH);
+    Layout l;
+    l.unit = std::min(winH / 720.0f, winW * 0.94f / kWidth);
+    l.width = int(kWidth * l.unit);
+    l.height = int(kHeight * l.unit);
+    l.x = (winW - l.width) / 2;
+    l.y = (winH - l.height) / 2;
     return l;
 }
 
 void rasterize(const Layout& l) {
-    const int w = l.width, h = l.height, g = l.glyph;
-    s_pixels.resize(size_t(w) * h * 4);
-    auto fill = [&](const Rect& r, const uint8_t c[4]) { gx::overlayFillRect(s_pixels, w, h, r.x0, r.y0, r.x1, r.y1, c); };
-    auto text = [&](int x, int y, const char* str, const uint8_t c[4]) { gx::overlayText(s_pixels, w, h, x, y, str, c, g); };
-    auto textWidth = [&](const char* str) { return gx::overlayTextWidth(str) * g; };
-    fill(Rect{0, 0, w, h}, kPanelBg);
-    const Rect title = l.title();
-    fill(title, kTitleBg);
-    text(l.at(kPad), l.textY(title), kTitle, kText);
-    text(l.at(kPad), l.textY(l.body()), kBody, kText);
-    // Hairlines stay one or two window pixels thick at any scale.
-    const int t = std::max(1, g / 2);
+    using namespace gx;
+    s_pixels.assign(size_t(l.width) * l.height * 4, 0);
+    WindowArt art{s_pixels, l.width, l.height};
+    const float u = l.unit, middle = l.width / 2.0f;
+    art.window(0, 0, float(l.width), float(l.height), u);
+    art.word(middle - menuWordWidth(kTitle, kTitleCap * u) / 2, kTitleY * u, kTitle, kWindowText, kTitleCap * u);
+    art.text(middle - gameTextWidth(kBody, kBodyCap * u) / 2, kBodyY * u, kBody, kWindowText, kBodyCap * u);
     for (int i = 0; i < 2; i++) {
-        const Rect b = l.button(i);
-        const bool sel = i == s_selected;
-        fill(b, sel ? kButtonSelected : kButton);
-        if (sel) {
-            fill(Rect{b.x0, b.y0, b.x1, b.y0 + t}, kAccent);
-            fill(Rect{b.x0, b.y1 - t, b.x1, b.y1}, kAccent);
-            fill(Rect{b.x0, b.y0, b.x0 + t, b.y1}, kAccent);
-            fill(Rect{b.x1 - t, b.y0, b.x1, b.y1}, kAccent);
-        }
-        text(b.x0 + (b.x1 - b.x0 - textWidth(kButtons[i])) / 2, l.textY(b), kButtons[i], sel ? kText : kTextDim);
+        const bool chosen = i == s_selected;
+        const float cap = kChoiceCap * u * (chosen ? 1.12f : 1.0f);
+        const Rect r = l.choice(i);
+        art.word((r.x0 + r.x1 - menuWordWidth(kChoices[i], cap)) / 2, kChoiceY * u, kChoices[i], chosen ? kWindowChosen : kWindowText, cap);
     }
-    const int footerY = l.at(footerTop());
-    text(l.at(kPad), footerY + l.at(4), kHint, kTextDim);
-    fill(Rect{0, footerY, w, footerY + t}, kLine);
-    fill(Rect{0, 0, w, t}, kLine);
-    fill(Rect{0, h - t, w, h}, kLine);
-    fill(Rect{0, 0, t, h}, kLine);
-    fill(Rect{w - t, 0, w, h}, kLine);
+    // the buttons, as in the menus
+    const struct {
+        int button;
+        const char* what;
+    } kLegend[2] = {{'@', "SELECT"}, {'#', "BACK"}};
+    const float size = kLegendButton * u, gap = 6 * u, apart = 34 * u, cap = kLegendCap * u;
+    float wide = apart;
+    for (const auto& b : kLegend) wide += (buttonHasPicture(b.button) ? size : 0) + gap + menuWordWidth(b.what, cap);
+    float x = middle - wide / 2;
+    for (const auto& b : kLegend) {
+        x += art.button(x, kLegendY * u, b.button, size) + gap;
+        x += art.word(x, kLegendY * u, b.what, kWindowText, cap) + apart;
+    }
 }
 
 void close() { s_visible = false; }
@@ -137,6 +105,8 @@ bool menuKey(SDL_Scancode key) {
     switch (key) {
     case SDL_SCANCODE_LEFT:
     case SDL_SCANCODE_RIGHT:
+    case SDL_SCANCODE_A:
+    case SDL_SCANCODE_D:
     case SDL_SCANCODE_TAB: s_selected ^= 1; return true;
     case SDL_SCANCODE_RETURN:
     case SDL_SCANCODE_KP_ENTER:
@@ -188,6 +158,14 @@ bool onButton(const SDL_ControllerButtonEvent& ev) {
     return true;
 }
 
+// The left stick; the pad layer sees its movement too, but gives the game none of it meanwhile.
+void onAxis(const SDL_ControllerAxisEvent& ev) {
+    if (ev.axis != SDL_CONTROLLER_AXIS_LEFTX) return;
+    const int side = ev.value > 16000 ? 1 : ev.value < -16000 ? -1 : 0;
+    if (s_visible && side && side != s_stick) s_selected = side < 0 ? QUIT : CANCEL;
+    s_stick = side;
+}
+
 bool onMouse(const SDL_Event& ev) {
     if (!s_visible) return false;
     const bool motion = ev.type == SDL_MOUSEMOTION;
@@ -203,7 +181,7 @@ bool onMouse(const SDL_Event& ev) {
     const int x = (motion ? ev.motion.x : ev.button.x) * drawW / winW - l.x;
     const int y = (motion ? ev.motion.y : ev.button.y) * drawH / winH - l.y;
     for (int i = 0; i < 2; i++) {
-        if (!l.button(i).contains(x, y)) continue;
+        if (!l.choice(i).contains(x, y)) continue;
         s_selected = i;
         if (!motion && ev.button.button == SDL_BUTTON_LEFT) pick(i);
     }
@@ -229,6 +207,9 @@ bool quitPromptHandleEvent(const SDL_Event& ev) {
     case SDL_CONTROLLERBUTTONDOWN:
     case SDL_CONTROLLERBUTTONUP:
         return onButton(ev.cbutton);
+    case SDL_CONTROLLERAXISMOTION:
+        onAxis(ev.caxis);
+        return false;
     case SDL_MOUSEMOTION:
     case SDL_MOUSEBUTTONDOWN:
     case SDL_MOUSEBUTTONUP:

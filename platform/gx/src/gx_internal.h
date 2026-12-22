@@ -369,6 +369,8 @@ void encodeBlock(int format, const uint8_t* rgba, uint8_t* out);
 // id in *style; null to keep the game's own picture.
 inline constexpr int kPromptPad = 8;
 const uint8_t* promptImage(int glyph, int* style, int* size);
+// The glyph a character of the system font stands for ('@' is A's, 0), -1 for others.
+int promptGlyphOf(int chr);
 // The port's own Xbox prompt picture of button glyph (as above), port-assets'
 // SVG, into size x size row-major RGBA (gx_prompt_art.cpp); false if it fails.
 bool drawXboxPrompt(int glyph, int size, uint8_t* rgba);
@@ -448,9 +450,12 @@ void captureWindow(uint32_t frame, int held, int w, int h);
 // Panel bitmaps (gx_overlay.cpp): RGBA8, w x h, row 0 at the top. Text shares
 // one scratch buffer, so panels are rasterised on the GL thread only.
 void overlayFillRect(std::vector<uint8_t>& px, int w, int h, int x0, int y0, int x1, int y1, const uint8_t c[4]);
-// stb_easy_font with its top-left at (x, y), each font pixel scale x scale.
+// The developer panels' text (gx_window_art.h has the players'): stb_easy_font with its top-left at (x, y), each font pixel scale x scale.
 void overlayText(std::vector<uint8_t>& px, int w, int h, int x, int y, const char* text, const uint8_t c[4], int scale = 1);
 int overlayTextWidth(const char* text);  // in font pixels
+
+// developer_tools or overlay in settings.txt: the performance panel (backtick) and the warp list (F8).
+bool developerTools();
 
 // ---------------------------------------------------------------- util
 uint64_t hashBytes(const void* data, size_t n, uint64_t seed = 0);

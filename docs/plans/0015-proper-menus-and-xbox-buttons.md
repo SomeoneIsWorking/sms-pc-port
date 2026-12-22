@@ -75,7 +75,13 @@ Menus the port adds:
 - 2026-12-22, part 3 done: Cheats and Save States in OPTIONS, the save state list in the same look, F9 and
   the pause caption gone, each seen in the running game (an 8x jump set from the page, a state listed).
   L1 + R1 in the pause menu still opens the list. The lettering has a J, cut from its U.
-- Parts 4 and 5 and the first hour's list are open.
+- 2026-12-22, part 4 done: the quit window (YES and NO, with the menus' buttons), the bug report, save state
+  and auto save notices, extensions' notices, names and banner, and co-op's card are drawn with the game's
+  font and lettering in one window look, each seen in the running game except the names over players.
+  `tools/regress/bug_report.py` passes.
+- 2026-12-22, part 5 done: the performance panel, its row in OPTIONS and the warp list need
+  `developer_tools = on` (or `overlay = on`).
+- The first hour's list is open.
 
 ## Done when
 

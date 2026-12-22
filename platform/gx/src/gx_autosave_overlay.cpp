@@ -1,9 +1,10 @@
 // Auto save's indicator (ext/autosave, gx_autosave_overlay.h): at the bottom
 // left of the game's picture, a Shine that turns while the game saves, then
-// faces you beside "Saved" and fades out. Drawn with the debug overlay's
-// renderer; the Shine is drawn here, made again each frame it turns.
+// faces you beside "Saved" and fades out. In a window as the notices
+// are (gx_window_art.h); the Shine is drawn here, made again each frame it turns.
 #include "gx_autosave_overlay.h"
 #include "gx_internal.h"
+#include "gx_window_art.h"
 
 #include "sms_gx/gx_pc.h"
 
@@ -18,9 +19,6 @@
 
 namespace {
 
-const int kCapH = 7;  // stb_easy_font's capitals are 7 font pixels high
-const uint8_t kPanelBg[4] = {15, 15, 15, 220};
-const uint8_t kText[4] = {255, 255, 255, 255};
 const double kFadeIn = 0.15, kSavedFor = 1.6, kFailedFor = 4.0, kFadeOut = 0.4;
 const double kTurn = 1.0;  // seconds a turn takes
 const float kPi = 3.14159265f;
@@ -127,27 +125,16 @@ void autosaveOverlayRender(int winW, int winH) {
         if (state == GXPC_AUTOSAVE_FAILED) text = "Couldn't save: the game will ask next time";
     }
 
-    // sized as the save state messages are
-    const int glyph = std::max(2, (winH + 360) / 720);
-    const int icon = 13 * glyph, pad = 4 * glyph, gap = 3 * glyph;
-    const int w = pad + icon + gap + overlayTextWidth(text) * glyph + 2 * pad;
+    const float u = winH / 720.0f, cap = 12 * u;
+    const int icon = int(26 * u), pad = int(9 * u), gap = int(8 * u);
+    const int w = pad + icon + gap + int(gameTextWidth(text, cap)) + 2 * pad;
     const int h = icon + 2 * pad;
     s_pixels.assign(size_t(w) * h * 4, 0);
-    // a panel with round corners
-    const float radius = 3.0f * glyph;
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            const float dx = std::max(0.0f, std::max(radius - (x + 0.5f), (x + 0.5f) - (w - radius)));
-            const float dy = std::max(0.0f, std::max(radius - (y + 0.5f), (y + 0.5f) - (h - radius)));
-            const float cover = std::min(1.0f, std::max(0.0f, radius + 0.5f - sqrtf(dx * dx + dy * dy)));
-            uint8_t* o = &s_pixels[(size_t(y) * w + x) * 4];
-            memcpy(o, kPanelBg, 3);
-            o[3] = uint8_t(kPanelBg[3] * cover);
-        }
+    WindowArt art{s_pixels, w, h};
+    art.window(0, 0, float(w), float(h), u);
     drawShine(s_pixels, w, pad, pad, icon, turn);
-    overlayText(s_pixels, w, h, pad + icon + gap, (h - kCapH * glyph) / 2, text, kText, glyph);
-    if (alpha < 1)
-        for (size_t i = 3; i < s_pixels.size(); i += 4) s_pixels[i] = uint8_t(s_pixels[i] * alpha);
+    art.text(float(pad + icon + gap), (h - cap) / 2, text, kWindowText, cap);
+    art.fade(alpha);
 
     // the bottom left of the game's picture, clear of the HUD's corners
     const PresentRect pic = lastPresentRect();

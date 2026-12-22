@@ -93,6 +93,17 @@ void invalidateOverlay() {
     s_renderer.clear();
 }
 
+bool developerTools() {
+    static const bool on = [] {
+        const auto set = [](const char* name) {
+            const char* e = getenv(name);
+            return e && *e && strcmp(e, "0") != 0;
+        };
+        return set("SMS_DEVELOPER_TOOLS") || set("SMS_OVERLAY");
+    }();
+    return on;
+}
+
 void overlayFillRect(std::vector<uint8_t>& px, int w, int h, int x0, int y0, int x1, int y1, const uint8_t c[4]) {
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;

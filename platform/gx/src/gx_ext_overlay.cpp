@@ -1,11 +1,12 @@
-// Extensions' text in the window (gx_ext_overlay.h), drawn with the debug
-// overlay's renderer: the notice ("Connecting to 1.2.3.4...") centred near the
+// Extensions' text in the window (gx_ext_overlay.h), drawn as the port's
+// windows are (gx_window_art.h): the notice ("Connecting to 1.2.3.4...") centred near the
 // top, the status panel (who is playing) at the right, and the banner (big
 // text: a server mod's, a race's countdown and winner) in the middle. Each is
 // one or more lines, wrapped to the window; an empty text hides it. And labels
 // on the game's picture: the names over other players. The font has ASCII only.
 #include "gx_ext_overlay.h"
 #include "gx_internal.h"
+#include "gx_window_art.h"
 
 #include "sms_gx/gx_pc.h"
 
@@ -21,17 +22,13 @@
 
 namespace {
 
-const int kCapH = 7;  // stb_easy_font's capitals are 7 font pixels high
-const int kLineH = 12;
-const uint8_t kPanelBg[4] = {15, 15, 15, 220};
-const uint8_t kText[4] = {255, 255, 255, 255};
-const uint8_t kAccent[4] = {250, 190, 40, 255};
+const float kLineH = 1.75f;  // a row, in capital heights
 
 struct Panel {
     std::string text;      // set by any thread
     std::string shown;     // what the bitmap holds (GL thread)
     std::vector<uint8_t> pixels;
-    int w = 0, h = 0, glyph = 0;
+    int w = 0, h = 0, winH = 0;
 };
 
 std::mutex s_lock;
@@ -43,7 +40,7 @@ GXPCLabel s_labels[GXPC_MAX_LABELS];
 int s_labelCount = 0;
 struct LabelBitmap {
     std::string text;
-    int glyph = 0, fade = -1, w = 0, h = 0;
+    int picH = 0, fade = -1, w = 0, h = 0;
     std::vector<uint8_t> pixels;
 };
 LabelBitmap s_labelBitmaps[GXPC_MAX_LABELS];
@@ -55,7 +52,7 @@ GXPCMarker s_markers[GXPC_MAX_MARKERS];
 int s_markerCount = 0;
 struct MarkerBitmap {
     std::string text;
-    int glyph = 0, fade = -1, w = 0, h = 0;
+    int picH = 0, fade = -1, w = 0, h = 0;
     uint32_t rgba = 0;
     std::vector<uint8_t> pixels;
 };
@@ -71,20 +68,20 @@ bool lineColour(std::string& line, uint8_t colour[4]) {
     return true;
 }
 
-// The text's lines, each wrapped at spaces to at most `maxWidth` font pixels.
-std::vector<std::string> lines(const std::string& text, int maxWidth) {
+// The text's lines, each wrapped at spaces to at most `maxWidth` pixels, capitals `cap` high.
+std::vector<std::string> lines(const std::string& text, float maxWidth, float cap) {
     std::vector<std::string> out;
     size_t start = 0;
     for (;;) {
         size_t nl = text.find('\n', start);
         std::string line = text.substr(start, nl == std::string::npos ? std::string::npos : nl - start);
-        while (gx::overlayTextWidth(line.c_str()) > maxWidth) {
+        while (gx::gameTextWidth(line.c_str(), cap) > maxWidth) {
             size_t cut = line.size();
             // the last space that leaves a line short enough
             while (cut > 0) {
                 cut = line.rfind(' ', cut - 1);
                 if (cut == std::string::npos || cut == 0) break;
-                if (gx::overlayTextWidth(line.substr(0, cut).c_str()) <= maxWidth) break;
+                if (gx::gameTextWidth(line.substr(0, cut).c_str(), cap) <= maxWidth) break;
             }
             if (cut == std::string::npos || cut == 0) break;  // one long word: leave it
             out.push_back(line.substr(0, cut));
@@ -109,13 +106,13 @@ void renderPanel(int index, gx::OverlaySlot slot, int winW, int winH) {
         return;
     }
     const bool banner = index == GXPC_EXT_OVERLAY_BANNER;
-    const int glyph = banner ? std::max(4, winH / 110) : std::max(2, (winH + 360) / 720);
-    const bool changed = text != p.shown || glyph != p.glyph;
+    const float u = winH / 720.0f, cap = (banner ? 40 : 13) * u;
+    const bool changed = text != p.shown || winH != p.winH;
     if (changed) {
         p.shown = text;
-        p.glyph = glyph;
+        p.winH = winH;
         // "#rrggbb ": the text's colour, and a line's own
-        uint8_t colour[4] = {kText[0], kText[1], kText[2], kText[3]};
+        uint8_t colour[4] = {255, 255, 255, 255};
         std::string body = text;
         lineColour(body, colour);
         std::vector<std::string> rows;
@@ -125,28 +122,26 @@ void renderPanel(int index, gx::OverlaySlot slot, int winW, int winH) {
             std::string line = body.substr(start, nl == std::string::npos ? std::string::npos : nl - start);
             uint8_t own[4] = {colour[0], colour[1], colour[2], colour[3]};
             lineColour(line, own);
-            for (const std::string& r : lines(line, winW * (banner ? 9 : 7) / 10 / glyph)) {
+            for (const std::string& r : lines(line, winW * (banner ? 0.8f : 0.7f), cap)) {
                 rows.push_back(r);
                 rowColours.push_back({{own[0], own[1], own[2], own[3]}});
             }
             if (nl == std::string::npos) break;
             start = nl + 1;
         }
-        const int pad = (banner ? 3 : 6) * glyph;
-        int width = 0;
-        for (const std::string& r : rows) width = std::max(width, gx::overlayTextWidth(r.c_str()));
-        p.w = width * glyph + 2 * pad;
-        p.h = (kCapH + kLineH * int(rows.size() - 1)) * glyph + 2 * pad;
+        const float pad = 14 * u;
+        float width = 0;
+        for (const std::string& r : rows) width = std::max(width, banner ? gx::menuWordWidth(r.c_str(), cap) : gx::gameTextWidth(r.c_str(), cap));
+        p.w = int(width + 2 * pad + 4 * u);
+        p.h = int(cap * (1 + kLineH * float(rows.size() - 1)) + 2 * pad);
         p.pixels.assign(size_t(p.w) * p.h * 4, 0);
-        gx::overlayFillRect(p.pixels, p.w, p.h, 0, 0, p.w, p.h, kPanelBg);
-        if (banner)
-            gx::overlayFillRect(p.pixels, p.w, p.h, 0, p.h - glyph, p.w, p.h, colour);  // underlined in its colour
-        else
-            gx::overlayFillRect(p.pixels, p.w, p.h, 0, 0, 2 * glyph, p.h, kAccent);
+        gx::WindowArt art{p.pixels, p.w, p.h};
+        // the banner is the menus' lettering on the picture; the others are windows
+        if (!banner) art.window(0, 0, float(p.w), float(p.h), u);
         for (size_t i = 0; i < rows.size(); i++) {
-            // the banner's rows centred, the others' left-aligned
-            const int x = banner ? (p.w - gx::overlayTextWidth(rows[i].c_str()) * glyph) / 2 : pad;
-            gx::overlayText(p.pixels, p.w, p.h, x, pad + int(i) * kLineH * glyph, rows[i].c_str(), rowColours[i].data(), glyph);
+            const float y = pad + float(i) * kLineH * cap;
+            if (banner) art.word((p.w - gx::menuWordWidth(rows[i].c_str(), cap)) / 2, y + cap / 2, rows[i].c_str(), rowColours[i].data(), cap);
+            else art.text(pad + 2 * u, y, rows[i].c_str(), rowColours[i].data(), cap);
         }
     }
     // the notice centred just below the HUD's top row (the lives), the status
@@ -160,7 +155,19 @@ void renderPanel(int index, gx::OverlaySlot slot, int winW, int winH) {
     gx::drawOverlayPanel(slot, changed ? p.pixels.data() : nullptr, p.w, p.h, x, y, 1, winW, winH);
 }
 
-// A name: white on a dark rounded pill, its bottom centre at the label's
+// Text on a dark blue pill.
+void tag(std::vector<uint8_t>& px, int& w, int& h, const std::string& text, const uint8_t c[4], float u) {
+    const uint8_t kFill[4] = {10, 20, 90, 170};
+    const float cap = 11 * u, padX = 9 * u, padY = 6 * u;
+    w = int(gx::gameTextWidth(text.c_str(), cap) + 2 * padX);
+    h = int(cap + 2 * padY);
+    px.assign(size_t(w) * h * 4, 0);
+    gx::WindowArt art{px, w, h};
+    art.box(0, 0, float(w), float(h), h / 2.0f, kFill);
+    art.text(padX, padY, text.c_str(), c, cap);
+}
+
+// A name: white on a pill, its bottom centre at the label's
 // place, fading out by the label's alpha.
 void renderLabels(int winW, int winH) {
     GXPCLabel labels[GXPC_MAX_LABELS];
@@ -172,32 +179,21 @@ void renderLabels(int winW, int winH) {
     }
     const gx::PresentRect r = gx::lastPresentRect();
     if (r.w <= 0 || r.h <= 0) return;
-    const int glyph = std::max(2, (r.h + 270) / 540);  // font pixels: 2 up to 1080 lines, then more
+    const float u = r.h / 720.0f;
     for (int i = 0; i < count; i++) {
         const GXPCLabel& l = labels[i];
         const int fade = std::max(0, std::min(kLabelFades, int(l.alpha * kLabelFades + 0.5f)));
         if (!fade || !l.text[0]) continue;
         LabelBitmap& b = s_labelBitmaps[i];
         std::string text(l.text, strnlen(l.text, sizeof l.text));
-        const bool changed = text != b.text || glyph != b.glyph || fade != b.fade;
+        const bool changed = text != b.text || r.h != b.picH || fade != b.fade;
         if (changed) {
             b.text = text;
-            b.glyph = glyph;
+            b.picH = r.h;
             b.fade = fade;
-            const int padX = 4 * glyph, padY = 3 * glyph;
-            b.w = gx::overlayTextWidth(text.c_str()) * glyph + 2 * padX;
-            b.h = kCapH * glyph + 2 * padY;
-            b.pixels.assign(size_t(b.w) * b.h * 4, 0);
-            const uint8_t bg[4] = {12, 20, 28, uint8_t(170 * fade / kLabelFades)};
-            const uint8_t fg[4] = {255, 255, 255, uint8_t(255 * fade / kLabelFades)};
-            // rounded ends: the corners' texels left clear
-            const int round = std::min(b.h / 2, 3 * glyph);
-            for (int y = 0; y < b.h; y++) {
-                const int dy = y < round ? round - y : y >= b.h - round ? y - (b.h - round - 1) : 0;
-                const int inset = dy ? round - int(sqrtf(float(round * round - dy * dy)) + 0.5f) : 0;
-                gx::overlayFillRect(b.pixels, b.w, b.h, inset, y, b.w - inset, y + 1, bg);
-            }
-            gx::overlayText(b.pixels, b.w, b.h, padX, padY, text.c_str(), fg, glyph);
+            const uint8_t fg[4] = {255, 255, 255, 255};
+            tag(b.pixels, b.w, b.h, text, fg, u);
+            gx::WindowArt{b.pixels, b.w, b.h}.fade(float(fade) / kLabelFades);
         }
         const int x = r.x + int(l.x * float(r.w)) - b.w / 2;
         const int y = r.y + int(l.y * float(r.h)) - b.h;
@@ -228,45 +224,37 @@ void renderMarkers(int winW, int winH) {
     }
     const gx::PresentRect r = gx::lastPresentRect();
     if (r.w <= 0 || r.h <= 0) return;
-    const int glyph = std::max(2, (r.h + 270) / 540);
+    const float u = r.h / 720.0f;
     for (int i = 0; i < count; i++) {
         const GXPCMarker& m = markers[i];
         const int fade = std::max(0, std::min(kLabelFades, int(m.alpha * kLabelFades + 0.5f)));
         if (!fade) continue;
         MarkerBitmap& b = s_markerBitmaps[i];
         std::string text(m.text, strnlen(m.text, sizeof m.text));
-        const bool changed = text != b.text || glyph != b.glyph || fade != b.fade || m.rgba != b.rgba;
+        const bool changed = text != b.text || r.h != b.picH || fade != b.fade || m.rgba != b.rgba;
         if (changed) {
             b.text = text;
-            b.glyph = glyph;
+            b.picH = r.h;
             b.fade = fade;
             b.rgba = m.rgba;
-            const uint8_t a = uint8_t(((m.rgba & 0xFF) ? (m.rgba & 0xFF) : 255) * fade / kLabelFades);
-            const uint8_t fg[4] = {uint8_t(m.rgba >> 24), uint8_t(m.rgba >> 16), uint8_t(m.rgba >> 8), a};
+            const uint8_t fg[4] = {uint8_t(m.rgba >> 24), uint8_t(m.rgba >> 16), uint8_t(m.rgba >> 8), uint8_t((m.rgba & 0xFF) ? (m.rgba & 0xFF) : 255)};
             if (text.empty()) {
                 // an arrow pointing down, outlined dark
-                const int side = 9 * glyph;
-                b.w = side + 2 * glyph;
-                b.h = side + 2 * glyph;
+                const int side = int(20 * u), edgeW = std::max(1, int(2 * u));
+                b.w = b.h = side + 2 * edgeW;
                 b.pixels.assign(size_t(b.w) * b.h * 4, 0);
-                const uint8_t edge[4] = {12, 20, 28, uint8_t(200 * fade / kLabelFades)};
+                const uint8_t edge[4] = {0, 0, 0, 220};
                 for (int y = 0; y < b.h; y++) {
                     const int half = (b.h - y) * b.w / 2 / b.h;
                     gx::overlayFillRect(b.pixels, b.w, b.h, b.w / 2 - half, y, b.w / 2 + half, y + 1, edge);
-                    const int inner = half - glyph;
-                    if (inner > 0 && y >= glyph && y < b.h - glyph)
+                    const int inner = half - edgeW;
+                    if (inner > 0 && y >= edgeW && y < b.h - edgeW)
                         gx::overlayFillRect(b.pixels, b.w, b.h, b.w / 2 - inner, y, b.w / 2 + inner, y + 1, fg);
                 }
             } else {
-                const int padX = 4 * glyph, padY = 3 * glyph;
-                b.w = gx::overlayTextWidth(text.c_str()) * glyph + 2 * padX;
-                b.h = kCapH * glyph + 2 * padY;
-                b.pixels.assign(size_t(b.w) * b.h * 4, 0);
-                const uint8_t bg[4] = {12, 20, 28, uint8_t(170 * fade / kLabelFades)};
-                gx::overlayFillRect(b.pixels, b.w, b.h, 0, 0, b.w, b.h, bg);
-                gx::overlayFillRect(b.pixels, b.w, b.h, 0, b.h - glyph, b.w, b.h, fg);  // underlined in its colour
-                gx::overlayText(b.pixels, b.w, b.h, padX, padY, text.c_str(), fg, glyph);
+                tag(b.pixels, b.w, b.h, text, fg, u);
             }
+            gx::WindowArt{b.pixels, b.w, b.h}.fade(float(fade) / kLabelFades);
         }
         const int x = r.x + int(m.x * float(r.w)) - b.w / 2;
         const int y = r.y + int(m.y * float(r.h)) - b.h;

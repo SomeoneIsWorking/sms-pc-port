@@ -275,6 +275,8 @@ int hintStyle() {
 
 namespace gx {
 
+int promptGlyphOf(int chr) { return glyphIndex(chr); }
+
 const uint8_t* promptImage(int glyph, int* style, int* size) {
     const int s = currentStyle();
     if (s == S_GAMECUBE || glyph < 0 || glyph > kPromptPad) return nullptr;

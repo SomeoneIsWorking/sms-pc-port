@@ -114,7 +114,8 @@ Options can be kept in [`settings.txt`](settings.txt) (`resolution = 2`, `textur
 | `SMS_BINDINGS=file` | key bindings file (default `bindings.txt` in this folder) |
 | `SMS_DISC_IMAGE=file` | disc image to use when none is passed |
 | `--headless` (after the image) or `SMS_HEADLESS=1` | no window, for testing (Linux only) |
-| `SMS_OVERLAY=1` | open the debug overlay at start |
+| `SMS_DEVELOPER_TOOLS=1` | the tools for working on the game: the performance panel (backtick) and the warp menu (F8) |
+| `SMS_OVERLAY=1` | the same, with the performance panel open at start |
 | `SMS_GX_SCALE=n` | render at n times the GameCube's resolution; `auto` renders as wide as the picture is on screen and follows the window as it changes size |
 | `SMS_ANISO=n` | anisotropic filtering, 2 to 16 (up to what the GPU supports), for sharper textures at glancing angles; textures whose mipmap levels are an effect (such as the sea's sparkles) keep the GameCube's level of detail |
 | `SMS_FULLSCREEN=1` | borderless fullscreen at the desktop's resolution (on Windows, an undecorated normal window one row taller than the monitor, without an SDL fullscreen transition, so the driver does not promote it to a fullscreen flip that blanks the monitor); `exclusive` switches the display to `SMS_FULLSCREEN_MODE=WxH@Hz` (else the desktop's mode; on a monitor with Windows HDR on it stays borderless, since a mode switch can leave HDR's colours wrong). F11 or Alt+Enter toggles fullscreen while playing |
@@ -153,7 +154,7 @@ With display vsync enabled (`vsync = on` / `SMS_VSYNC=1`), a slower refresh rate
 Like on the GameCube, missed retraces can reduce the achieved frame rate in steps.
 On Windows, frames normally come within a millisecond or two of their time (6-11 ms apart at 120 fps, 8.3 ms on average), as Windows' sleep wakes on its timer tick.
 Precise frame timing (`precise_timer = on`, `SMS_PRECISE_TIMER=1`, or the launcher's and the in-game settings) wakes for each frame within a fraction of a millisecond, for steadier frame times and less judder, at the cost of about 4% of one CPU core at 120 fps; it is off by default.
-The debug overlay (backtick) shows where each frame's time goes:
+The performance panel (backtick, with `developer_tools = on`) shows where each frame's time goes:
 
 - `game`: the game's own code (and the GX commands it writes).
 - `GX`: the renderer, split into `vertices` (loading GX vertices), `batches` (issuing draws), `textures`, `copies` (EFB copies) and `peeks`.
@@ -207,9 +208,9 @@ The default keys are laid out for keyboard and mouse, with mouse look on:
 | Skip a movie or a stage's opening flyover | A, B or Start (left click, right click, Enter) |
 | Skip anything else Mario cannot move through (a cutscene during play, a Shine appearing, Shine Get, entering a stage): fast-forwards until he can move or the game waits for you (a conversation, a prompt) | A (left click) |
 | D-pad | 1 2 3 4 (up, down, left, right) or keypad 8 2 4 6 |
-| Debug overlay (frame rate, stats, keys) | ` (backtick) |
+| Performance panel (`developer_tools = on`) | ` (backtick) |
 | Game and movie speed x1 / x2 / x4 / x10 (overlay open) | F7 |
-| Warp menu (debug overlay open) | F8, or a controller's Back/Select button |
+| Warp menu (performance panel open) | F8, or a controller's Back/Select button |
 | Save a save state | F5, or L1 + R1 (LB + RB) held together on a controller |
 | Save states list (in the pause menu) | the same: F5, or L1 + R1 |
 | Tracker's previous / next area (in the pause menu) | L / R (Left Shift / Space) |
@@ -218,7 +219,7 @@ The default keys are laid out for keyboard and mouse, with mouse look on:
 | Radar's zoom, next step (`radar = on`) | D-pad up (1) |
 | Next character (archives in `mods/characters/`) | F4 |
 | Report a bug (freezes the game under a form) | B |
-| Quit (asks first: Y, or Enter on Quit, quits; Esc, N or B stays) | Esc, or the pause menu's Quit Game |
+| Quit (asks first: Y, or Enter on YES, quits; Esc, N or B stays) | Esc, or the pause menu's Quit Game |
 
 Esc asks before quitting, so a stray press does not lose unsaved progress: Cancel is picked to begin with, Left/Right (or the d-pad) moves between Quit and Cancel, and the mouse works too; the game keeps running behind the prompt but reads no input. Closing the window still quits straight away.
 The pause menu's last item, **Quit Game** (under Options), opens the same prompt, so a controller can quit too; with a language pack it is that language's "Quit" from the file select.
@@ -226,7 +227,7 @@ The pause menu's last item, **Quit Game** (under Options), opens the same prompt
 The warp menu lists every stage on the disc (Eclipse's too) and, under each, its episodes and secret courses with their names and scene files; picking one warps there straight away, as a pipe or the pause menu's Exit Area would, without the Shines that would unlock it.
 It warps while a stage is playing (not during a cutscene, dialogue or the pause menu); the game keeps running behind it but reads no input.
 Arrow keys or the d-pad (or the left stick) move, Enter or A opens a stage and warps, Esc, Backspace or B goes back; LB/RB and Page Up/Down skip a page, and the mouse works too.
-F8 and Back/Select open it only while the debug overlay (`` ` ``) is open; otherwise they are ordinary keys and buttons, so `PAD_BACK` can still be bound to a game control (it then opens the menu instead while the overlay is open).
+F8 and Back/Select open it only while the performance panel (`` ` ``, `developer_tools = on`) is open; otherwise they are ordinary keys and buttons, so `PAD_BACK` can still be bound to a game control (it then opens the menu instead while the overlay is open).
 
 ### Pause menu tracker
 

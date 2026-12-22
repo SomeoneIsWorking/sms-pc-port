@@ -1546,7 +1546,7 @@ void dispatchEvent(SDL_Event& ev) {
         return;
     }
     // backtick toggles the debug overlay and is kept from the pad layer
-    if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_GRAVE) {
+    if (developerTools() && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_GRAVE) {
         if (ev.type == SDL_KEYDOWN && !ev.key.repeat) GXPC_OverlayToggle();
         return;
     }

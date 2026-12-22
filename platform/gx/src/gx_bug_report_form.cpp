@@ -1,5 +1,6 @@
 #include "gx_bug_report_form.h"
 #include "gx_internal.h"
+#include "gx_window_art.h"
 #include "sms_gx/gx_pc.h"
 
 #include <SDL.h>
@@ -11,35 +12,24 @@
 
 namespace {
 
-// Layout units, except kCapH: stb_easy_font's capitals are 7 font pixels high.
-const int kCapH = 7;
-const int kWidth = 330;
-const int kPad = 8, kTitleH = 17, kLineH = 13, kFieldH = 15, kButtonH = 17, kFooterH = 18;
+// In 720ths of the window's height (less in a narrow window).
+const float kWidth = 700, kPad = 26, kTitleH = 58, kLineH = 21, kFieldH = 32, kFieldPad = 9, kButtonH = 40, kFooterH = 34;
+const float kTitleCap = 22, kCap = 11.5f, kButtonCap = 17, kHintCap = 9, kButtonW = 180;
 const int kDetailLines = 5;
-const int kButtonW = 60, kButtonGap = 12;
-const float kSizeScale = 1.20f;  // as the quit prompt's
 const size_t kSummaryMax = 120, kDetailsMax = 2000;
 const double kBlinkSeconds = 0.5;
 const double kStepSeconds = 1.0 / 60;
 
-const char* const kTitle = "Report a bug";
+const char* const kTitle = "REPORT A BUG";
 const char* const kSummaryLabel = "What went wrong?";
 const char* const kDetailsLabel = "Details (optional)";
 const char* const kNote = "The picture, where you are and a save state go with it.";
-const char* const kHint = "Tab next   Enter send   Shift+Enter new line   Esc cancel";
-const char* const kDoneHint = "Enter or Esc close";
-const char* const kButtons[2] = {"Send", "Cancel"};
+const char* const kHint = "Tab: next     Enter: send     Shift+Enter: new line     Esc: cancel";
+const char* const kDoneHint = "Enter: close";
+const char* const kButtons[2] = {"SEND", "CANCEL"};
 
-const uint8_t kPanelBg[4] = {15, 15, 15, 240};
-const uint8_t kLine[4] = {80, 80, 92, 240};
-const uint8_t kTitleBg[4] = {41, 74, 122, 255};
-const uint8_t kText[4] = {255, 255, 255, 255};
-const uint8_t kTextDim[4] = {128, 128, 128, 255};
-const uint8_t kField[4] = {32, 32, 38, 255};
-const uint8_t kButton[4] = {29, 47, 73, 240};
-const uint8_t kButtonSelected[4] = {52, 96, 150, 255};
-const uint8_t kAccent[4] = {66, 150, 250, 255};
-const uint8_t kError[4] = {240, 110, 100, 255};
+const uint8_t kField[4] = {4, 8, 44, 255};
+const uint8_t kFieldEdge[4] = {110, 126, 190, 255};
 
 enum Focus { SUMMARY, DETAILS, SEND, CANCEL, FOCUS_COUNT };
 enum Phase { CLOSED, EDITING, DONE };
@@ -76,58 +66,47 @@ struct Rect {
     bool contains(int x, int y) const { return x >= x0 && x < x1 && y >= y0 && y < y1; }
 };
 
-// Rows, top down, in layout units.
-int whereTop() { return kTitleH + 4; }
-int summaryLabelTop() { return whereTop() + kLineH; }
-int summaryTop() { return summaryLabelTop() + kLineH; }
-int detailsLabelTop() { return summaryTop() + kFieldH + 4; }
-int detailsTop() { return detailsLabelTop() + kLineH; }
-int detailsBottom() { return detailsTop() + kDetailLines * kLineH + 4; }
-int noteTop() { return detailsBottom() + 4; }
-int buttonsTop() { return noteTop() + kLineH + 4; }
-int footerTop() { return buttonsTop() + kButtonH + kPad; }
-int doneButtonsTop() { return whereTop() + 4 * kLineH + 8; }
-int panelHeight() { return (s_form.phase == DONE ? doneButtonsTop() + kButtonH + kPad : footerTop()) + kFooterH; }
+// Rows, top down.
+float whereTop() { return kTitleH; }
+float summaryLabelTop() { return whereTop() + kLineH + 6; }
+float summaryTop() { return summaryLabelTop() + kLineH; }
+float detailsLabelTop() { return summaryTop() + kFieldH + 8; }
+float detailsTop() { return detailsLabelTop() + kLineH; }
+float detailsBottom() { return detailsTop() + kDetailLines * kLineH + 2 * kFieldPad; }
+float noteTop() { return detailsBottom() + 6; }
+float buttonsTop() { return noteTop() + kLineH + 4; }
+float footerTop() { return buttonsTop() + kButtonH; }
+float doneButtonsTop() { return whereTop() + 5 * kLineH + 14; }
+float panelHeight() { return (s_form.phase == DONE ? doneButtonsTop() + kButtonH : footerTop()) + kFooterH; }
 
-// The panel's rectangles, in window pixels from its top-left.
+// The window's place, in window pixels, and its units.
 struct Layout {
-    int glyph;    // window pixels per font pixel
-    float unit;   // window pixels per layout unit
-    int width, height;
-    int x, y;  // the panel's top-left in the window
+    float unit;
+    int width, height, x, y;
 
-    int at(float units) const { return int(std::lround(units * unit)); }
-    int textY(const Rect& band) const { return band.y0 + (band.y1 - band.y0 - kCapH * glyph) / 2; }
-    Rect band(int top, int h) const { return {at(kPad), at(top), width - at(kPad), at(top + h)}; }
+    int at(float v) const { return int(std::lround(v * unit)); }
+    Rect band(float top, float h) const { return {at(kPad), at(top), width - at(kPad), at(top + h)}; }
     Rect summary() const { return band(summaryTop(), kFieldH); }
-    Rect details() const { return band(detailsTop(), kDetailLines * kLineH + 4); }
-    Rect button(int i, int top, int count) const {
-        const float x0 = (kWidth - count * kButtonW - (count - 1) * kButtonGap) / 2.0f + i * (kButtonW + kButtonGap);
+    Rect details() const { return band(detailsTop(), detailsBottom() - detailsTop()); }
+    Rect button(int i, float top, int count) const {
+        const float x0 = (kWidth - count * kButtonW) / 2 + i * kButtonW;
         return {at(x0), at(top), at(x0 + kButtonW), at(top + kButtonH)};
     }
 };
 
-Layout placedAt(int glyph, int winW, int winH) {
+Layout layoutFor(int winW, int winH) {
     Layout l;
-    l.glyph = glyph;
-    l.unit = glyph * kSizeScale;
+    l.unit = std::min({winH / 720.0f, winW * 0.96f / kWidth, winH * 0.96f / panelHeight()});
     l.width = l.at(kWidth);
     l.height = l.at(panelHeight());
     l.x = (winW - l.width) / 2;
-    l.y = std::max(0, (winH - l.height) / 2);
+    l.y = (winH - l.height) / 2;
     return l;
 }
 
-Layout layoutFor(int winW, int winH) {
-    int glyph = std::max(2, (winH + 360) / 720);  // a font pixel is about a 720th of the height
-    Layout l = placedAt(glyph, winW, winH);
-    while (glyph > 1 && (l.x < 0 || l.height > winH)) l = placedAt(--glyph, winW, winH);
-    return l;
-}
-
-// `text` broken into lines no wider than `maxW` font pixels, at spaces where it can and at its
+// `text` broken into lines no wider than `maxW` pixels with capitals `cap` high, at spaces where it can and at its
 // own line breaks.
-std::vector<std::string> wrap(const std::string& text, int maxW) {
+std::vector<std::string> wrap(const std::string& text, float maxW, float cap) {
     std::vector<std::string> lines(1);
     for (size_t i = 0; i < text.size(); i++) {
         const char c = text[i];
@@ -137,7 +116,7 @@ std::vector<std::string> wrap(const std::string& text, int maxW) {
         }
         std::string& line = lines.back();
         line += c;
-        if (gx::overlayTextWidth(line.c_str()) <= maxW) continue;
+        if (gx::gameTextWidth(line.c_str(), cap) <= maxW) continue;
         const size_t space = line.rfind(' ');
         std::string rest = space != std::string::npos && space > 0 ? line.substr(space + 1) : std::string(1, c);
         line.erase(line.size() - (space != std::string::npos && space > 0 ? rest.size() + 1 : 1));
@@ -146,76 +125,65 @@ std::vector<std::string> wrap(const std::string& text, int maxW) {
     return lines;
 }
 
-// The end of `text` that fits in `maxW` font pixels.
-std::string tailThatFits(const std::string& text, int maxW) {
+// The end of `text` that fits in `maxW` pixels.
+std::string tailThatFits(const std::string& text, float maxW, float cap) {
     size_t start = 0;
-    while (start < text.size() && gx::overlayTextWidth(text.c_str() + start) > maxW) start++;
+    while (start < text.size() && gx::gameTextWidth(text.c_str() + start, cap) > maxW) start++;
     return text.substr(start);
 }
 
 void rasterize(const Layout& l, bool caret) {
-    const int w = l.width, h = l.height, g = l.glyph;
-    s_pixels.assign(size_t(w) * h * 4, 0);
-    auto fill = [&](const Rect& r, const uint8_t c[4]) { gx::overlayFillRect(s_pixels, w, h, r.x0, r.y0, r.x1, r.y1, c); };
-    auto text = [&](int x, int y, const std::string& str, const uint8_t c[4]) { gx::overlayText(s_pixels, w, h, x, y, str.c_str(), c, g); };
-    auto textWidth = [&](const std::string& str) { return gx::overlayTextWidth(str.c_str()) * g; };
-    // Hairlines stay one or two window pixels thick at any scale.
-    const int t = std::max(1, g / 2);
-    auto frame = [&](const Rect& r, const uint8_t c[4]) {
-        fill(Rect{r.x0, r.y0, r.x1, r.y0 + t}, c);
-        fill(Rect{r.x0, r.y1 - t, r.x1, r.y1}, c);
-        fill(Rect{r.x0, r.y0, r.x0 + t, r.y1}, c);
-        fill(Rect{r.x1 - t, r.y0, r.x1, r.y1}, c);
+    using namespace gx;
+    s_pixels.assign(size_t(l.width) * l.height * 4, 0);
+    WindowArt art{s_pixels, l.width, l.height};
+    const float u = l.unit, cap = kCap * u, middle = l.width / 2.0f, left = kPad * u;
+    // a row's text, in the middle of its height
+    auto row = [&](float x, float top, const std::string& s, const uint8_t c[4]) { art.text(x, (top + kLineH / 2) * u - cap / 2, s.c_str(), c, cap); };
+    auto field = [&](const Rect& r, bool focused) {
+        const float x0 = float(r.x0), y0 = float(r.y0), x1 = float(r.x1), y1 = float(r.y1);
+        art.box(x0, y0, x1, y1, 7 * u, kField);
+        art.box(x0, y0, x1, y1, 7 * u, focused ? kWindowGold : kFieldEdge, (focused ? 2.5f : 1.5f) * u);
     };
-    auto button = [&](const Rect& b, const char* label, bool selected, bool enabled) {
-        fill(b, selected ? kButtonSelected : kButton);
-        if (selected) frame(b, kAccent);
-        text(b.x0 + (b.x1 - b.x0 - textWidth(label)) / 2, l.textY(b), label, enabled && selected ? kText : kTextDim);
+    auto button = [&](const Rect& r, const char* label, bool chosen, bool enabled) {
+        const float size = kButtonCap * u * (chosen ? 1.12f : 1.0f);
+        art.word((r.x0 + r.x1 - menuWordWidth(label, size)) / 2, (r.y0 + r.y1) / 2.0f, label, !enabled ? kWindowDim : chosen ? kWindowChosen : kWindowText, size);
+    };
+    auto hint = [&](const char* s, float top) {
+        art.text(middle - gameTextWidth(s, kHintCap * u) / 2, (top + kFooterH / 2 - kHintCap / 2) * u, s, kWindowDim, kHintCap * u);
     };
 
-    fill(Rect{0, 0, w, h}, kPanelBg);
-    const Rect title{0, 0, w, l.at(kTitleH)};
-    fill(title, kTitleBg);
-    text(l.at(kPad), l.textY(title), s_form.phase == DONE ? (s_form.doneOk ? "Report saved" : "Report not saved") : kTitle, kText);
-    const int innerW = w - 2 * l.at(kPad) - 2 * l.at(3);
-    const int innerFontW = innerW / g;
-    text(l.at(kPad), l.textY(l.band(whereTop(), kLineH)), s_form.where, kTextDim);
+    art.window(0, 0, float(l.width), float(l.height), u);
+    const char* title = s_form.phase != DONE ? kTitle : s_form.doneOk ? "REPORT SAVED" : "REPORT NOT SAVED";
+    art.word(middle - menuWordWidth(title, kTitleCap * u) / 2, kTitleH / 2 * u, title, kWindowText, kTitleCap * u);
+    row(left, whereTop(), tailThatFits(s_form.where, l.width - 2 * left, cap), kWindowDim);
 
     if (s_form.phase == DONE) {
-        const std::vector<std::string> lines = wrap(s_form.doneMessage, (w - 2 * l.at(kPad)) / g);
-        for (size_t i = 0; i < lines.size() && i < 3; i++)
-            text(l.at(kPad), l.textY(l.band(whereTop() + kLineH * int(i + 1) + 4, kLineH)), lines[i], s_form.doneOk ? kText : kError);
+        const std::vector<std::string> lines = wrap(s_form.doneMessage, l.width - 2 * left, cap);
+        for (size_t i = 0; i < lines.size() && i < 4; i++) row(left, whereTop() + kLineH * float(i + 1) + 6, lines[i], s_form.doneOk ? kWindowText : kWindowError);
         button(l.button(0, doneButtonsTop(), 1), "OK", true, true);
-        const int footerY = l.at(doneButtonsTop() + kButtonH + kPad);
-        fill(Rect{0, footerY, w, footerY + t}, kLine);
-        text(l.at(kPad), footerY + l.at(4), kDoneHint, kTextDim);
-    } else {
-        text(l.at(kPad), l.textY(l.band(summaryLabelTop(), kLineH)), kSummaryLabel, kText);
-        const Rect sum = l.summary();
-        fill(sum, kField);
-        frame(sum, s_form.focus == SUMMARY ? kAccent : kLine);
-        const std::string shown = tailThatFits(s_form.summary + (s_form.focus == SUMMARY && caret ? "_" : ""), innerFontW);
-        text(sum.x0 + l.at(3), l.textY(sum), shown, kText);
-
-        text(l.at(kPad), l.textY(l.band(detailsLabelTop(), kLineH)), kDetailsLabel, kText);
-        const Rect det = l.details();
-        fill(det, kField);
-        frame(det, s_form.focus == DETAILS ? kAccent : kLine);
-        std::vector<std::string> lines = wrap(s_form.details, innerFontW - 6);
-        if (s_form.focus == DETAILS && caret) lines.back() += "_";
-        const size_t first = lines.size() > size_t(kDetailLines) ? lines.size() - kDetailLines : 0;
-        for (size_t i = first; i < lines.size(); i++)
-            text(det.x0 + l.at(3), det.y0 + l.at(2) + l.at(float(kLineH) * float(i - first)) + (l.at(kLineH) - kCapH * g) / 2, lines[i], kText);
-
-        text(l.at(kPad), l.textY(l.band(noteTop(), kLineH)), kNote, kTextDim);
-        const bool canSend = !s_form.summary.empty();
-        button(l.button(0, buttonsTop(), 2), kButtons[0], s_form.focus == SEND, canSend);
-        button(l.button(1, buttonsTop(), 2), kButtons[1], s_form.focus == CANCEL, true);
-        const int footerY = l.at(footerTop());
-        fill(Rect{0, footerY, w, footerY + t}, kLine);
-        text(l.at(kPad), footerY + l.at(4), kHint, kTextDim);
+        hint(kDoneHint, doneButtonsTop() + kButtonH);
+        return;
     }
-    frame(Rect{0, 0, w, h}, kLine);
+    const float inner = kFieldPad * u;
+    row(left, summaryLabelTop(), kSummaryLabel, kWindowText);
+    const Rect sum = l.summary();
+    field(sum, s_form.focus == SUMMARY);
+    const std::string mark = caret ? "_" : "";
+    row(sum.x0 + inner, summaryTop() + (kFieldH - kLineH) / 2,
+        tailThatFits(s_form.summary + (s_form.focus == SUMMARY ? mark : ""), sum.x1 - sum.x0 - 2 * inner - cap, cap), kWindowText);
+
+    row(left, detailsLabelTop(), kDetailsLabel, kWindowText);
+    const Rect det = l.details();
+    field(det, s_form.focus == DETAILS);
+    std::vector<std::string> lines = wrap(s_form.details, det.x1 - det.x0 - 2 * inner - cap, cap);
+    if (s_form.focus == DETAILS) lines.back() += mark;
+    const size_t first = lines.size() > size_t(kDetailLines) ? lines.size() - kDetailLines : 0;
+    for (size_t i = first; i < lines.size(); i++) row(det.x0 + inner, detailsTop() + kFieldPad + kLineH * float(i - first), lines[i], kWindowText);
+
+    row(left, noteTop(), kNote, kWindowDim);
+    button(l.button(0, buttonsTop(), 2), kButtons[0], s_form.focus == SEND, !s_form.summary.empty());
+    button(l.button(1, buttonsTop(), 2), kButtons[1], s_form.focus == CANCEL, true);
+    hint(kHint, footerTop());
 }
 
 void changed() { s_form.version++; }
@@ -251,7 +219,7 @@ void activate() {
 std::string& focusedText() { return s_form.focus == DETAILS ? s_form.details : s_form.summary; }
 bool editing() { return s_form.phase == EDITING && (s_form.focus == SUMMARY || s_form.focus == DETAILS); }
 
-// Printable ASCII only: the overlay's font has no other glyphs.
+// Printable ASCII only: what gx_window_art.h's text has.
 void type(const char* utf8) {
     if (!editing()) return;
     std::string& to = focusedText();

@@ -185,6 +185,9 @@ frame_rate = 60
 # fludd_trigger = 0
 # Open the debug overlay (frame rate, where the time goes) at start.
 # overlay = off
+# The tools for working on the game: the performance panel (backtick) and the
+# warp list (F8 with the panel open). overlay = on turns them on too.
+# developer_tools = off
 
 # Camera: invert either axis (C-stick, camera keys and mouse), a free camera
 # that stays where you point it (L recentres it), rotation speed in percent,
