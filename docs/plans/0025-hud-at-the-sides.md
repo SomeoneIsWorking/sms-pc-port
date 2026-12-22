@@ -1,7 +1,7 @@
 ---
 id: 0025
 title: The HUD sits at the screen's sides
-status: in-progress
+status: done
 created: 2026-12-22
 ---
 
