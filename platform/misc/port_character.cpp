@@ -9,6 +9,7 @@
 // archive as each stage loads Mario (patch zzzzzz-character-01) and swaps it
 // in place for CHARACTER_NEXT (zzzzzz-character-03).
 #include "port_character.h"
+#include "port_paths.h"
 #include "port_platform.h"
 #include "port_settings.h"
 
@@ -74,8 +75,9 @@ void list()
 		return;
 	g_listed = true;
 	g_list.push_back({ "mario", "Mario", "" });
-	for (const char* base : { "mods/characters/", "../../mods/characters/" }) {
-		DIR* d = opendir(base);
+	for (const std::string& root : port_paths::assetRoots()) {
+		const std::string base = root + "mods/characters/";
+		DIR* d                 = opendir(base.c_str());
 		if (!d)
 			continue;
 		std::vector<Character> found;

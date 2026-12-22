@@ -3,6 +3,8 @@
 // numbers match the real disc). Reads are synchronous host preads; async
 // completions are delivered as interrupts at the next check point.
 #include "os/crash.h"
+#include "port_paths.h"
+#include "disc/disc_choice_window.h"
 #include "port_compat.h"
 #include "port_os.h"
 #include "port_platform.h"
@@ -479,34 +481,53 @@ void prepare_patched(u32 entry)
 
 } // namespace
 
-// The disc source: SMS_DISC_IMAGE; or port_disc_root when the command line or
-// SMS_DISC_ROOT names an image file (.iso/.gcm/.ciso/.rvz); else the image bundled
-// into the executable, if any; else port_disc_root (the platform default) as
-// an image or as an extracted files/ folder.
+// How the game ends when it has no disc to play (packaging/recomplauncher.json explains it to the player).
+static const int kNoDiscExit = 3;
+
 static std::string g_image; // the image's path, for port_dvd_image
+
+static bool is_folder(const char* path)
+{
+	struct stat st;
+	return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+// Opens the disc image to play into g_disc and g_image: the one named at start, else the settings' (the
+// player's earlier choice among them), else the one in the executable, else the one the player chooses now.
+static void find_image()
+{
+	const char* named = port_disc_explicit ? port_disc_root : getenv("SMS_DISC_IMAGE");
+	std::string reason;
+	if (named) {
+		g_image = named;
+		g_disc  = gcdisc_open(named, 1);
+		if (g_disc)
+			return;
+		port_log("[dvd] %s is not a usable GameCube disc image\n", named);
+		reason = "The disc image chosen before can't be read any more. Choose it again.";
+	} else {
+		g_image = "bundled with the executable";
+		g_disc  = gcdisc_open_embedded(1);
+		if (g_disc)
+			return;
+	}
+	const bool launched = getenv("RECOMPLAUNCHER") != NULL; // it asks for the disc itself
+	g_image             = launched ? std::string() : port_choose_disc(reason);
+	if (!g_image.empty())
+		g_disc = gcdisc_open(g_image.c_str(), 1);
+	if (g_disc)
+		return;
+	if (!named)
+		port_log("[dvd] no game: pass a GMSE01 disc image (or extracted files/ folder), "
+		         "or set SMS_DISC_IMAGE\n");
+	exit(kNoDiscExit);
+}
 
 static bool open_image()
 {
-	const char* img = getenv("SMS_DISC_IMAGE");
-	if (!img && !port_disc_explicit) {
-		g_disc = gcdisc_open_embedded(1);
-		if (g_disc)
-			img = "bundled with the executable";
-	}
-	if (!img) {
-		struct stat st;
-		if (port_disc_root && stat(port_disc_root, &st) == 0 && S_ISREG(st.st_mode))
-			img = port_disc_root;
-	}
-	if (!img)
+	if (port_disc_explicit && is_folder(port_disc_root))
 		return false;
-	g_image = img;
-	if (!g_disc)
-		g_disc = gcdisc_open(img, 1);
-	if (!g_disc) {
-		port_log("[dvd] %s is not a usable GameCube disc image\n", img);
-		exit(1);
-	}
+	find_image();
 	u32 n = gcdisc_entry_count(g_disc);
 	g_fst.resize(n);
 	for (u32 i = 0; i < n; i++) {
@@ -522,7 +543,7 @@ static bool open_image()
 		d.mem    = NULL;
 	}
 	memcpy(&g_disk_id, gcdisc_header(g_disc), sizeof g_disk_id);
-	port_log("[dvd] disc image %s (%s): %u entries\n", gcdisc_game_id(g_disc), img, n);
+	port_log("[dvd] disc image %s (%s): %u entries\n", gcdisc_game_id(g_disc), g_image.c_str(), n);
 	return true;
 }
 
@@ -657,7 +678,10 @@ static void apply_user_mods()
 			continue;
 		std::string dir;
 		struct stat st;
-		for (const std::string& c : { name + "/files", "mods/" + name + "/files", "../../mods/" + name + "/files" })
+		std::vector<std::string> places(1, name + "/files");
+		for (const std::string& root : port_paths::assetRoots())
+			places.push_back(root + "mods/" + name + "/files");
+		for (const std::string& c : places)
 			if (stat(c.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
 				dir = c;
 				break;
@@ -831,11 +855,6 @@ extern "C" void port_dvd_init(void)
 		g_cwd = 0;
 		apply_mods();
 		return;
-	}
-	if (!port_disc_root) {
-		port_log("[dvd] no game: pass a GMSE01 disc image (or extracted files/ folder), "
-		         "or set SMS_DISC_IMAGE\n");
-		exit(1);
 	}
 	std::string root = port_disc_root;
 	if (!load_fst_bin(root)) {

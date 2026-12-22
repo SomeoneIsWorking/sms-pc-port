@@ -18,6 +18,7 @@
 // overview of it (the whole picture at most 1536 pixels on a side, each
 // pixel the average of those under it) for the full map.
 #include "gx_internal.h"
+#include "port_paths.h"
 #include "gx_path.h"
 
 #include <algorithm>
@@ -107,11 +108,13 @@ size_t readManifest(const std::string& dir) {
 
 void init() {
     const char* env = getenv("SMS_RADAR_DIR");
-    const char* dirs[] = {env, "assets/maps", "../../assets/maps"};
+    std::vector<std::string> dirs;
+    if (env && *env) dirs.push_back(env);
+    for (const std::string& root : port_paths::assetRoots()) dirs.push_back(root + "assets/maps");
     bool found = false;
-    for (const char* d : dirs) {
-        if (d && *d && readable(std::string(d) + "/maps.txt")) {
-            gx::logmsg("radar: %zu stage maps in %s", readManifest(d), d);
+    for (const std::string& d : dirs) {
+        if (readable(d + "/maps.txt")) {
+            gx::logmsg("radar: %zu stage maps in %s", readManifest(d), d.c_str());
             found = true;
             break;
         }
@@ -119,7 +122,8 @@ void init() {
     if (!found) gx::logmsg("radar: no stage maps (assets/maps/maps.txt; SMS_RADAR_DIR sets the folder)");
     // the mods' packs, from the first mods/maps there is
     namespace fs = std::filesystem;
-    for (const char* base : {"mods/maps", "../../mods/maps"}) {
+    for (const std::string& root : port_paths::assetRoots()) {
+        const std::string base = root + "mods/maps";
         std::error_code ec;
         if (!fs::is_directory(base, ec)) continue;
         std::vector<std::string> packs;
@@ -127,7 +131,7 @@ void init() {
             if (it->is_directory(ec)) packs.push_back(gx::fsString(it->path().filename()));
         std::sort(packs.begin(), packs.end());
         for (const std::string& p : packs) {
-            const std::string dir = std::string(base) + "/" + p;
+            const std::string dir = base + "/" + p;
             if (const size_t n = readManifest(dir)) gx::logmsg("radar: %zu stage maps in %s", n, dir.c_str());
         }
         break;

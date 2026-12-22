@@ -1,6 +1,7 @@
 // Port runtime: logging, stub accounting, and the boot sequence that stands in
 // for the GameCube IPL/__start/OSInit before SMS_main runs.
 #include "sms_mod/modhooks.h"
+#include "port_paths.h"
 #include "port_compat.h"
 #include "port_platform.h"
 #include "port_framerate.h"
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <string>
 #include <mutex>
+#include <pthread.h>
 #include <signal.h>
 #include "port_settings.h"
 #include <execinfo.h>
@@ -30,7 +32,6 @@
 #include <dlfcn.h>
 #include <sys/wait.h>
 #include <fcntl.h>
-#include <pthread.h>
 #ifdef __linux__
 #include <link.h>
 #include <sys/syscall.h>
@@ -55,18 +56,10 @@ __attribute__((dllexport)) int AmdPowerXpressRequestHighPerformance = 1;
 }
 #endif
 
-// Game source named by a bare argument or SMS_DISC_ROOT (a disc image or an
-// extracted files/ folder); SMS_DISC_IMAGE overrides it. With none of them,
-// the image bundled into the executable (tools/bundle_disc.py) is used, else
-// on Windows the working directory as an extracted folder.
-const char* port_disc_root =
-#ifdef _WIN32
-    ".";
-#else
-    NULL;
-#endif
-// Set when the command line or SMS_DISC_ROOT named the game source; otherwise
-// a disc image bundled into the executable wins over the default above.
+// Game source named by a bare argument or SMS_DISC_ROOT: a disc image or an extracted files/ folder.
+// With neither, platform/dvd finds one (SMS_DISC_IMAGE, the image in the executable) or asks for it.
+const char* port_disc_root = NULL;
+// Set when the command line or SMS_DISC_ROOT named the game source.
 int port_disc_explicit = 0;
 // SMS_SKIP_MOVIES=1 skips cutscenes; looping world textures still play (0016).
 extern "C" int port_skip_movies;
@@ -940,8 +933,8 @@ static const struct {
 	{ "rumble_strength", "SMS_RUMBLE_STRENGTH" },     // percent
 };
 
-// The settings.txt load_settings read, or the one it would have read (SMS_SETTINGS, else settings.txt in
-// the working directory), as a full path: the settings menu writes its changes there (port_settings.cpp).
+// The settings.txt load_settings read, or the one it would have read (SMS_SETTINGS, else the player's:
+// platform/paths), as a full path: the settings menu writes its changes there (port_settings.cpp).
 static std::string s_settingsPath;
 
 static void remember_settings_path(const char* path)
@@ -969,21 +962,10 @@ extern "C" int port_settings_file_key(int index, const char** name, const char**
 	return 1;
 }
 
-static void load_settings()
+// Sets what `path` sets and nothing has set before it.
+static void read_settings(const char* path)
 {
-	const char* path = getenv("SMS_SETTINGS");
-	FILE* f          = path ? fopen(path, "r") : NULL;
-	if (!path) {
-		path = "settings.txt";
-		f    = fopen(path, "r");
-		if (!f) {
-			path = "../../settings.txt"; // running from build/<os>-<arch>/
-			f    = fopen(path, "r");
-			if (!f)
-				path = "settings.txt"; // none yet: the menu makes it here
-		}
-	}
-	remember_settings_path(path);
+	FILE* f = fopen(path, "r");
 	if (!f)
 		return;
 	char line[1024];
@@ -1038,6 +1020,18 @@ static void load_settings()
 		port_log("[port] %d settings from %s\n", n, path);
 }
 
+static void load_settings()
+{
+	const char* chosen     = getenv("SMS_SETTINGS");
+	const std::string path = chosen ? std::string(chosen) : port_paths::playerFile("settings.txt");
+	remember_settings_path(path.c_str());
+	read_settings(path.c_str());
+	// a package's own defaults, for what the player's file leaves unset
+	const std::string program = port_paths::programDir();
+	if (!program.empty())
+		read_settings((program + "/default-settings.txt").c_str());
+}
+
 #ifdef SMS_SERVER_BUILD
 // sms-server (CMakeLists.txt, SMS_SERVER_DIR): its settings, as the
 // environment everything below reads, and its room for the public list
@@ -1049,6 +1043,9 @@ extern "C" void port_init(int argc, char** argv)
 #ifdef SMS_SERVER_BUILD
 	sms_server_init(argc, argv);
 #endif
+	if (const char* mode = getenv("RECOMPLAUNCHER_MODE"))
+		if (strcmp(mode, "bigpicture") == 0)
+			port_setenv("SMS_FULLSCREEN", "1", 0);
 	load_settings();
 	pick_glx_vendor();
 	if (const char* m = getenv("SMS_SKIP_MOVIES"))

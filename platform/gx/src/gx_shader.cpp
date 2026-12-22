@@ -3,6 +3,7 @@
 // cached by the bytes of the state that shapes the code; everything numeric
 // (matrices, colours, references) is a uniform.
 #include "gx_internal.h"
+#include "port_paths.h"
 #include "gx_glthread.h"
 #include "gl_funcs.h"
 #include "gx_glcache.h"
@@ -694,32 +695,6 @@ static std::string s_cachePath;
 static FILE* s_cacheOut = nullptr;  // appended to as programs are made
 static int s_cacheState = -1;       // -1 not set up, 0 off, 1 on
 
-static void makeDirs(const std::string& path) {
-    for (size_t i = 1; i <= path.size(); i++)
-        if (i == path.size() || path[i] == '/') {
-            std::string d = path.substr(0, i);
-#ifdef _WIN32
-            _mkdir(d.c_str());
-#else
-            mkdir(d.c_str(), 0755);
-#endif
-        }
-}
-
-std::string userCacheDir() {
-    std::string base;
-#ifdef _WIN32
-    if (const char* x = getenv("LOCALAPPDATA")) base = std::string(x) + "/sms-port";
-#elif defined(__APPLE__)
-    if (const char* h = getenv("HOME")) base = std::string(h) + "/Library/Caches/sms-port";
-#else
-    if (const char* x = getenv("XDG_CACHE_HOME")) base = std::string(x) + "/sms-port";
-    else if (const char* h = getenv("HOME")) base = std::string(h) + "/.cache/sms-port";
-#endif
-    if (!base.empty()) makeDirs(base);
-    return base;
-}
-
 static uint64_t driverId() {
     std::string id;
     for (GLenum e : {GL_VENDOR, GL_RENDERER, GL_VERSION, GL_SHADING_LANGUAGE_VERSION}) {
@@ -752,7 +727,7 @@ static void programCacheLoad() {
     if (e && *e) {
         s_cachePath = e;
     } else {
-        std::string base = userCacheDir();
+        std::string base = port_paths::cache();
         if (base.empty()) return;
         // the Vulkan backend's programs (glvk, SPIR-V) in a file of their own,
         // so switching backends does not start either cache over

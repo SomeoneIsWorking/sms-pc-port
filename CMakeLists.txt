@@ -144,6 +144,8 @@ endif()
 # memory stays below 4 GiB (port_low_alloc), so nothing is lost.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   list(APPEND SMS_GAME_FLAGS -fms-extensions)
+  # The game's operator new (JKRHeap) aligns to 4 bytes, where Clang expects 16 and stores with movaps.
+  list(APPEND SMS_GAME_FLAGS -fnew-alignment=4)
 endif()
 
 # macOS: x86_64 (Rosetta on Apple Silicon) with a 4 KiB PAGEZERO, so game
@@ -395,6 +397,7 @@ file(GLOB_RECURSE SMS_PLATFORM_SOURCES CONFIGURE_DEPENDS
 # platform/gx/CMakeLists.txt defining a library target `sms_gx`, it is linked
 # in and its strong GX* definitions replace the weak stubs.
 list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/gx/")
+list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/paths/")
 # platform/mods/eclipse is built by cmake/eclipse.cmake, and only with SMS_ECLIPSE.
 list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/mods/eclipse/")
 # platform/bugreport is C++20 with Lucent: platform/bugreport/bugreport.cmake builds it.
@@ -405,7 +408,9 @@ if(WIN32 OR APPLE)
 endif()
 add_executable(sms ${SMS_PORT_SRC}/port_main.cpp ${SMS_PLATFORM_SOURCES})
 include(${CMAKE_CURRENT_SOURCE_DIR}/platform/disc/zstd.cmake)
-target_link_libraries(sms PRIVATE sms_zstd)
+target_link_libraries(sms PRIVATE sms_zstd sms_paths)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/product.cmake)
+target_include_directories(sms PRIVATE ${CMAKE_BINARY_DIR}/product)
 include(${CMAKE_CURRENT_SOURCE_DIR}/platform/bugreport/bugreport.cmake)
 # MSL's maths and the MTX/VEC library round every operation to single or
 # double as the Gekko does: SSE on x86 (never x87 extended precision) and no
@@ -445,7 +450,9 @@ target_compile_options(sms PRIVATE -fno-strict-aliasing -Wno-unused-parameter -U
   $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++11>)
 # dsptask.c points a DSP task at the fixed low-memory address 0x80004600.
 if(WIN32)
-  target_link_options(sms PRIVATE "-Wl,--defsym=${_object_prefix}lbl_80004600=0x80004600")
+  target_sources(sms PRIVATE ${SMS_PORT_SRC}/absolute_symbols_windows.c)
+  include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/utf8_names.cmake)
+  sms_utf8_names(sms)
   if(SMS_ARCH STREQUAL "32")
     # At its preferred address every run, for save states (see -fno-pie above).
     target_link_options(sms PRIVATE -Wl,--large-address-aware -Wl,--disable-dynamicbase)
@@ -591,12 +598,7 @@ endif()
 option(SMS_ECLIPSE "Build Super Mario Eclipse in (fetches its sources, see docs/ECLIPSE.md)" OFF)
 if(SMS_ECLIPSE)
   include(cmake/eclipse.cmake)
-elseif(WIN32)
-  # COFF x64 does not resolve these optional weak data imports to null.
-  # Only standard Sunshine uses null imports; Eclipse must supply real ones.
-  foreach(_optional_mod_symbol IN ITEMS sPlayerAnimeDatas sPlayerAnimeInfos sPlayerAnimeInfosSize)
-    target_link_options(sms PRIVATE "-Wl,--defsym=${_object_prefix}${_optional_mod_symbol}=0")
-  endforeach()
+  set_property(SOURCE ${SMS_PORT_SRC}/absolute_symbols_windows.c APPEND PROPERTY COMPILE_DEFINITIONS SMS_ECLIPSE_LINKED)
 endif()
 
 # --- Standalone executable ------------------------------------------------------

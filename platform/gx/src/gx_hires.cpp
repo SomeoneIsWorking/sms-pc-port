@@ -24,6 +24,7 @@
 // worker, then upload before gameplay.
 // Late textures show their original until a bounded frame-end upload finishes.
 #include "gx_internal.h"
+#include "port_paths.h"
 #include "gl_funcs.h"
 #include "gx_glcache.h"
 #include "gx_glthread.h"
@@ -215,7 +216,7 @@ static void scan() {
             }
         }
     } else {
-        dirs.insert(dirs.end(), {"mods/textures", "../../mods/textures"});
+        for (const std::string& root : port_paths::assetRoots()) dirs.push_back(root + "mods/textures");
     }
     namespace fs = std::filesystem;
     for (size_t i = 0; i < dirs.size(); i++) {
@@ -892,7 +893,7 @@ static int chainLength(int w, int h) {
 // disk, so each is made once per computer instead of once per session (an
 // 8192x8192 BC7 file takes about a second of four cores). One file per
 // replacement, <name>.mips, under texture-mips/ beside the shader cache
-// (userCacheDir); a file is used only while its source keeps the size and
+// (port_paths::cache); a file is used only while its source keeps the size and
 // modification time it was made from. SMS_TEXTURE_PACK_CACHE=dir keeps them
 // there instead; =0 turns this off. The magic's digit changes with the way
 // levels are made (2: cut-outs keep their coverage), so older files are remade.
@@ -910,7 +911,7 @@ static const std::string& mipCacheDir() {
     static const std::string dir = [] {
         const char* e = getenv("SMS_TEXTURE_PACK_CACHE");
         if (e && !strcmp(e, "0")) return std::string();
-        std::string d = e && *e ? std::string(e) : userCacheDir();
+        std::string d = e && *e ? std::string(e) : port_paths::cache();
         if (d.empty()) return d;
         if (!(e && *e)) d += "/texture-mips";
         std::error_code ec;

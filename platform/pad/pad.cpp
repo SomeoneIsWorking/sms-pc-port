@@ -10,6 +10,7 @@
 // Only SDL2's stable event ABI is used (mirrored below), so this file needs no
 // SDL headers or library: the 32-bit build works without i386 SDL packages.
 #include "port_compat.h"
+#include "port_paths.h"
 #include "port_platform.h"
 #include "port_savestate.h"
 #include "port_bug_report.h"
@@ -849,21 +850,16 @@ void init()
 		port_log("[pad] camera inverted:%s%s\n", g_invert_cx ? " X" : "", g_invert_cy ? " Y" : "");
 	if (g_invertFluddY)
 		port_log("[pad] FLUDD's aim in place inverted: Y\n");
-	const char* path = getenv("SMS_BINDINGS");
-	if (!path)
-		path = "bindings.txt";
-	FILE* f = fopen(path, "r");
-	if (!f && !getenv("SMS_BINDINGS")) {
-		path = "../../bindings.txt"; // running from build/<os>-<arch>/
-		f    = fopen(path, "r");
-	}
+	const char* chosen     = getenv("SMS_BINDINGS");
+	const std::string path = chosen ? std::string(chosen) : port_paths::playerFile("bindings.txt");
+	FILE* f                = fopen(path.c_str(), "r");
 	if (f) {
 		static char text[16384];
 		size_t n = fread(text, 1, sizeof text - 1, f);
 		text[n]  = 0;
 		fclose(f);
-		parse_bindings(text, path);
-		port_log("[pad] loaded key bindings from %s\n", path);
+		parse_bindings(text, path.c_str());
+		port_log("[pad] loaded key bindings from %s\n", path.c_str());
 	}
 	gc_adapter_start();
 	if (sms_gx_set_event_callback)

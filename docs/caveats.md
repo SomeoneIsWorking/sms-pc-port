@@ -8,3 +8,9 @@
 - 2026-12-22: Bianco's lake inside its portal reflects the sky but not the land round it
   (`ext/portals/game/portal_scene.cpp`, `reflectSky`). Lifted by drawing the level mirrored first, at twice
   the portal's cost.
+- 2026-12-22: the packages have no radar maps (`assets/maps`): they are drawn from the disc's own models, so
+  they are game data. The radar shows its marks on a plain ground. Lifted by drawing them from the player's disc.
+- 2026-12-22: a disc image whose path has " #" in it cannot be kept in `settings.txt`, where that starts a
+  comment (`platform/port_runtime.cpp`). The game asks again each time. Lifted by quoting values.
+- 2026-12-22: RecompLauncher's `RECOMPLAUNCHER_PAD` is not read: only Xbox pictures come with the game. Lifted
+  with the other sets (above).

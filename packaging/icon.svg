@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f9be8"/><stop offset="1" stop-color="#9fe3f7"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17a7b8"/><stop offset="1" stop-color="#0b5f8f"/></linearGradient>
+    <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="52"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <g fill="#ffd23c" stroke="#f39a1d" stroke-width="5" stroke-linejoin="round">
+      <path d="M128 26 L143 62 L176 40 L175 79 L214 78 L192 110 L228 126 L192 142 L214 174 L175 173 L176 212 L143 190 L128 226 L113 190 L80 212 L81 173 L42 174 L64 142 L28 126 L64 110 L42 78 L81 79 L80 40 L113 62 Z"/>
+      <circle cx="128" cy="126" r="46" fill="#ffe57a"/>
+    </g>
+    <path d="M0 168 Q32 148 64 168 T128 168 T192 168 T256 168 V256 H0 Z" fill="url(#sea)"/>
+    <path d="M0 196 Q32 178 64 196 T128 196 T192 196 T256 196" fill="none" stroke="#d8fbff" stroke-width="7" stroke-linecap="round" opacity=".8"/>
+    <path d="M-20 224 Q12 208 44 224 T108 224 T172 224 T236 224 T300 224" fill="none" stroke="#d8fbff" stroke-width="6" stroke-linecap="round" opacity=".5"/>
+  </g>
+</svg>

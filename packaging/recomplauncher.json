@@ -1,0 +1,130 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "@NAME@",
+  "repo": "@REPOSITORY@",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Super Mario Sunshine (@DISC_EDITION@, @DISC_ID@)",
+      "help": "Your own disc image: .iso, .gcm, .ciso or .rvz.",
+      "formats": [{ "type": "file", "extensions": ["iso", "gcm", "ciso", "rvz"] }],
+      "check": { "ids": ["@DISC_ID@"] },
+      "dumps": [{ "name": "@DISC_EDITION@", "size": @DISC_SIZE@, "crc32": "@DISC_CRC32@" }]
+    }
+  ],
+  "start": {
+    "program": ["@SLUG@.exe", "@SLUG@-linux-x86_64.AppImage", "AppRun"],
+    "args": ["{input:game}"]
+  },
+  "config": [{ "id": "main", "format": "ini", "file": [{ "path": "{data}/settings.txt" }] }],
+  "saves": ["{data}/card-a", "{data}/card-a-mods", "{data}/settings.txt", "{data}/hud.txt", "{data}/bindings.txt"],
+  "folders": {
+    "mods": [{ "path": "{data}/mods" }],
+    "feedback": [{ "path": "{data}/bug-reports" }]
+  },
+  "actions": [
+    { "id": "mods", "label": "Open Mods Folder", "help": "Mods, HD textures and characters go here.", "open": "mods" }
+  ],
+  "exit_codes": {
+    "3": "Your Super Mario Sunshine disc image couldn't be read. Pick it again on the game's page."
+  },
+  "settings": [
+    {
+      "id": "resolution", "label": "Resolution", "group": "Picture",
+      "help": "What the game draws at. Automatic matches your screen or window; Original is the GameCube's own.",
+      "choices": [
+        { "label": "Automatic", "set": { "resolution": "auto" } },
+        { "label": "Original", "set": { "resolution": "1" } },
+        { "label": "2x", "set": { "resolution": "2" } },
+        { "label": "3x", "set": { "resolution": "3" } },
+        { "label": "4x", "set": { "resolution": "4" } }
+      ],
+      "defaults": { "resolution": "auto" }
+    },
+    {
+      "id": "widescreen", "label": "Picture shape", "group": "Picture",
+      "help": "Wide shapes show more of the level at the sides. Nothing is stretched.",
+      "choices": [
+        { "label": "16:9", "set": { "widescreen": "on" } },
+        { "label": "16:10", "set": { "widescreen": "16:10" } },
+        { "label": "21:9", "set": { "widescreen": "21:9" } },
+        { "label": "Original 4:3", "set": { "widescreen": "off" } }
+      ],
+      "defaults": { "widescreen": "on" }
+    },
+    {
+      "id": "widescreen_hud", "label": "Counters and water gauge", "group": "Picture",
+      "help": "Where they go in a wide picture.",
+      "choices": [
+        { "label": "At the sides", "set": { "widescreen_hud": "edges" } },
+        { "label": "In the middle", "set": { "widescreen_hud": "centre" } }
+      ],
+      "defaults": { "widescreen_hud": "edges" }
+    },
+    {
+      "id": "frame_rate", "label": "Frame rate", "group": "Picture",
+      "help": "The GameCube ran at 30. Movies always play at 30.",
+      "choices": [
+        { "label": "30", "set": { "frame_rate": "30" } },
+        { "label": "60", "set": { "frame_rate": "60" } },
+        { "label": "120", "set": { "frame_rate": "120" } }
+      ],
+      "defaults": { "frame_rate": "60" }
+    },
+    {
+      "id": "msaa", "label": "Smooth edges", "group": "Picture",
+      "help": "MSAA: higher is smoother and costs more.",
+      "choices": [
+        { "label": "Off", "set": { "msaa": "0" } },
+        { "label": "2x", "set": { "msaa": "2" } },
+        { "label": "4x", "set": { "msaa": "4" } },
+        { "label": "8x", "set": { "msaa": "8" } }
+      ],
+      "defaults": { "msaa": "0" }
+    },
+    {
+      "id": "fullscreen", "label": "Full screen", "group": "Picture",
+      "choices": [
+        { "label": "Off", "set": { "fullscreen": "off" } },
+        { "label": "On", "set": { "fullscreen": "on" } }
+      ],
+      "defaults": { "fullscreen": "off" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Picture",
+      "choices": [
+        { "label": "Off", "set": { "vsync": "off" } },
+        { "label": "On", "set": { "vsync": "on" } },
+        { "label": "Adaptive", "set": { "vsync": "adaptive" } }
+      ],
+      "defaults": { "vsync": "off" }
+    },
+    {
+      "id": "volume", "label": "Volume", "group": "Sound",
+      "slider": { "key": "volume", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "volume": "100" }
+    },
+    {
+      "id": "auto_save", "label": "Save by itself", "group": "Game",
+      "help": "Saves after Shines and blue coins without asking.",
+      "choices": [
+        { "label": "On", "set": { "auto_save": "on" } },
+        { "label": "Off", "set": { "auto_save": "off" } }
+      ],
+      "defaults": { "auto_save": "on" }
+    },
+    {
+      "id": "skip_movies", "label": "Skip movies", "group": "Game",
+      "choices": [
+        { "label": "Off", "set": { "skip_movies": "off" } },
+        { "label": "On", "set": { "skip_movies": "on" } }
+      ],
+      "defaults": { "skip_movies": "off" }
+    }
+  ],
+  "system": {
+    "linux": { "glibc": "2.35", "graphics": { "opengl": "3.3" } },
+    "windows": { "version": "10", "graphics": { "opengl": "3.3" } }
+  }
+}

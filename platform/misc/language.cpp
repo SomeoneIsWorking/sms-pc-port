@@ -10,6 +10,7 @@
 // (platform/dvd/dvd.cpp). English, the default, uses the disc unchanged.
 #include <sms_language.h>
 #include "port_platform.h"
+#include "port_paths.h"
 #include <cstdlib>
 #include <cctype>
 #include <cstring>
@@ -89,8 +90,8 @@ extern "C" const char* port_language_pack_dir(void)
 	const Language* l = chosen();
 	if (!strcmp(l->code, "en"))
 		return nullptr;
-	for (const char* base : { "mods/languages/", "../../mods/languages/" }) {
-		std::string d = std::string(base) + l->code;
+	for (const std::string& root : port_paths::assetRoots()) {
+		std::string d = root + "mods/languages/" + l->code;
 		if (is_dir(d + "/files")) {
 			dir = d;
 			return dir.c_str();

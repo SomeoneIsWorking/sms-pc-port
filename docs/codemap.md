@@ -19,6 +19,10 @@ Direction: `decomp-patches` call `src/`; `src/` calls `platform/` through `src/p
 | `platform/gx/src/gx_window_art.cpp` | drawing for windows over the picture (quit, feedback, notices, names, co-op's card): panel, the game's font, lettering, buttons | `gx::WindowArt` |
 | `platform/misc/quit_hold.cpp`, `platform/bugreport` | holding the game under the quit prompt; feedback and its folder | `port_quit_hold`, `port_bug_report_run`; presents `gx::heldPresent` |
 | `ext/portals/game` | the levels seen through the plaza's portals: loading a level's scenery, drawing it to a texture | `TPortalScene`; hooks `beforeDrawStage`, `gatePicture` |
+| `platform/paths` | where the player's files, caches and shipped files are: the checkout, a package, RecompLauncher's folder | `port_paths::data`, `cache`, `playerFile`, `assetRoots` |
+| `platform/disc/disc_choice_window.cpp`, `setup/` | asking for the disc image: the game starts `sms-setup` (SDL3, `shared/setup-ui`) and reads its answer; which discs are taken | `port_choose_disc`; `disc_choice.h` |
+| `packaging/`, `cmake/product.cmake` | the product's name and version (`product.json`), the desktop entry, metainfo, icon and RecompLauncher's setup file | `sms_product.h` |
+| `tools/release` | building and packing the releases; `archives.py` pins every download | `release.py` |
 | `platform/gx/src/gx_overlay.cpp`, `gx_warp_menu.cpp` | developer tools: performance panel, warp list; uploading panels | `developerTools`, `drawOverlayPanel` |
 
 The rest of `platform/` is listed in `docs/DEVELOPMENT.md`.

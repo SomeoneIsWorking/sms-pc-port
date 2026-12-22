@@ -12,7 +12,7 @@
 
 extern "C" __attribute__((weak)) void GXPC_SetWindowIcon(const uint8_t* rgba, int w, int h);
 #ifdef __APPLE__
-extern "C" int gcdisc_self_path(char* buf, uint32_t bufsize);
+#include "port_paths.h"
 #endif
 
 namespace {
@@ -153,8 +153,7 @@ bool decode_frame(const Bytes& bti, uint8_t* rgba)
 // SMS.app's own icon (Contents/Resources/SMS.icns) is sharper in the Dock.
 bool in_app_bundle()
 {
-	char self[4096];
-	return gcdisc_self_path(self, sizeof self) && strstr(self, ".app/Contents/MacOS/");
+	return port_paths::programPath().find(".app/Contents/MacOS/") != std::string::npos;
 }
 #endif
 

@@ -1,7 +1,7 @@
 // CARD: a memory card in slot A backed by host files; slot B is empty.
 //
-// Card directory: $SMS_SAVE_DIR, else $XDG_DATA_HOME/sms-port/card-a, else
-// ~/.local/share/sms-port/card-a. Each card file is stored as <name>.dat
+// Card directory: $SMS_SAVE_DIR, else card-a in the data folder
+// (platform/paths). Each card file is stored as <name>.dat
 // (the file's bytes, exactly as the game wrote them, i.e. big-endian save
 // data) plus <name>.stat (the CARDStat the game set). Emulates a 59-block
 // card (4 Mbit, 8 KiB sectors). All operations complete synchronously.
@@ -23,6 +23,7 @@
 // padded back to its length, so the game's own checks see it: Sunshine keeps
 // two copies of its data and uses an intact one, or offers a new save.
 #include "port_compat.h"
+#include "port_paths.h"
 #include "port_platform.h"
 #include <dolphin/card.h>
 #include <string>
@@ -50,28 +51,13 @@ bool g_mounted;
 CardFile g_files[kMaxFiles];
 bool g_loaded;
 
-void mkdirs(const std::string& p)
-{
-	for (size_t i = 1; i <= p.size(); i++)
-		if (i == p.size() || p[i] == '/')
-			port_mkdir(p.substr(0, i).c_str(), 0755);
-}
-
 std::string card_dir()
 {
 	if (!g_dir.empty())
 		return g_dir;
-	if (const char* d = getenv("SMS_SAVE_DIR"))
-		g_dir = d;
-	else if (const char* x = getenv("XDG_DATA_HOME"))
-		g_dir = std::string(x) + "/sms-port/card-a";
-#ifdef _WIN32
-	else if (const char* x = getenv("APPDATA"))
-		g_dir = std::string(x) + "/sms-port/card-a";
-#endif
-	else
-		g_dir = std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share/sms-port/card-a";
-	mkdirs(g_dir);
+	const char* d = getenv("SMS_SAVE_DIR");
+	g_dir         = d ? std::string(d) : port_paths::data() + "/card-a";
+	port_paths::makeDirs(g_dir);
 	port_log("[card] slot A: %s\n", g_dir.c_str());
 	return g_dir;
 }

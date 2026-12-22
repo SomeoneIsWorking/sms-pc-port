@@ -14,3 +14,4 @@ The shared rules are the global `AGENTS.md`; this file holds the repository's fa
 - A scripted run needs `SMS_HIDDEN_WINDOW=1`, its own `SMS_SAVE_DIR`, and a copy of
   `tools/regress/empty-settings.txt` as `SMS_SETTINGS`: the options menu writes to that file.
 - `SMS_WARP`, `SMS_AUTOPRESS`, `SMS_WINDOW_SHOTS` and the rest are in `docs/DEVELOPMENT.md`.
+- Packages: `python3 tools/release/release.py linux|windows` (`docs/DEVELOPMENT.md`, Releases).

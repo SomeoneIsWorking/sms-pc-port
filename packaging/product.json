@@ -1,0 +1,13 @@
+{
+  "name": "Super Mario Sunshine Revamped",
+  "version": "1.0.0",
+  "repository": "SomeoneIsWorking/sms-pc-port",
+  "summary": "Native PC port of Super Mario Sunshine, played from your own disc image",
+  "disc": {
+    "id": "GMSE01",
+    "revision": 0,
+    "edition": "North America",
+    "size": 1459978240,
+    "crc32": "771AD977"
+  }
+}

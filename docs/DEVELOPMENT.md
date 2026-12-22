@@ -286,6 +286,19 @@ Audited 2026-09-30 from the DOL's disassembly (the decomp's `build/GMSE01/asm`),
   The scripted title and plaza frames are unchanged against `6fc6838` and byte-identical between 32 and 64-bit (the previous audit's UBSan run saw an out-of-range value at none of the `fpu-04` sites on these runs), and the 30/60/120 fps plaza gate runs still captures Mario after 100 frames with the same `setNextStage` in both builds.
   A 32-bit build with `-fsanitize=float-cast-overflow` (`-O1 -g1`, a separate build folder) reports no conversion to a 32 or 64-bit unsigned type on the same runs; its 25 remaining reports (the first at each source line) are `s16`, `u8` and `u16` conversions of values between -3150 and 48789, where the console and both builds keep the same low bits of the truncated `s32`.
 
+## Releases
+
+The name and version are in `packaging/product.json`. Packages go to `build/release/packages`; no game data goes in them.
+
+```sh
+python3 tools/release/release.py linux     # AppImage, its .zsync and the tarball, in the shared Ubuntu 22.04 image (podman)
+python3 tools/release/release.py windows   # the zip, cross-compiled with llvm-mingw
+```
+
+The game links SDL2, which runs on SDL3 (sdl2-compat). The window that asks for the disc, `sms-setup`, uses SDL3 itself, so it is a program of its own (`setup/`).
+A package has `default-settings.txt` beside the program: it fills in what the player's `settings.txt` leaves out, and makes the game keep everything in the data folder instead of the working directory (`platform/paths`).
+`sms-setup --check DISC` says whether a disc image is taken; `--shot FILE.bmp` draws the window to a file.
+
 ## Environment variables
 
 The everyday options are in the [README](../README.md#options); this is the full list.
@@ -293,7 +306,8 @@ The everyday options are in the [README](../README.md#options); this is the full
 | Variable | Effect |
 | --- | --- |
 | `SMS_ARCH=32\|64` | which build `build.sh` and `run.sh` use (see [BUILD.md](../BUILD.md)) |
-| `SMS_DISC_IMAGE`, `SMS_DISC_ROOT` | game source (image file, or extracted `files/` folder); either, or a disc argument, overrides files bundled into the executable |
+| `SMS_DISC_IMAGE`, `SMS_DISC_ROOT` | game source (image file, or extracted `files/` folder); a disc argument comes first, then these, then files bundled into the executable; with none of them the game asks (`sms-setup`) and saves the answer as `disc_image` |
+| `RECOMPLAUNCHER_DATA` | set by RecompLauncher: everything the game writes goes there, caches in its `cache` folder |
 | `SMS_SAVE_DIR` | memory card directory |
 | `SMS_CARD_PROMPTS=0\|1` | `card_prompts`: ask before making the save file and say "File created." (off by default) |
 | `SMS_INSTANT_SAVES=0\|1` | `instant_saves`: Saved as soon as the card is written, without the game's fixed wait (on by default) |
@@ -334,7 +348,7 @@ The everyday options are in the [README](../README.md#options); this is the full
 | `SMS_PRESENCE=1` | print a `[presence] {...}` JSON line to stdout whenever the area, episode, Shine or blue coin count, lives, pause or demo state changes (`platform/presence`); SMS Launcher sets it and shows the line as Discord Rich Presence |
 | `SMS_DEVELOPER_TOOLS=1` | the performance panel (backtick) and the warp menu (F8 with it open); off otherwise |
 | `SMS_OVERLAY=1` | the same, with the panel (frame rate and where the frame's time goes) open at start |
-| `SMS_SETTINGS=file` | settings file to read instead of `settings.txt` (working directory, then `../../`); its names map to the variables in `kSettings` (`platform/port_runtime.cpp`), and any `SMS_*` name can be used as is |
+| `SMS_SETTINGS=file` | settings file to read instead of `settings.txt` (in a checkout the working directory, then `../../`; else the data folder); its names map to the variables in `kSettings` (`platform/port_runtime.cpp`), and any `SMS_*` name can be used as is |
 | `SMS_TEXTURE_PACKS`, `SMS_TEXTURE_PACK_MB`, `SMS_TEXTURE_PACK_LOG`, `SMS_TEXTURE_PACK_SYNC`, `SMS_TEXTURE_PACK_PRELOAD`, `SMS_TEXTURE_PACK_PENDING_MB`, `SMS_TEXTURE_PACK_UPLOAD_MB`, `SMS_TEXTURE_PACK_CACHE` | texture packs (see [mods/README.md](../mods/README.md)); preloading prepares loaded level resources before gameplay (`=all`: the whole pack, kept; `=0`: at first draw), `_PENDING_MB` bounds decoded backlog, `_UPLOAD_MB` the data sent to the GPU per frame, `_CACHE` where made mip levels are kept, `_SYNC=1` restores first-use loading for repeatable captures |
 | `SMS_MARIO_LOOK` | a folder of Mario's repainted textures (the launcher's Customize Mario), read before every texture pack and even with `SMS_TEXTURE_PACKS=0` (see [mods/README.md](../mods/README.md)) |
 | `SMS_MARIO_SHIRT=1`, `SMS_MARIO_SUNGLASSES=1` | Mario always wears his Shine shirt, his sunglasses, each on its own (the launcher's Customize Mario; [ext/outfit](../ext/outfit/README.md)) |
@@ -403,10 +417,10 @@ Measured headless on the 32-bit Linux build (Mesa llvmpipe software GL), 2026-09
   Display lists are decoded once and drawn from a GPU buffer, sources are re-hashed only after a reported write (or every few frames), copy write-backs are encoded on the GPU, and the GL driver's work runs on a thread of its own.
   The deterministic title, plaza, gate and Eclipse captures are unchanged on NVIDIA and llvmpipe, in a window and headless.
 - **Widescreen** (`SMS_WIDESCREEN`): the game camera is widened by a port patch and sms_gx maps each draw into the wider EFB (`drawXMap` in `gx_render.cpp`).
-  The HUD stays 4:3 in the middle by default.
+  The menus stay 4:3 in the middle.
   Full-screen overlays the game draws with a texture are stretched across the frame like the faders (`GXPC_SetStretch2D`): the blue wall screen `TMapDrawWall` shows while the camera is inside a wall (`widescreen-06`).
   The faders' EFB copies (the wipes copy pieces of the frame, clear them and draw them back) take the scaled EFB columns their stretched quads cover, not whole widened pixels, so a cleared column isn't left showing past the quad (`copyEfb`).
-  With `SMS_WIDESCREEN_HUD=edges` the gameplay HUD is anchored to the screen edges per piece, not per 2D batch (which pulls composite panes apart): `TGCConsole2::perform` marks its HUD drawing (`GXPC_SetHud`), and `J2DPane::draw` brackets each pane with its extent (`GXPC_HudPaneBegin`/`End`, patch `widescreen-03`).
+  With `SMS_WIDESCREEN_HUD=edges` (the default) the gameplay HUD is anchored to the screen edges per piece, not per 2D batch (which pulls composite panes apart): `TGCConsole2::perform` marks its HUD drawing (`GXPC_SetHud`), and `J2DPane::draw` brackets each pane with its extent (`GXPC_HudPaneBegin`/`End`, patch `widescreen-03`).
   The 2D particles the HUD emits at its panes (the coin counter's sparkle, the GO! trails) are drawn by the director's 2D emitter manager, which is drawn as HUD too, so each moves with the third of the screen it is in (`widescreen-04`).
   A piece is the outermost pane narrower than three quarters of the screen (the HUD's containers are 600 wide), and moves by which third of the 4:3 frame its centre is in; draws outside any piece (the water tank, drawn in 3D) move by their own extent.
   What the port and the mods draw beside the HUD themselves goes with it as one piece each (`GXPC_HudPieceBegin`/`End`, which mark it as HUD when the console isn't drawing): the pause menu's Shine tracker (`src/pause_tracker.cpp`) to the left edge, the save state menu's list to the left and its pictures to the right (`src/savestate_menu.cpp`), and with Eclipse its pause menu counts and speedrun timer to the left and BSE's autosave icon to the right ([fixup_sources.py](../platform/mods/eclipse/fixup_sources.py)).

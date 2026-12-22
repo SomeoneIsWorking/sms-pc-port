@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.someoneisworking.sms_pc_port</id>
+  <name>@NAME@</name>
+  <summary>@SUMMARY@</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.someoneisworking"><name>SomeoneIsWorking</name></developer>
+  <description>
+    <p>A native PC port of Super Mario Sunshine with widescreen, resolutions up to 4K, 60 and 120 frames per second, online play, split screen and mods. It has no game data in it: it plays from your own North American disc image.</p>
+  </description>
+  <launchable type="desktop-id">@SLUG@.desktop</launchable>
+  <url type="homepage">https://github.com/@REPOSITORY@</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

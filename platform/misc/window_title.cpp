@@ -1,10 +1,8 @@
-// Window title: the game's name and version, so a player can tell which build
-// they are playing (and say so in a report), with Super Mario Eclipse named
-// when it is built in: "Super Mario Sunshine 2026.10.21 (f5b6846)". The
-// version is the launcher's name for this game (SMS_GAME_VERSION, as it
-// passes for multiplayer), else the last commit's date, as ext/ext.cmake bakes
-// it in with the commit (sms_game_build.h). The debug overlay (`) shows it too.
+// Window title: the product's name and version and the commit, so a player can say in a report which
+// build they are playing: "Super Mario Sunshine Revamped 1.0.0 (f5b6846)", with Super Mario Eclipse
+// named when it is built in. The debug overlay (`) shows it too.
 #include "port_platform.h"
+#include "sms_product.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,19 +15,13 @@
 #ifndef SMS_GAME_BUILD
 #define SMS_GAME_BUILD ""
 #endif
-#ifndef SMS_GAME_VERSION
-#define SMS_GAME_VERSION ""
-#endif
 
 extern "C" __attribute__((weak)) void GXPC_SetWindowTitle(const char* title);
 
-// The title for this build: `version` the launcher's (may be null or empty),
-// `baked` the build's own (the commit's date), `build` the commit, as ext.cmake names it (12 digits, "-eclipse" with
-// Eclipse built in; "unknown" outside a git checkout).
-extern "C" void port_window_title(char* out, size_t size, const char* version, const char* baked, const char* build)
+// The title for `build`, the commit as ext.cmake names it (12 digits, "-eclipse" with Eclipse built in;
+// "unknown" outside a git checkout).
+extern "C" void port_window_title(char* out, size_t size, const char* build)
 {
-	if (!version || !*version)
-		version = baked;
 	char commit[16] = "";
 	if (build && *build && strcmp(build, "unknown") != 0) {
 		size_t n = strcspn(build, "-");
@@ -43,11 +35,9 @@ extern "C" void port_window_title(char* out, size_t size, const char* version, c
 #else
 	const bool eclipse = build && strstr(build, "-eclipse") != nullptr;
 #endif
-	int at = snprintf(out, size, "Super Mario Sunshine");
-	if (at >= 0 && (size_t)at < size && version && *version)
-		at += snprintf(out + at, size - at, " %s", version);
+	int at = snprintf(out, size, SMS_PRODUCT_NAME " " SMS_PRODUCT_VERSION);
 	if (at >= 0 && (size_t)at < size && *commit)
-		at += snprintf(out + at, size - at, version && *version ? " (%s)" : " %s", commit);
+		at += snprintf(out + at, size - at, " (%s)", commit);
 	if (at >= 0 && (size_t)at < size && eclipse)
 		snprintf(out + at, size - at, " + Super Mario Eclipse");
 }
@@ -55,7 +45,7 @@ extern "C" void port_window_title(char* out, size_t size, const char* version, c
 extern "C" void port_window_title_init(void)
 {
 	char title[160];
-	port_window_title(title, sizeof title, getenv("SMS_GAME_VERSION"), SMS_GAME_VERSION, SMS_GAME_BUILD);
+	port_window_title(title, sizeof title, SMS_GAME_BUILD);
 	port_log("[port] version: %s\n", title);
 	if (GXPC_SetWindowTitle)
 		GXPC_SetWindowTitle(title);

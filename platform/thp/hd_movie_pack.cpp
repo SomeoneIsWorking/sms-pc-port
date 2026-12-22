@@ -1,4 +1,5 @@
 #include <sms_hd_movies.h>
+#include "port_paths.h"
 #include <cstdlib>
 #include <string>
 #include <sys/stat.h>
@@ -42,9 +43,9 @@ extern "C" const char* port_hd_cutscene_directory(void)
         const char* textures = std::getenv("SMS_TEXTURE_PACKS");
         if (textures && std::string(textures) == "0")
             return nullptr;
-        for (const char* directory : {"mods/hd-cutscenes", "../../mods/hd-cutscenes"})
-            if (complete_pack(directory)) {
-                selected = directory;
+        for (const std::string& root : port_paths::assetRoots())
+            if (complete_pack(root + "mods/hd-cutscenes")) {
+                selected = root + "mods/hd-cutscenes";
                 break;
             }
     }

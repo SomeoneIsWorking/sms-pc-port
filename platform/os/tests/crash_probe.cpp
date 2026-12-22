@@ -13,7 +13,6 @@
 #else
 #include <pthread.h>
 #include <unistd.h>
-extern "C" int gcdisc_self_path(char*, uint32_t) { return 0; }
 #endif
 
 #ifndef _WIN32

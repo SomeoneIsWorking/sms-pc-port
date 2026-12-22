@@ -6,6 +6,7 @@
 // Platform code: C++11 and the host's libraries; every entry point runs on the
 // game thread, the log on any.
 #include "mod_host.h"
+#include "port_paths.h"
 #include "../../multiplayer/mp_game_api.h"
 
 #include "port_warp.h"
@@ -103,19 +104,6 @@ bool isFile(const std::string& p, long long* stamp = nullptr)
 #endif
 		    ;
 	return true;
-}
-
-void makeDirs(const std::string& p)
-{
-	for (size_t i = 1; i <= p.size(); i++)
-		if (i == p.size() || p[i] == '/' || p[i] == '\\') {
-			std::string part = p.substr(0, i);
-#ifdef _WIN32
-			_mkdir(part.c_str());
-#else
-			mkdir(part.c_str(), 0755);
-#endif
-		}
 }
 
 // key = value lines; # starts a comment line.
@@ -501,14 +489,8 @@ std::string dataRoot()
 		return s_dataRoot;
 	if (const char* d = getenv("SMS_NATIVE_MODS_DATA"))
 		s_dataRoot = d;
-	else if (const char* x = getenv("XDG_DATA_HOME"))
-		s_dataRoot = std::string(x) + "/sms-port/mods";
-#ifdef _WIN32
-	else if (const char* x = getenv("APPDATA"))
-		s_dataRoot = std::string(x) + "/sms-port/mods";
-#endif
 	else
-		s_dataRoot = std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share/sms-port/mods";
+		s_dataRoot = port_paths::data() + "/mods";
 	return s_dataRoot;
 }
 
@@ -516,7 +498,7 @@ const std::string& modDataDir(SmsMod* m)
 {
 	if (m->dataDir.empty()) {
 		m->dataDir = dataRoot() + "/" + m->id;
-		makeDirs(m->dataDir);
+		port_paths::makeDirs(m->dataDir);
 	}
 	return m->dataDir;
 }
@@ -545,7 +527,7 @@ void saveOffList()
 	std::string list;
 	for (const std::string& id : s_offList)
 		list += (list.empty() ? "" : ";") + id;
-	makeDirs(dataRoot());
+	port_paths::makeDirs(dataRoot());
 	std::map<std::string, std::string> kv;
 	kv["off"] = list;
 	writeIni(dataRoot() + "/native-mods.ini", kv, "native mods switched off in the Mods menu (F1)");
@@ -647,9 +629,9 @@ void discover()
 		}
 	}
 	else
-		for (const char* r : {"mods", "../../mods"})
-			if (isDir(r)) {
-				roots.push_back(r);
+		for (const std::string& r : port_paths::assetRoots())
+			if (isDir(r + "mods")) {
+				roots.push_back(r + "mods");
 				break;
 			}
 	std::vector<SmsMod*> found;
@@ -1911,7 +1893,7 @@ bool loadMod(SmsMod* m)
 		// a copy, so the build can write the library while the game has it open
 		static int s_copies = 0;
 		const std::string dir = dataRoot() + "/.hot";
-		makeDirs(dir);
+		port_paths::makeDirs(dir);
 		m->loadedPath = dir + "/" + m->id + "-" + std::to_string(++s_copies) + libExt();
 		if (!copyFile(m->libPath, m->loadedPath))
 			m->loadedPath = m->libPath;

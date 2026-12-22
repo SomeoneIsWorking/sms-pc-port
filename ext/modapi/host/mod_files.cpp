@@ -13,6 +13,7 @@
 // every mod's. The game half says when (modh_files_event, from the save file
 // hooks); writes to a file that is not the one played go at once.
 #include "mod_host.h"
+#include "port_paths.h"
 #include "../modapi_bridge.h"
 
 #include <stdio.h>
@@ -62,19 +63,6 @@ const std::string& root()
 		s_root = card + "-mods";
 	}
 	return s_root;
-}
-
-void makeDirs(const std::string& p)
-{
-	for (size_t i = 1; i <= p.size(); i++)
-		if (i == p.size() || p[i] == '/' || p[i] == '\\') {
-			const std::string part = p.substr(0, i);
-#ifdef _WIN32
-			_mkdir(part.c_str());
-#else
-			mkdir(part.c_str(), 0755);
-#endif
-		}
 }
 
 // The files (not folders) in `dir`.
@@ -169,7 +157,7 @@ bool readDisk(const std::string& path, std::vector<uint8_t>* out)
 // Whole, or not at all: a temporary file, then put in place.
 bool writeDisk(const std::string& path, const void* data, size_t size)
 {
-	makeDirs(path.substr(0, path.find_last_of('/')));
+	port_paths::makeDirs(path.substr(0, path.find_last_of('/')));
 	const std::string tmp = path + ".tmp";
 	FILE* f               = fopen(tmp.c_str(), "wb");
 	if (!f)
@@ -209,7 +197,7 @@ const char* apiDir(SmsMod* mod)
 		return "";
 	std::string& d = s_dirs[mod->id];
 	d              = modDir(mod->id);
-	makeDirs(d);
+	port_paths::makeDirs(d);
 	return d.c_str();
 }
 

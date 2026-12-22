@@ -12,6 +12,7 @@
 // CISO (Dolphin): "CISO", u32 block size (little-endian), u8 map[0x8000-8]
 // (1 = block stored), stored blocks follow the 0x8000-byte header in order.
 #include "gcdisc.h"
+#include "port_paths.h"
 #include "rvz.h"
 
 #include <errno.h>
@@ -157,6 +158,12 @@ static bool setup_ciso(GCDisc* d)
 
 static int open_ro(const char* path)
 {
+#ifdef _WIN32
+	// a path the player chose is UTF-8; one from the command line may be in the system's code page
+	wchar_t wide[4096];
+	if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, sizeof wide / sizeof *wide))
+		return _wopen(wide, _O_RDONLY | _O_BINARY);
+#endif
 	return open(path, O_RDONLY
 #ifdef __linux__
 	            | O_CLOEXEC | O_LARGEFILE
@@ -260,41 +267,6 @@ extern "C" GCDisc* gcdisc_open(const char* path, int verbose)
 // Embedded image: tools/bundle_disc.py appends the image to the executable,
 // then a 32-byte trailer {"SMSDISC1", u64 LE image offset, u64 LE image
 // size, 8 reserved bytes} as the last bytes of the file.
-extern "C" int gcdisc_self_path(char* buf, uint32_t bufsize)
-{
-	if (!bufsize)
-		return 0;
-#ifdef _WIN32
-	DWORD n = GetModuleFileNameA(NULL, buf, bufsize);
-	if (n == 0 || n >= bufsize)
-		return 0;
-#elif defined(__APPLE__)
-	char raw[4096];
-	uint32_t rawsize = sizeof raw;
-	if (_NSGetExecutablePath(raw, &rawsize) != 0)
-		return 0;
-	char resolved[PATH_MAX];
-	if (!realpath(raw, resolved) || strlen(resolved) >= bufsize)
-		return 0;
-	strcpy(buf, resolved);
-#else
-	// A private 32-bit loader allows an x64 OS without system multilib. In that
-	// case /proc/self/exe names the loader; run.sh records the actual game.
-	const char* launched = getenv("SMS_GAME_EXECUTABLE");
-	if (launched && *launched) {
-		if (strlen(launched) >= bufsize)
-			return 0;
-		strcpy(buf, launched);
-		return 1;
-	}
-	ssize_t n = readlink("/proc/self/exe", buf, bufsize - 1);
-	if (n <= 0)
-		return 0;
-	buf[n] = 0;
-#endif
-	return 1;
-}
-
 #ifdef __APPLE__
 // SMS.app (tools/make_mac_app.sh) keeps the image beside the executable in
 // Contents/Resources: data appended to the executable would break its code
@@ -315,9 +287,10 @@ static GCDisc* open_app_resource(const char* self, int verbose)
 
 extern "C" GCDisc* gcdisc_open_embedded(int verbose)
 {
-	char self[4096];
-	if (!gcdisc_self_path(self, sizeof self))
+	const std::string program = port_paths::programPath();
+	if (program.empty())
 		return NULL;
+	const char* self = program.c_str();
 	int fd = open_ro(self);
 	if (fd < 0)
 		return NULL;

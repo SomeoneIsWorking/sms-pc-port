@@ -602,4 +602,9 @@ int port_settings_set(const PortSetting* s, int value) {
     return 1;
 }
 
+void port_settings_save_line(const char* env, const char* value) {
+    fileLine(env, value);
+    saveToFile();
+}
+
 }  // extern "C"

@@ -24,3 +24,11 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
 ## Progress
 
 - 2026-12-22: recorded.
+- 2026-12-22: Linux and Windows x86-64 packages (`tools/release`), the disc window, one owner for the data folder,
+  RecompLauncher's setup file.
+- 2026-12-22: checked from the packages themselves. Linux: started as RecompLauncher starts it, 15 stages drawn,
+  the disc asked for and remembered, feedback's saved state loaded back. Windows, under Wine 11.23 as a user
+  named Łukasz: the disc window, the choice remembered, Delfino Plaza played. Not checked on Windows itself.
+- The analyzer run (`tidy_cache.py release`) flags 24 of 51 changed files: third-party headers, the first
+  version's own code, and places in this fork's files that their callers guard. None was changed for it.
+- macOS and Android have no package: neither can be built and checked from the machine releases are made on.

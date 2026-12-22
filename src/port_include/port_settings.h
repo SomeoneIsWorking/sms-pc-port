@@ -86,9 +86,11 @@ const PortSetting* port_settings_option(int page, int index);
 // The value names are what is saved, so a name the launcher or settings.txt does not know is not, and
 // options settings.txt has no line for (the graphics preset, player collision, HDR calibration) are not.
 int port_settings_set(const PortSetting* option, int value);
+// Writes one variable's line into settings.txt, as the menu's changes are.
+void port_settings_save_line(const char* env, const char* value);
 
 // settings.txt (platform/port_runtime.cpp): the file read at start, or the one that would have been
-// (SMS_SETTINGS, else settings.txt in the working directory), as a full path; "" before it was looked
+// (SMS_SETTINGS, else the player's, platform/paths), as a full path; "" before it was looked
 // for. And its names: the index-th name and the environment variable it stands for, 0 past the last.
 const char* port_settings_file_path(void);
 int port_settings_file_key(int index, const char** name, const char** env);

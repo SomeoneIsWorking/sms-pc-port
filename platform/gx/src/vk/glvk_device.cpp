@@ -1,6 +1,7 @@
 // glvk: instance, device, command segments, memory rings, images and the
 // swapchain.
 #include "glvk.h"
+#include "port_paths.h"
 #include "glvk_impl.h"
 
 #include <stdio.h>
@@ -19,10 +20,6 @@
 #include <dlfcn.h>
 #include <unistd.h>
 #endif
-
-namespace gx {
-std::string userCacheDir();
-}
 
 namespace glvk {
 
@@ -250,7 +247,7 @@ void submitSegment(VkSemaphore wait, VkPipelineStageFlags waitStage, VkSemaphore
 // ------------------------------------------------------------------ pipeline cache file
 void loadPipelineCache() {
     std::vector<uint8_t> data;
-    const std::string dir = gx::userCacheDir();
+    const std::string dir = port_paths::cache();
     if (!dir.empty() && !(getenv("SMS_GX_SHADER_CACHE") && !strcmp(getenv("SMS_GX_SHADER_CACHE"), "0"))) {
         char name[160];
         snprintf(name, sizeof name, "/vk-pipelines-%04x-%04x-%08x-%d.bin", D.props.vendorID, D.props.deviceID,

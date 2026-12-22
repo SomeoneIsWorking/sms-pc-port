@@ -1,24 +1,57 @@
-<p align="center">
-  <a href="https://discord.gg/97sVPsbxsY"><img src="https://invidget.switchblade.xyz/97sVPsbxsY" alt="Join the Super Mario Sunshine Discord server"></a>
-  <br>
-  <a href="https://discord.gg/97sVPsbxsY"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join our Discord"></a>
-</p>
+# Super Mario Sunshine Revamped
 
-<p align="center">
-  <a href="https://github.com/chasem-dev/sms-android"><img src="docs/ports/android.svg" width="32%" alt="Also on Android: ARM64 phones and handhelds. Download the APK."></a>
-  <a href="https://github.com/chasem-dev/sms-switch"><img src="docs/ports/switch.svg" width="32%" alt="Also on Switch: homebrew, up to 60 fps. Download the NRO."></a>
-  <a href="https://github.com/chasem-dev/sms-iphone-ipad"><img src="docs/ports/ios.svg" width="32%" alt="Also on iPhone and iPad: native port in progress, coming soon."></a>
-</p>
+A native PC port of **Super Mario Sunshine** for Linux and Windows: widescreen, up to 4K, 60 and 120 frames per second, online play, split screen and mods.
+It is a fork of [chasem-dev's sms-pc-port](https://github.com/chasem-dev/sms-pc-port), built from the [matching decompilation](https://github.com/chasem-dev/sms-english) of the GameCube game.
 
-# sms-port
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-A native PC port of **Super Mario Sunshine** (GameCube, North America, GMSE01), built from the [matching decompilation](https://github.com/chasem-dev/sms-english).
+## How to play
 
-No game data is included.
-You build the program from source, and it reads the models, textures, levels, music and movies from **your own disc image** at run time.
+1. Have your own disc image of the North American game: `.iso`, `.gcm`, `.ciso` or Dolphin's `.rvz`. No game data is included.
 
-For guided setup, updates and a Play button, use our dedicated [SMS Launcher](https://github.com/chasem-dev/sms-launcher) for Windows, macOS and Linux.
-The launcher sets up this port on your computer using your own supported disc image; downloads are on its [releases page](https://github.com/chasem-dev/sms-launcher/releases/latest).
+   | Disc accepted | ID | CRC32 of the full `.iso` or `.gcm` (1,459,978,240 bytes) |
+   | --- | --- | --- |
+   | North America, revision 0 | GMSE01 | `771AD977` |
+
+   A `.ciso` or `.rvz` of the same disc has another CRC32 of its own; the disc inside is what counts.
+2. Get the package for your system from the [releases page](https://github.com/SomeoneIsWorking/sms-pc-port/releases/latest): the `.AppImage` (or the `.tar.xz` with the same files) on Linux, the `.zip` on Windows.
+3. Start it and choose your disc image. The game asks once, reads the image where it is and never changes it.
+
+Saves, settings and mods are kept in `~/.local/share/sms-port` on Linux and `%APPDATA%\sms-port` on Windows; under RecompLauncher, in its folder for the game.
+Everything is set in the game: pause and pick OPTIONS.
+
+| | |
+| --- | --- |
+| ![The OPTIONS menu](docs/screenshots/options.jpg) | ![A level seen through its portal in Delfino Plaza](docs/screenshots/portal.jpg) |
+| OPTIONS, in the pause menu | A level's portal shows the level itself |
+| ![Two players in split screen](docs/screenshots/split-screen.jpg) | ![Another player online](docs/screenshots/online.jpg) |
+| Split screen: a second controller joins with Start | Online play |
+
+## Revamped features
+
+Added by this version to the port it is made from:
+
+- **OPTIONS in the pause menu**, drawn like the game's own menus, with cheats and save states in it. Changes are kept without a launcher.
+- **Xbox buttons** in dialogue, signs, subtitles and menus, by name and by shape.
+- **Automatic resolution**: the game draws at the window's or screen's own resolution and follows it.
+- **Saves by itself** after Shines and blue coins, at once and without stopping play. No memory card questions.
+- **Skipping**: A passes every moment Mario can't be moved, such as shots of the level, Shine Get, a portal or a lost life.
+- **Level portals in high definition**: Bianco Hills, Ricco Harbor and Gelato Beach are drawn live inside their portals.
+- **The HUD at the screen's sides** in widescreen, where the first version keeps it in the middle.
+- **Quieter Shines in Delfino Plaza**, heard only close by.
+- **Feedback**: B freezes the game and writes a report with a picture and a state to replay it from.
+- **Dolphin's `.rvz` images** are read as they are.
+
+From the port itself: widescreen and ultrawide, 60 and 120 frames per second, anti-aliasing, FSR and NIS upscaling, HDR on Windows, Vulkan, online play, split screen, HD texture packs, native mods, a radar and a Shine tracker. The rest of this page describes them.
+
+## Credits
+
+- [chasem-dev](https://github.com/chasem-dev) and the contributors of [sms-pc-port](https://github.com/chasem-dev/sms-pc-port): the port this version is made from (MIT, SoftwareAura LLC). It is also on [Android](https://github.com/chasem-dev/sms-android), [Switch](https://github.com/chasem-dev/sms-switch) and [iPhone and iPad](https://github.com/chasem-dev/sms-iphone-ipad), and has a [Discord server](https://discord.gg/97sVPsbxsY).
+- The [Super Mario Sunshine decompilation](https://github.com/chasem-dev/sms-english) and the people who work on it: the game's code (CC0).
+- [SDL](https://libsdl.org), [RmlUi](https://github.com/mikke89/RmlUi), [FreeType](https://freetype.org), [Zstandard](https://github.com/facebook/zstd) and the libraries named in the packages' `licenses` folder.
+
+Super Mario Sunshine is Nintendo's. This project is not made or endorsed by Nintendo.
+Built with AI assistance (Claude and other LLMs).
 
 ## Decompilation progress
 
@@ -40,12 +73,12 @@ Fuzzy similarity measures approximate code similarity; the other two tracks show
 The game code keeps pointers in 4-byte fields, so it was written for a 32-bit machine.
 The 64-bit builds keep every address the game sees below 4 GiB; see [docs/64-BIT.md](docs/64-BIT.md).
 
-## Quick start
+## Build from source
 
 1. **Get the source**, including the decompilation submodule:
 
    ```sh
-   git clone --recursive https://github.com/chasem-dev/sms-pc-port.git
+   git clone --recursive https://github.com/SomeoneIsWorking/sms-pc-port.git
    cd sms-pc-port
    ```
 
@@ -111,7 +144,7 @@ Options can be kept in [`settings.txt`](settings.txt) (`resolution = 2`, `textur
 | `SMS_VOLUME=n` | master volume, 0 to 100 (default 100) |
 | `SMS_SAVE_DIR=dir` | memory card folder |
 | `SMS_SAVE_STATE_DIR=dir` | save state folder (default: `savestates` beside the memory card folder) |
-| `SMS_BINDINGS=file` | key bindings file (default `bindings.txt` in this folder) |
+| `SMS_BINDINGS=file` | key bindings file (default: `bindings.txt` in the working directory, else in the data folder) |
 | `SMS_DISC_IMAGE=file` | disc image to use when none is passed |
 | `--headless` (after the image) or `SMS_HEADLESS=1` | no window, for testing (Linux only) |
 | `SMS_DEVELOPER_TOOLS=1` | the tools for working on the game: the performance panel (backtick) and the warp menu (F8) |
@@ -135,7 +168,7 @@ Options can be kept in [`settings.txt`](settings.txt) (`resolution = 2`, `textur
 | `SMS_FSR_MODE=quality` | with `fsr` or `nis`, render at a share of the picture's size on screen and upscale the rest: `native` (100%), `quality` (67%), `balanced` (59%), `performance` (50%) or `ultraperformance` (33%); it sets the internal resolution in place of `SMS_GX_SCALE` |
 | `SMS_WIDESCREEN=16:9` | widescreen (also `21:9`, `16:10`): a wider view, with the HUD and menus kept 4:3 in the middle; the map screen fills the whole width |
 | `SMS_FRAME_RATE=30`, `60`, or `120` | gameplay frame rate: 30 (GameCube native), 60 (port default), or 120 (optional) for the title, file select, episode select and stages; the boot logos and movies stay at 30 |
-| `SMS_WIDESCREEN_HUD=edges` | with widescreen, move the gameplay HUD's counters to the left edge and the water gauge to the right one, and the pause menu's Shine tracker and save state menu (and Eclipse's own HUD-side text) with them |
+| `SMS_WIDESCREEN_HUD=edges\|centre` | with widescreen, where the gameplay HUD goes: `edges` (the default) moves the counters to the left edge and the water gauge to the right one, and the pause menu's Shine tracker and save state menu (and Eclipse's own HUD-side text) with them |
 
 Optional mods, such as HD texture packs, go in [`mods/`](mods/README.md); `python3 tools/mods/get.py textures` downloads and installs the UHD texture pack there.
 Native mods, programs and Lua scripts that hook into the game, draw over it and add settings to its Mods menu (F1), go there too; they are made with the [mod SDK](https://github.com/chasem-dev/sms-mod-sdk), and [sms-mod-templates](https://github.com/chasem-dev/sms-mod-templates) has templates and example mods to start from.
@@ -281,7 +314,7 @@ Each one is a folder in `bug-reports` beside the memory card folder (`~/.local/s
 ### Multiplayer
 
 Up to eight players can play one game together over the network: the host plays as Mario on their own save, and the others join as Luigi, Wario, Metal Mario, and Fire, Purple, Orange and Ice Mario. The host can take fewer (`SMS_MULTIPLAYER_MAX_PLAYERS`, 2 to 8; the launcher has it as Max players). Shines, coins, blue and red coins and lives are shared and saved in the host's file, everyone plays the host's level with the host's enemies and sees everyone's water, and only the host takes the group elsewhere. The host can have players collide with each other (Player Collision in the settings menu while hosting, or `SMS_MULTIPLAYER_COLLISION=1`), and server mods can run water fights, FLUDD's water splashing the other players as it splashes Shadow Mario (ext/multiplayer/README.md).
-SMS Launcher's **Multiplayer** button hosts or joins; without it, `SMS_MULTIPLAYER=host` hosts on UDP port 24002 (`SMS_MULTIPLAYER_PORT`), and `SMS_MULTIPLAYER=join SMS_MULTIPLAYER_ADDRESS=host:port` joins. The host forwards that port on their router. Details: [ext/multiplayer/README.md](ext/multiplayer/README.md).
+In a package, write `SMS_MULTIPLAYER = host`, or `SMS_MULTIPLAYER = join` and `SMS_MULTIPLAYER_ADDRESS = host:port`, in the `settings.txt` of the data folder. SMS Launcher's **Multiplayer** button hosts or joins too; from a terminal, `SMS_MULTIPLAYER=host` hosts on UDP port 24002 (`SMS_MULTIPLAYER_PORT`), and `SMS_MULTIPLAYER=join SMS_MULTIPLAYER_ADDRESS=host:port` joins. The host forwards that port on their router. Details: [ext/multiplayer/README.md](ext/multiplayer/README.md).
 
 To change them, edit [`bindings.txt`](bindings.txt) (`CONTROL = KEY KEY ...`, one control per line; a line replaces that control's defaults), or point `SMS_BINDINGS` at another file.
 

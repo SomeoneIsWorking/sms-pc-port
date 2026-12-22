@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=@NAME@
+Comment=@SUMMARY@
+Exec=sms %f
+Icon=@SLUG@
+Categories=Game;
+Terminal=false
+StartupNotify=true

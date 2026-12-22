@@ -75,7 +75,12 @@ endforeach()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc.new" "${_prompt_svgs}")
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc.new" "${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc" COPYONLY)
 
+# Where the port's files are, shared with the rest of the platform layer.
+add_library(sms_paths STATIC ${CMAKE_CURRENT_SOURCE_DIR}/../paths/port_paths.cpp)
+target_include_directories(sms_paths PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../paths)
+
 add_library(sms_gx STATIC ${SMS_GX_SOURCES} ${SMS_GX_GD_SOURCES})
+target_link_libraries(sms_gx PRIVATE sms_paths)
 target_include_directories(sms_gx
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/port_include ${SMS_GX_TYPES_INCLUDE} ${SMS_GX_DECOMP_INCLUDE}
