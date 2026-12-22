@@ -123,7 +123,7 @@ static void scissorColumns(int& left, int& sw, const XMap& m) {
 static bool s_copyAsPicture = false;  // GXPC_CopyAsPicture
 static bool s_stretch2D = false;  // GXPC_SetStretch2D: the game's faders
 static bool s_wide2D = false;     // GXPC_SetWide2D: 2D the game laid out past the 4:3 edges (the map)
-// SMS_WIDESCREEN_HUD=edges: while the game draws its gameplay HUD
+// SMS_WIDESCREEN_HUD=edges (the default): while the game draws its gameplay HUD
 // (GXPC_SetHud), a piece in the left third of the 4:3 frame goes to the left
 // edge of the wide one and one in the right third to the right edge; the
 // middle stays centred. A piece is the outermost J2D pane being drawn that
@@ -132,7 +132,7 @@ static bool s_wide2D = false;     // GXPC_SetWide2D: 2D the game laid out past t
 // else a draw on its own.
 // SMS_WIDESCREEN_HUD=edges, or the settings menu's Screen Icons At Edges, is s_hudWanted; it
 // applies only in widescreen, and s_hudEdges is what is in force.
-static bool s_hudWanted = false, s_hudEdges = false, s_hud = false;
+static bool s_hudWanted = true, s_hudEdges = false, s_hud = false;
 struct HudPane {
     float x1, x2;
 };
@@ -1410,7 +1410,7 @@ void rendererInit(float efbScale) {
         logmsg("WARNING: %s renders on the CPU and cannot keep the game at full speed. On Linux the 32-bit build "
                "gets a GPU driver only if its 32-bit GL libraries are installed; the 64-bit build "
                "(SMS_ARCH=64 ./build.sh) uses the system's driver.", renderer);
-    if (const char* e = getenv("SMS_WIDESCREEN_HUD")) s_hudWanted = !strcmp(e, "edges");
+    if (const char* e = getenv("SMS_WIDESCREEN_HUD")) s_hudWanted = strcmp(e, "centre") != 0;
     setWide(s_wide);
     if (s_efbW != EFB_W) logmsg("widescreen: EFB %dx%d", s_efbW, EFB_H);
     {

@@ -323,7 +323,7 @@ int warmupSet(int i) {
 
 const PortSetting kSettings[] = {
     {"widescreen", PORT_SETTINGS_PAGE_DISPLAY, 50, "Screen Format",
-     "A wider view, with the HUD and menus kept in the middle. From the next area.", 1, wideAvailable, wideCount,
+     "A wider view, with the menus kept in the middle. From the next area.", 1, wideAvailable, wideCount,
      wideName, wideGet, wideSet},
     {"hudEdges", PORT_SETTINGS_PAGE_DISPLAY, 55, "Screen Icons At Edges",
      "With a wide view, moves the HUD's counters to the edges of the screen.", 0, hudAvailable, offOnCount, offOnName,

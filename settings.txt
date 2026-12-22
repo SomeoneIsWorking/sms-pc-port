@@ -22,11 +22,11 @@ texture_packs = on
 # shader_warmup = on
 
 # Widescreen: off, 16:9, 21:9, 16:10 (or on for 16:9). The game sees a wider
-# view; the HUD and menus stay at 4:3 in the middle.
+# view; the menus stay at 4:3 in the middle.
 widescreen = on
-# With widescreen, where the gameplay HUD goes: centre (with the menus), or
-# edges (counters to the left edge, the water gauge to the right one).
-# widescreen_hud = centre
+# With widescreen, where the gameplay HUD goes: edges (counters to the left
+# edge, the water gauge to the right one), or centre (with the menus).
+# widescreen_hud = edges
 
 # Frame rate for the title, file select, episode select and stages: 30 (GameCube
 # native), 60 (port default), or 120. The boot logos and movies stay at 30. Higher rates need more GPU performance;

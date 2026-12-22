@@ -7,16 +7,15 @@ created: 2026-12-22
 
 # The HUD sits at the screen's sides
 
-Asked for by the user on 2026-12-22 (device not said): on a wide picture the HUD's pieces belong at the sides,
-not where the 4:3 picture had them.
+Asked for by the user on 2026-12-22: on a wide picture the HUD's pieces belong at the sides. The user's own copy
+already has it so; pictures taken with the default settings showed them in the middle.
 
 ## Design
 
 - `widescreen_hud = edges` becomes the default everywhere: the game itself, the packages and RecompLauncher's
   settings. `centre` stays as the choice for the original places.
-- Every gameplay piece goes to its side: counters, life meter, water gauge, timers, red coins, the radar. Pieces
-  that belong to the middle (messages, GO!, menus) stay there. Pieces found in the middle by mistake are fixed.
+- The README's pictures show the default.
 
 ## Progress
 
-- 2026-12-22: recorded.
+- 2026-12-22: recorded; `edges` is the default, shown in both packages.
