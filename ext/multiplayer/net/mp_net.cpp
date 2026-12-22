@@ -24,6 +24,7 @@
 #include "mp_socket.h"
 #include "mp_wire.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <deque>
@@ -35,6 +36,7 @@
 #include <string.h>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace mp {
@@ -75,6 +77,7 @@ const int kConnectGiveUpMs = 10000;
 const size_t kProbeSize = 200;
 const int kCookieWindowMs  = 10000; // a challenge cookie lasts one or two of these
 const int kRecvPerPass     = 64;    // packets read between two looks at the clock
+const size_t kMaxUnacked   = 8192;  // messages a peer has not acknowledged; more and it is dropped
 const size_t kMaxEvents    = 2048;  // waiting for the game; more and the sender is dropped
 const uint32_t kEarlyWindow = 256;  // out-of-order messages kept ahead of the next one
 
@@ -472,7 +475,7 @@ void deliver(Session& s, int fromSlot, uint8_t kind, const uint8_t* data, size_t
 		PlayerSlot& pl = s.players[slot];
 		pl             = PlayerSlot();
 		pl.present     = true;
-		r.str(pl.name, sizeof pl.name);
+		r.line(pl.name, sizeof pl.name);
 		pushEvent(s, MP_EV_PLAYER_JOINED, slot, 0, nullptr, 0, pl.name);
 	} else if (kind == SYS_PLAYER_LEFT && s.players[slot].present) {
 		char name[MP_NAME_LEN];
@@ -613,6 +616,40 @@ bool cookieValid(Session& s, const Address& from, uint32_t nonce, uint64_t cooki
 	return cookie == makeCookie(s, from, nonce, window) || (window && cookie == makeCookie(s, from, nonce, window - 1));
 }
 
+// How much of its longest words an INFO carries.
+struct InfoRoom {
+	size_t status = 63, name = MP_NAME_LEN - 1, mode = 15;
+};
+
+// A PROBE's answer.
+void writeInfo(const Session& s, Writer& w, uint32_t nonce, uint16_t version, const InfoRoom& room)
+{
+	int count      = 0;
+	for (const PlayerSlot& pl : s.players)
+		count += pl.present;
+	// a server is not a player: the launcher shows the players, of the most it takes
+	const int server = s.dedicated ? 1 : 0;
+	header(w, PK_INFO);
+	w.u32(nonce);
+	w.u8((uint8_t)(count - server));
+	w.u8((uint8_t)(maxPlayers(s) - server));
+	w.u8(version == kProtocol && count < maxPlayers(s) && s.accepting);
+	w.str(s.cfg.build, 63);
+	w.str(s.cfg.name, room.name);
+	w.str(s.status.c_str(), room.status);
+	w.u16(kProtocol);
+	// after what older launchers read: the game mode, and whether this is a server
+	w.str(s.mode.c_str(), room.mode);
+	w.u8((uint8_t)server);
+	// then whom it takes: its version, whether builds may drift, the least game and launcher versions, the
+	// least mod API (the launcher's join check says why before starting the game)
+	w.str(s.cfg.version, 31);
+	w.u8((uint8_t)s.cfg.versions);
+	w.str(s.cfg.minVersion, 31);
+	w.str(s.cfg.minLauncher, 31);
+	w.u16(s.minApi);
+}
+
 void hostPacket(Session& s, const uint8_t* buf, int n, const Address& from, uint32_t now)
 {
 	Reader r(buf, (size_t)n);
@@ -629,38 +666,28 @@ void hostPacket(Session& s, const uint8_t* buf, int n, const Address& from, uint
 		if ((size_t)n < kProbeSize)
 			return; // too short to be worth an answer (see kProbeSize)
 		uint32_t nonce = r.u32();
-		int count      = 0;
-		for (const PlayerSlot& pl : s.players)
-			count += pl.present;
-		// a server is not a player: the launcher shows the players, of the most it takes
-		const int server = s.dedicated ? 1 : 0;
-		header(w, PK_INFO);
-		w.u32(nonce);
-		w.u8((uint8_t)(count - server));
-		w.u8((uint8_t)(maxPlayers(s) - server));
-		w.u8(version == kProtocol && count < maxPlayers(s) && s.accepting);
-		w.str(s.cfg.build, 63);
-		w.str(s.cfg.name, MP_NAME_LEN - 1);
-		w.str(s.status.c_str(), 63);
-		w.u16(kProtocol);
-		// after what older launchers read: the game mode, and whether this is a server
-		w.str(s.mode.c_str(), 15);
-		w.u8((uint8_t)server);
-		// then whom it takes: its version, whether builds may drift, the least game and launcher versions, the
-		// least mod API (the launcher's join check says why before starting the game)
-		w.str(s.cfg.version, 31);
-		w.u8((uint8_t)s.cfg.versions);
-		w.str(s.cfg.minVersion, 31);
-		w.str(s.cfg.minLauncher, 31);
-		w.u16(s.minApi);
-		s.sock.send(out, w.len, from);
+		InfoRoom room;
+		writeInfo(s, w, nonce, version, room);
+		// no more than was asked: the status gives way, then the name and the mode
+		const std::pair<size_t*, size_t> parts[] = {
+		    {&room.status, s.status.size()}, {&room.name, strlen(s.cfg.name)}, {&room.mode, s.mode.size()}};
+		for (const auto& part : parts) {
+			if (w.len <= (size_t)n)
+				break;
+			const size_t over = w.len - (size_t)n, used = std::min(*part.first, part.second);
+			*part.first       = used > over ? used - over : 0;
+			w                 = Writer(out, sizeof out);
+			writeInfo(s, w, nonce, version, room);
+		}
+		if (w.len <= (size_t)n)
+			s.sock.send(out, w.len, from);
 		return;
 	}
 	if (type == PK_CONNECT) {
 		uint32_t nonce = r.u32();
 		char build[64], name[MP_NAME_LEN];
-		r.str(build, sizeof build);
-		r.str(name, sizeof name);
+		r.line(build, sizeof build);
+		r.line(name, sizeof name);
 		if (!r.ok)
 			return;
 		// a retry whose ACCEPT went missing
@@ -696,8 +723,8 @@ void hostPacket(Session& s, const uint8_t* buf, int n, const Address& from, uint
 		char theirVersion[32] = "", theirLauncher[32] = "";
 		uint16_t theirApi = 0;
 		if (r.ok && r.pos < r.len) {
-			r.str(theirVersion, sizeof theirVersion);
-			r.str(theirLauncher, sizeof theirLauncher);
+			r.line(theirVersion, sizeof theirVersion);
+			r.line(theirLauncher, sizeof theirLauncher);
 			theirApi = r.u16();
 			if (!r.ok) {
 				theirVersion[0] = theirLauncher[0] = 0;
@@ -859,7 +886,7 @@ void clientPacket(Session& s, const uint8_t* buf, int n, const Address& from, ui
 		uint32_t nonce = r.u32();
 		r.u8();
 		char why[201];
-		r.str(why, sizeof why);
+		r.line(why, sizeof why);
 		if (!r.ok || nonce != s.connectNonce)
 			return;
 		s.link    = MP_LINK_FAILED;
@@ -933,6 +960,10 @@ void tick(Session& s, uint32_t now)
 			continue;
 		if (now - p.lastHeard > timeoutMs) {
 			dropPeer(s, i, s.cfg.role == MP_ROLE_HOST ? "timed out" : "Lost the connection to the host.");
+			continue;
+		}
+		if (p.out.size() > kMaxUnacked) {
+			dropPeer(s, i, s.cfg.role == MP_ROLE_HOST ? "stopped taking what it is sent" : "The host stopped answering.");
 			continue;
 		}
 		if (sendTick || p.flush)

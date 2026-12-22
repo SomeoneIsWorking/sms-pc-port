@@ -18,6 +18,7 @@
 #include "mp_mirror.hpp"
 #include "mp_boss.hpp"
 #include "../mp_game_api.h"
+#include "../mp_sane.h"
 
 #include <Enemy/BossWanwan.hpp>
 #include <Enemy/Conductor.hpp>
@@ -194,6 +195,10 @@ struct Get {
 	{
 		f32 v;
 		raw(&v, 4);
+		if (!mp::sane(v)) {
+			ok = false;
+			return 0.0f;
+		}
 		return v;
 	}
 	s32 i()
@@ -296,11 +301,7 @@ void takeNpc(TLiveActor* a, const u8* in, int size, int age, int* placed)
 		return;
 	}
 	easeTo(a->mPosition, want, 500.0f, 0.2f);
-	f32 d = yaw - a->mRotation.y;
-	while (d > 180.0f)
-		d -= 360.0f;
-	while (d < -180.0f)
-		d += 360.0f;
+	const f32 d = mp::shortTurn(a->mRotation.y, yaw);
 	a->mRotation.y += d * 0.2f;
 }
 
@@ -789,11 +790,7 @@ void takeFollower(TLiveActor* a, const u8* in, int size, int* last, Steps steps)
 		*last = (step + 1) | apart << 8;
 	}
 	easeTo(e->mPosition, pos, 700.0f, 0.2f);
-	f32 d = yaw - e->mRotation.y;
-	while (d > 180.0f)
-		d -= 360.0f;
-	while (d < -180.0f)
-		d += 360.0f;
+	const f32 d = mp::shortTurn(e->mRotation.y, yaw);
 	e->mRotation.y += d * 0.2f;
 	e->mHitPoints = (u8)hp;
 }
@@ -1051,11 +1048,7 @@ void takeCritter(TLiveActor* a, const u8* in, int size, int age, int* placed)
 		return;
 	}
 	easeTo(a->mPosition, want, 600.0f, 0.3f);
-	f32 d = yaw - a->mRotation.y;
-	while (d > 180.0f)
-		d -= 360.0f;
-	while (d < -180.0f)
-		d += 360.0f;
+	const f32 d = mp::shortTurn(a->mRotation.y, yaw);
 	a->mRotation.y += d * 0.3f;
 	if (dynamic_cast<TRiccoHook*>(a))
 		a->mLinearVelocity = vel; // what a hanging player is moved by
@@ -1279,11 +1272,7 @@ void takeViking(TLiveActor* a, const u8* in, int size, int age, int*)
 	if (!g.ok)
 		return;
 	const f32 want = angle + speed * (f32)(age < 10 ? age : 10);
-	f32 d          = want - v->mSwingAngle;
-	while (d > 180.0f)
-		d -= 360.0f;
-	while (d < -180.0f)
-		d += 360.0f;
+	const f32 d = mp::shortTurn(v->mSwingAngle, want);
 	v->mState = state;
 	v->mSwingSpeed = speed;
 	v->mSwingAngle += fabsf(d) > 60.0f ? d : d * 0.3f;
@@ -1371,11 +1360,7 @@ void tickLags()
 
 f32 turnBetween(f32 a, f32 b, f32 t)
 {
-	f32 d = b - a;
-	while (d > 180.0f)
-		d -= 360.0f;
-	while (d < -180.0f)
-		d += 360.0f;
+	const f32 d = mp::shortTurn(a, b);
 	return a + d * t;
 }
 
@@ -1390,6 +1375,9 @@ void addSample(Mirrored& m, int slot, const u8* data, int size)
 	Sample n;
 	memcpy(&n.at, data + size - 4, 4);
 	memcpy(n.v, data, k.smooth * 4);
+	for (int i = 0; i < k.smooth; i++)
+		if (!mp::sane(n.v[i]))
+			return;
 	noteLag(slot, n.at);
 	// the time between the owner's states as they have come (or as it sends them)
 	u32 period = (u32)(k.every * 1000 / fps());

@@ -39,6 +39,7 @@ extern "C" void GXPC_ClearTextureOverrides(void) __attribute__((weak));
 
 namespace {
 
+const size_t kMaxPainted = 256; // pictures kept painted (eight players' are some 150)
 const int kRegions = 32; // at most (the launcher has 18: Mario's 14, FLUDD's 4)
 
 struct Region {
@@ -325,6 +326,8 @@ extern "C" int mpg_dress_look(const char* look, int character, const char* textu
 	// the same picture for everyone in the same colours
 	const std::string key = file->second + "|" + (chosenColours(p, look, chosen, colours) ? std::string(look)
 	                                                                                         : "#" + std::to_string(character));
+	if (p.painted.size() >= kMaxPainted && !p.painted.count(key))
+		p.painted.clear(); // players changing colours again and again
 	std::shared_ptr<std::vector<uint8_t>>& painted = p.painted[key];
 	if (!painted)
 		painted = paint(p, *pic, look, character);

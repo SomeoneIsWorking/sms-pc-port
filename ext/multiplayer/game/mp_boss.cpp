@@ -24,6 +24,7 @@
 #include "mp_boss.hpp"
 #include "mp_mirror.hpp"
 #include "../mp_game_api.h"
+#include "../mp_sane.h"
 #include "port_framerate.h"
 
 #include <Enemy/BossEel.hpp>
@@ -144,6 +145,10 @@ struct In {
 	{
 		f32 v;
 		bytes(&v, 4);
+		if (!mp::sane(v)) {
+			ok = false;
+			return 0.0f;
+		}
 		return v;
 	}
 };
@@ -153,11 +158,7 @@ f32 degreesOf(s16 yaw) { return yaw * (360.0f / 65536.0f); }
 
 f32 easeAngle(f32 have, f32 want, f32 k)
 {
-	f32 d = want - have;
-	while (d > 180.0f)
-		d -= 360.0f;
-	while (d < -180.0f)
-		d += 360.0f;
+	const f32 d = mp::shortTurn(have, want);
 	return have + d * k;
 }
 
@@ -931,6 +932,8 @@ void writeManta(Out& o, int slot)
 	o.f32_(m->unk170.z);
 }
 
+const int kMantaSizes = 6; // TBossManta::sScale's
+
 void readManta(In& in, int slot)
 {
 	if (!s_mantas || slot >= s_mantas->getObjNum() || slot >= kMaxUnits)
@@ -939,7 +942,7 @@ void readManta(In& in, int slot)
 	const int alive = in.u8_(), gen = in.u8_(), hits = in.u8_(), pause = in.u8_(), nerve = in.u8_();
 	const f32 x = in.f32_(), y = in.f32_(), z = in.f32_();
 	const f32 fx = in.f32_(), fy = in.f32_(), fz = in.f32_();
-	if (!in.ok || !m)
+	if (!in.ok || !m || gen >= kMantaSizes)
 		return;
 	const bool here = !m->checkLiveFlag(LIVE_FLAG_DEAD);
 	if (here && alive && m->mGeneration == gen && s_reported[slot] && m->unk19C > s_setValue[slot])
@@ -1006,7 +1009,7 @@ void readWiggler(In& in)
 	u32 flags;
 	in.bytes(&flags, 4);
 	const s16 rx = in.s16_(), rz = in.s16_();
-	if (!in.ok)
+	if (!in.ok || weak >= (int)(sizeof b->mBodies / sizeof b->mBodies[0]))
 		return;
 	if (s_followed && b->getHitPoints() < s_setHp) // its weak segment pounded, here
 		mpg_boss_hit(0, HIT_WIGGLER, s_setHp - b->getHitPoints());
@@ -1092,7 +1095,7 @@ void readMecha(In& in)
 {
 	TTinKoopa* b = static_cast<TTinKoopa*>(s_boss);
 	const int nerve = in.u8_(), stage = in.u8_(), parts = in.u8_();
-	if (!in.ok)
+	if (!in.ok || stage > 4) // 4: every plate is off
 		return;
 	// a rocket here: a hit off the current plate (a plate coming off, at the
 	// end of the Break the host's game sends too, is not news)
@@ -1222,6 +1225,11 @@ bool shadowHidden(u16 doing)
 	    || doing == TEnemyMario::EM_DOING_RUN_AWAY_TO_NEAREST_NODE;
 }
 
+bool hasShadowNode(TEnemyMario* e, int node)
+{
+	return node >= 0 && node < e->mEMario->getTracer()->getGraph()->getNodeNum();
+}
+
 JGeometry::TVec3<f32> shadowNode(TEnemyMario* e, int node)
 {
 	JGeometry::TVec3<f32> p;
@@ -1243,7 +1251,8 @@ void enterShadowStep(TEnemyMario* e, u16 doing, int node)
 		        (unsigned)e->mEMDoingTimer);
 	switch (doing) {
 	case TEnemyMario::EM_DOING_REPLAY_RUN_AWAY:
-		if (e->mRunAwayInputReplays && node >= 0 && node < 8 && e->mRunAwayInputReplays[node]) {
+		if (e->mRunAwayInputReplays && node < 8 && hasShadowNode(e, node) && hasShadowNode(e, 7)
+		    && e->mRunAwayInputReplays[node]) {
 			// as his vanished run ends in the plaza: on the node, facing
 			// where he will wait, his replay from there
 			const JGeometry::TVec3<f32> at = shadowNode(e, node), wait = shadowNode(e, 7);
@@ -1260,7 +1269,7 @@ void enterShadowStep(TEnemyMario* e, u16 doing, int node)
 		e->changeEMDoing(doing);
 		break;
 	case TEnemyMario::EM_DOING_REPLAY_RUN_AWAY_TO_GATE:
-		if (e->mGateReplay) {
+		if (e->mGateReplay && hasShadowNode(e, 8)) {
 			const JGeometry::TVec3<f32> wait = shadowNode(e, 7), gate = shadowNode(e, 8);
 			e->mPosition       = wait;
 			e->mFaceAngle.y    = matan(gate.z - wait.z, gate.x - wait.x);
@@ -1276,7 +1285,7 @@ void enterShadowStep(TEnemyMario* e, u16 doing, int node)
 	case TEnemyMario::EM_DOING_DISAPPEAR:
 	case TEnemyMario::EM_DOING_DISAPPEAR_TO_GATE: e->startDisappear(doing); break;
 	default:
-		if (vanished && node >= 0 && node < e->mEMario->getTracer()->getGraph()->getNodeNum()) {
+		if (vanished && hasShadowNode(e, node)) {
 			// as his vanished run ends elsewhere: back on the node, waiting
 			const JGeometry::TVec3<f32> at = shadowNode(e, node);
 			e->mPosition.set(at.x, at.y + 5.0f, at.z);

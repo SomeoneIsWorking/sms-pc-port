@@ -315,7 +315,7 @@ bool mount(const MpgCmd& c)
 		return true;
 	FirstActor first = {nullptr};
 	eachActor((u32)c.i[0], (u32)c.i[1], first);
-	TItem* blooper = (TItem*)first.found;
+	TItem* blooper = dynamic_cast<TItem*>(first.found);
 	if (!blooper)
 		return false;
 	blooper->offLiveFlag(LIVE_FLAG_DEAD);
@@ -867,6 +867,18 @@ void screenFrame()
 
 // ------------------------------------------------------------------- each command
 
+// Whether the disc's sound tables have a server mod's sound: they are read by
+// its category (an effect's, 16 of them), which the game never checks.
+bool knownSound(u32 id)
+{
+	switch (id & JAISoundID_TypeMask) {
+	case JAISoundID_Type_Se: return id != 0 && (id >> 12) < 16;
+	case JAISoundID_Type_Sequence:
+	case JAISoundID_Type_Stream: return true;
+	default: return false;
+	}
+}
+
 void run(TMarDirector* dir, const MpgCmd& c)
 {
 	TMario* m = gpMarioOriginal;
@@ -894,19 +906,21 @@ void run(TMarDirector* dir, const MpgCmd& c)
 		s_readyDue = true;
 		break;
 	case MPG_CMD_SOUND:
-		if (c.i[0] != 0 && c.i[1] == 1) {
+		if (!knownSound((u32)c.i[0]))
+			break;
+		if (c.i[1] == 1) {
 			// in the world: the sound reads its place while it plays
 			static Vec s_at[8];
 			static int s_next;
 			Vec& at = s_at[s_next++ & 7];
 			at.x = c.f[0], at.y = c.f[1], at.z = c.f[2];
 			SMSGetMSound()->startSoundActor((u32)c.i[0], &at, 0, nullptr, 0, 4);
-		} else if (c.i[0] != 0) {
+		} else {
 			SMSGetMSound()->startSoundSystemSE((u32)c.i[0], 0, nullptr, 0);
 		}
 		break;
 	case MPG_CMD_MUSIC:
-		if (c.i[0] != 0) {
+		if (knownSound((u32)c.i[0])) {
 			s_bgm = (u32)c.i[0];
 			MSBgm::startBGM(s_bgm);
 		} else if (s_bgm) {

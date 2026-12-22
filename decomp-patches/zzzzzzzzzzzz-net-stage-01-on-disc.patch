@@ -1,0 +1,26 @@
+Reason: a stage named by another player's game is checked to be on this disc before the game goes there (port_warp.h).
+--- a/src/System/Application.cpp
++++ b/src/System/Application.cpp
+@@ -1426,6 +1426,22 @@
+ 	return DVDConvertPathToEntrynum(path) >= 0;
+ }
+ 
++int port_warp_on_disc(int area, int episode)
++{
++	TNameRefPtrAryT<TNameRefAryT<TScenarioArchiveName> >* stages = gpApplication.unk30;
++	if (!stages || area < 0 || area >= (int)stages->getChildren().size())
++		return 0;
++	TNameRefAryT<TScenarioArchiveName>* episodes = stages->getChildren()[area];
++	const int count = episodes ? (int)episodes->size() : 0;
++	const int first = episode == 0xFF ? 0 : episode;
++	const int last  = episode == 0xFF ? count - 1 : episode;
++	char scene[PORT_WARP_SCENE_LEN];
++	for (int e = first; e >= 0 && e <= last && e < count; e++)
++		if (ApplicationWarpScene(episodes->getChildren()[e].mArcName, scene, sizeof scene))
++			return 1;
++	return 0;
++}
++
+ // The area's world: the game's shine stage. Retail's table has an entry for
+ // each of its areas only; a code mod that adds areas replaces the function.
+ static u8 ApplicationWarpWorld(int area)

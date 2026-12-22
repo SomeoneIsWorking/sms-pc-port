@@ -87,6 +87,10 @@ const size_t kMaxBoss = 200;
 // switch) are named by their type and where they are, not their place in the
 // item manager (every game fills that differently); at most this many a stage.
 const size_t kMaxTakenAt = 512;
+// Items named by their place a session keeps, and what the others report that
+// the game has yet to take in: more than any stage makes, so only a flood stops there.
+const size_t kMaxTaken   = 8192;
+const size_t kMaxWaiting = 1024;
 // Losing the host (silent for MpConfig::timeout): how long to try reaching
 // it again (a network that came back) before leaving its game.
 const uint32_t kReconnectMs = 6000;
@@ -412,14 +416,11 @@ bool readCmd(Reader& r, MpgCmd* c)
 	for (int k = 0; k < 4; k++)
 		c->i[k] = (int32_t)r.u32();
 	for (int k = 0; k < 4; k++)
-		c->f[k] = r.f32();
+		c->f[k] = r.f32Held();
 	r.str(c->text, sizeof c->text);
 	if (r.ok && r.left() >= 16)
 		for (int k = 4; k < 8; k++)
-			c->f[k] = r.f32();
-	for (int k = 0; k < 8; k++)
-		if (c->f[k] != c->f[k])
-			return false; // no NaNs into the game
+			c->f[k] = r.f32Held();
 	return r.ok && c->type >= 1 && c->type <= MPG_CMD_LAST;
 }
 
@@ -554,7 +555,7 @@ bool readTakenAt(Reader& r, MpgTakenAt& t)
 	t.pos[0] = r.f32();
 	t.pos[1] = r.f32();
 	t.pos[2] = r.f32();
-	return r.ok && t.pos[0] == t.pos[0] && t.pos[1] == t.pos[1] && t.pos[2] == t.pos[2]; // not NaN
+	return r.ok;
 }
 
 std::vector<uint8_t> shineGetMessage(uint32_t session, int slot, int eventId, const float pos[3], int yaw)
@@ -579,8 +580,7 @@ bool readShineGet(Reader& r, Controller::ShineGet& out)
 	out.pos[1]  = r.f32();
 	out.pos[2]  = r.f32();
 	out.yaw     = r.s16();
-	return r.ok && out.slot < MP_MAX_PLAYERS && out.pos[0] == out.pos[0] && out.pos[1] == out.pos[1]
-	       && out.pos[2] == out.pos[2];
+	return r.ok && out.slot < MP_MAX_PLAYERS;
 }
 
 void addTakenAt(const MpgTakenAt& t)
@@ -910,8 +910,7 @@ void readCarry(Reader& r, int from)
 	if (!r.ok || !s || s != want || c.slot >= MP_MAX_PLAYERS)
 		return;
 	for (int i = 0; i < 3; i++)
-		if (!(c.pos[i] == c.pos[i]) || !(c.vel[i] == c.vel[i]) || c.pos[i] > 1e6f || c.pos[i] < -1e6f
-		    || c.vel[i] > 1e4f || c.vel[i] < -1e4f)
+		if (c.vel[i] > 1e4f || c.vel[i] < -1e4f)
 			return;
 	if (g.role == MPG_ROLE_HOST) {
 		c.slot = from; // a client speaks for itself only
@@ -1104,7 +1103,7 @@ void hostMessage(const MpEvent& ev)
 		break;
 	}
 	case K_REPORT:
-		if (ev.slot > 0 && ev.slot < MP_MAX_PLAYERS && g.reportReaders[ev.slot].add(ev.data, ev.size))
+		if (ev.slot > 0 && ev.slot < MP_MAX_PLAYERS && g.reports.size() < kMaxWaiting && g.reportReaders[ev.slot].add(ev.data, ev.size))
 			g.reports.emplace_back(ev.slot, g.reportReaders[ev.slot].r);
 		break;
 	case K_READY: {
@@ -1134,7 +1133,7 @@ void hostMessage(const MpEvent& ev)
 		float pos[3];
 		for (float& v : pos)
 			v = r.f32();
-		if (!r.ok || s != g.session || !g.session || pos[0] != pos[0] || pos[1] != pos[1] || pos[2] != pos[2])
+		if (!r.ok || s != g.session || !g.session)
 			break;
 		splashEvent(ev.slot, victim, drops, pos);
 		break;
@@ -1211,13 +1210,13 @@ void hostMessage(const MpEvent& ev)
 	case K_ENEMY_KILL: {
 		uint32_t s = r.u32();
 		int manager = r.u8(), index = r.u16();
-		if (r.ok && s == g.session && g.session)
+		if (r.ok && s == g.session && g.session && g.enemyKills.size() < kMaxWaiting)
 			g.enemyKills.emplace_back(manager, index);
 		break;
 	}
 	case K_TAKEN: {
 		uint32_t s = r.u32(), key = r.u32();
-		if (!r.ok || s != g.session || !g.session)
+		if (!r.ok || s != g.session || !g.session || g.taken.size() >= kMaxTaken)
 			break;
 		if (!takeOnce(key)) {
 			refundItem((int)(key >> 16));
@@ -1246,7 +1245,7 @@ void clientMessage(const MpEvent& ev)
 	case K_SERVER: {
 		const int dedicated = r.u8();
 		char mode[16];
-		r.str(mode, sizeof mode);
+		r.line(mode, sizeof mode);
 		if (!r.ok)
 			break;
 		g_dedicated = dedicated != 0;
@@ -1363,7 +1362,7 @@ void clientMessage(const MpEvent& ev)
 		break;
 	case K_TAKEN: {
 		uint32_t s = r.u32(), key = r.u32();
-		if (r.ok && s && s == g.localSession)
+		if (r.ok && s && s == g.localSession && g.removals.size() < kMaxTaken)
 			g.removals.push_back(key);
 		break;
 	}
@@ -1412,7 +1411,7 @@ void clientMessage(const MpEvent& ev)
 		uint16_t n = r.u16();
 		for (int i = 0; i < n && r.ok; i++) {
 			uint32_t key = r.u32();
-			if (r.ok && s && s == g.localSession)
+			if (r.ok && s && s == g.localSession && g.removals.size() < kMaxTaken)
 				g.removals.push_back(key);
 		}
 		break;
@@ -1967,6 +1966,7 @@ extern "C" int mpg_host_left(char* why, int size)
 		snprintf(why, (size_t)size, "%s", g.leftWhy.c_str());
 	return 1;
 }
+extern "C" void mpg_leave(const char* why) { mp_leave(why); }
 extern "C" int mpg_ping(int slot) { return g.role == MPG_ROLE_OFF ? -1 : mp_ping(slot); }
 extern "C" uint32_t mpg_world_seq(void) { return g.role == MPG_ROLE_CLIENT ? mp_world_seq() : 0; }
 extern "C" int mpg_character(int slot) { return characterOf(slot); }

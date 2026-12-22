@@ -4,6 +4,9 @@
 // Little-endian byte writing and reading for the multiplayer packets, the same
 // on every host. A reader that runs past its end turns `ok` false and reads
 // zeros from then on, so a short or forged packet is dropped, never trusted.
+// A number no game sends (infinity, NaN, past mp_sane.h's bound) does the same.
+
+#include "../mp_sane.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -116,7 +119,23 @@ struct Reader {
 		uint32_t u = u32();
 		float v;
 		memcpy(&v, &u, 4);
+		if (!sane(v)) {
+			ok = false;
+			return 0.0f;
+		}
 		return v;
+	}
+	// one that may mean "everywhere" (a server mod's radius): held to the bound
+	float f32Held()
+	{
+		uint32_t u = u32();
+		float v;
+		memcpy(&v, &u, 4);
+		if (v != v) {
+			ok = false;
+			return 0.0f;
+		}
+		return v > kSaneMost ? kSaneMost : v < -kSaneMost ? -kSaneMost : v;
 	}
 	// into a buffer of `size` bytes, always terminated
 	void str(char* out, size_t size)
@@ -127,6 +146,14 @@ struct Reader {
 		if (c)
 			memcpy(out, s, c);
 		out[c] = 0;
+	}
+	// a string shown on one line: control characters become spaces
+	void line(char* out, size_t size)
+	{
+		str(out, size);
+		for (; *out; out++)
+			if ((uint8_t)*out < 0x20 || *out == 0x7F)
+				*out = ' ';
 	}
 	size_t left() const { return ok ? len - pos : 0; }
 };

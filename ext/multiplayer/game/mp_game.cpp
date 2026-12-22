@@ -12,6 +12,7 @@
 //   5. a client follows the host into their stage; the host leaves when a
 //      client got a Shine.
 #include "../mp_game_api.h"
+#include "../mp_sane.h"
 #include "mp_boss.hpp"
 #include "mp_mirror.hpp"
 #include "mp_puppet.hpp"
@@ -20,6 +21,7 @@
 #include "port_ext.h"
 #include "port_framerate.h"
 #include "port_character.h"
+#include "port_warp.h"
 
 #include <Enemy/BossPakkun.hpp>
 #include <Enemy/Conductor.hpp>
@@ -984,6 +986,22 @@ bool cutsceneFirst(TMarDirector* dir, const char* why)
 const int kSessionFlags = 0x1D; // 0x30000 to 0x3001C
 int s_travelWait; // frames this client has waited for the host's travel
 
+// The movies from this one on are the ending's (TMovieDirector): no player's
+// way out plays one.
+const int kEndingMovies = 16;
+
+// Where the host is or is heading (mpg_target), if this game's disc has it: a
+// host playing a mod this game lacks can be somewhere it cannot follow.
+bool hostTarget(int* area, int* episode)
+{
+	if (!mpg_target(area, episode))
+		return false;
+	if (port_warp_on_disc(*area, *episode))
+		return true;
+	mpg_leave("The host is in a stage this game does not have.");
+	return false;
+}
+
 void takeTravel(TMarDirector* dir)
 {
 	uint32_t flags;
@@ -1008,7 +1026,7 @@ void takeTravel(TMarDirector* dir)
 void followHost(TMarDirector* dir)
 {
 	int area, episode;
-	if (!mpg_flags_ready() || !mpg_target(&area, &episode) || mpg_in_target())
+	if (!mpg_flags_ready() || !hostTarget(&area, &episode) || mpg_in_target())
 		return;
 	if (s_shineHoldFrames > 0 && area == s_shineHoldArea && episode == s_shineHoldEpisode)
 		return; // the host is still saving the Shine we got: they come to us
@@ -1118,7 +1136,7 @@ void selectFrame()
 		return;
 	}
 	int area, episode, selArea, selEpisode, chosen;
-	if (s_role != MPG_ROLE_CLIENT || !mpg_target(&area, &episode) || area != menu->mStage)
+	if (s_role != MPG_ROLE_CLIENT || !hostTarget(&area, &episode) || area != menu->mStage)
 		return; // not where the host is going: this player chooses
 	s_selectLocked = true;
 	int want  = -1;
@@ -1168,7 +1186,7 @@ void skipTitle(TMarDirector* dir)
 		return;
 	}
 	// the title's own setup first (about a second)
-	if (++s_titleFrames < 30 || !mpg_flags_ready() || !mpg_target(&area, &episode))
+	if (++s_titleFrames < 30 || !mpg_flags_ready() || !hostTarget(&area, &episode))
 		return;
 	syncFlags();
 	TFlagManager::getInstance()->setFlag(0x40003, episode);
@@ -1873,16 +1891,6 @@ void reportEnemyDefeats()
 
 // Client, every tick after the movement pass: the host's enemies where the
 // host has them (eased in), defeated or back as the host's are.
-f32 shortestTurn(f32 from, f32 to)
-{
-	f32 d = to - from;
-	while (d > 180.0f)
-		d -= 360.0f;
-	while (d < -180.0f)
-		d += 360.0f;
-	return d;
-}
-
 void steerEnemies()
 {
 	const int fps  = port_active_frame_rate > 0 ? port_active_frame_rate : 30;
@@ -1912,7 +1920,7 @@ void steerEnemies()
 			e->mPosition.x += dx * k;
 			e->mPosition.y += dy * k;
 			e->mPosition.z += dz * k;
-			e->mRotation.y += shortestTurn(e->mRotation.y, t.yaw) * k;
+			e->mRotation.y += mp::shortTurn(e->mRotation.y, t.yaw) * k;
 			const f32 d = sqrtf(dx * dx + dy * dy + dz * dz);
 			followed++;
 			off += d;
@@ -3449,6 +3457,11 @@ void playOthersCutscenes(TMarDirector* dir)
 		const bool hasPos   = buf[1 + len] != 0;
 		float values[8];
 		memcpy(values, buf + 2 + len, sizeof values);
+		bool sane = true;
+		for (float v : values)
+			sane = sane && mp::sane(v);
+		if (!sane)
+			continue;
 		s32 frames;
 		memcpy(&frames, buf + 2 + len + sizeof values, 4);
 		const bool option   = (buf[2 + len + sizeof values + 4] & 1) != 0;
@@ -4324,7 +4337,7 @@ void landHits()
 	float pos[3];
 	while (mpg_next_hit(&slot, &manager, &index, &message, &water, &count, pos)) {
 		THitActor* to = sharedAt(manager, index);
-		if (!to || MpMirrorKeepsHits(to))
+		if (!to || !sharedHit((unsigned)message) || MpMirrorKeepsHits(to))
 			continue; // its owner runs it, and sends how it went
 		if (water && message == HIT_MESSAGE_SPRAYED_BY_WATER && landWaterOnGraffiti(to, count))
 			continue;
@@ -5021,7 +5034,7 @@ int allowNextStage(unsigned code, void* actor)
 		return 1;
 	}
 	(void)actor;
-	if (s_role != MPG_ROLE_CLIENT || !mpg_target(&area, &episode) || !inStage() || s_spectating)
+	if (s_role != MPG_ROLE_CLIENT || !hostTarget(&area, &episode) || !inStage() || s_spectating)
 		return 1;
 	if (next == area && (nextEpisode == 0xFF || nextEpisode == episode) && next == gpApplication.mCurrArea.getStage())
 		return 1; // the stage everyone is in, again
@@ -5090,6 +5103,8 @@ void takeTrips(TMarDirector* dir)
 	while (mpg_next_trip(&slot, &area, &episode, &movie)) {
 		if (!dir || !inStage() || tookIn == mpg_session() || dir->checkFlag(TMarDirector::DIRECTOR_FLAG_STAGE_TRANSITION_PENDING))
 			continue;
+		if (!port_warp_on_disc(area, episode) || movie >= kEndingMovies)
+			continue; // not a way out of any stage
 		tookIn = mpg_session();
 		char text[128];
 		const u8 here = gpApplication.mCurrArea.getStage();
@@ -5151,7 +5166,7 @@ void moveStage()
 	}
 	const bool miss = s_missReload;
 	s_missReload    = false;
-	if (s_role != MPG_ROLE_CLIENT || !mpg_target(&area, &episode))
+	if (s_role != MPG_ROLE_CLIENT || !hostTarget(&area, &episode))
 		return;
 	// if it came after this game set off; not for this player's own lost
 	// life in the host's stage (a trip's record left over from coming here
@@ -5196,7 +5211,7 @@ void stageLoading(int area, int episode)
 		return;
 	}
 	int hostArea, hostEpisode;
-	if (s_role != MPG_ROLE_CLIENT || !mpg_target(&hostArea, &hostEpisode) || !mpg_target_traveling()
+	if (s_role != MPG_ROLE_CLIENT || !hostTarget(&hostArea, &hostEpisode) || !mpg_target_traveling()
 	    || hostEpisode == 0xFF || leading(cur.getStage()))
 		return;
 	if (cur.getStage() == hostArea && cur.getScenario() == hostEpisode)
@@ -5240,7 +5255,7 @@ void afterFileSelect()
 	int area, episode;
 	if (s_role == MPG_ROLE_HOST && MpServerAfterFileSelect())
 		return; // a server mod's stage, not the file's
-	if (s_role != MPG_ROLE_CLIENT || !mpg_flags_ready() || !mpg_target(&area, &episode))
+	if (s_role != MPG_ROLE_CLIENT || !mpg_flags_ready() || !hostTarget(&area, &episode))
 		return;
 	// the host's save, then straight to the host's stage
 	syncFlags();
@@ -5388,7 +5403,7 @@ void MpEnemyReport(int slot, int key, const void* data, int size)
 	f32 yawDeg;
 	memcpy(&at.x, d, 12);
 	memcpy(&yawDeg, d + 12, 4);
-	if (at.x != at.x || at.y != at.y || at.z != at.z || yawDeg != yawDeg)
+	if (!mp::sane(at.x) || !mp::sane(at.y) || !mp::sane(at.z) || !mp::sane(yawDeg))
 		return;
 	EnemyTarget& t = s_targets[m][i];
 	const int fps  = port_active_frame_rate > 0 ? port_active_frame_rate : 30;

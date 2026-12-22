@@ -4,7 +4,7 @@
 CXX  ?= g++
 CXXFLAGS ?= -O2 -g -std=gnu++17 -Wall -Wextra
 WORK ?= $(abspath ../../../..)/build-multiplayer-test
-$(WORK)/mp_flags_test: mp_flags_test.cc ../mp_flags.cpp ../mp_flags.h ../../net/mp_wire.h
+$(WORK)/mp_flags_test: mp_flags_test.cc ../mp_flags.cpp ../mp_flags.h ../../net/mp_wire.h ../../mp_sane.h
 	mkdir -p $(WORK)
 	$(CXX) $(CXXFLAGS) -I.. -o $@ mp_flags_test.cc ../mp_flags.cpp
 $(WORK)/mp_look_test: mp_look_test.cc ../mp_look.cpp ../../mp_game_api.h ../../mp_recolour.h

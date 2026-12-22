@@ -241,6 +241,18 @@ int main()
 		FlagReportReader rr;
 		CHECK(!rr.add(chunk.data(), chunk.size()));
 	}
+	// nor can a host's update push a player's
+	{
+		FlagUpdate u;
+		u.full = true;
+		u.values.emplace_back((uint16_t)sharedFlagIndex(FLAG_COINS), 2000000000);
+		u.values.emplace_back((uint16_t)sharedFlagIndex(FLAG_LIVES), -2000000000);
+		ClientFlags c;
+		c.hostUpdate(u);
+		FlagValues v(sharedFlags().size(), 0);
+		c.frame(v);
+		CHECK(v[sharedFlagIndex(FLAG_COINS)] == 999 && v[sharedFlagIndex(FLAG_LIVES)] == -1);
+	}
 	(void)before;
 	fprintf(stderr, "PASS (%zu shared flags)\n", sharedFlags().size());
 	return 0;

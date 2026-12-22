@@ -22,6 +22,10 @@ typedef struct PortWarpEntry {
 extern "C" {
 #endif
 
+// Whether the disc has the stage of an area's episode (0xFF: any episode), for
+// one named by another player's game.
+int port_warp_on_disc(int area, int episode);
+
 // The game's side, once a frame.
 int port_warp_list_wanted(void); // the menu is waiting for the list
 void port_warp_list_begin(void);

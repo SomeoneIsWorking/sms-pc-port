@@ -60,7 +60,7 @@ void chunked(const Entries& entries, size_t limit, size_t headerSize, Emit emit)
 int32_t lives(int64_t v) { return v < -1 ? -1 : v > 99 ? 99 : (int32_t)v; }
 
 // What a flag can hold in a real game. A player's report comes from the
-// network, so the host keeps every value it takes in these bounds (a changed
+// network, and so does the host's update, so every value taken is kept in these bounds (a changed
 // or broken game cannot write a huge coin count into the host's save).
 int32_t clampFlag(uint32_t id, int64_t v)
 {
@@ -272,7 +272,7 @@ void ClientFlags::hostUpdate(const FlagUpdate& u)
 	}
 	for (const auto& v : u.values)
 		if (v.first < n)
-			host_[v.first] = v.second;
+			host_[v.first] = clampFlag(sharedFlags()[v.first].id, v.second);
 	hasHost_ = true;
 	pending_.erase(std::remove_if(pending_.begin(), pending_.end(),
 	                              [&](const Pending& p) { return (int32_t)(p.seq - u.applied) <= 0; }),

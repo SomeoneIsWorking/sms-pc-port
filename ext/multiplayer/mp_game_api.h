@@ -208,6 +208,8 @@ int mpg_link_over(void);
 // the title, or was lost and not found again): 1 once, with why (a sentence
 // for the player), for the game to leave the host's stage for the title.
 int mpg_host_left(char* why, int size);
+// Client: out of the host's game, saying why (then as when the host left).
+void mpg_leave(const char* why);
 int mpg_ping(int slot); // round trip to `slot` (host) or to the host (client), ms; -1 unknown
 // Client: the newest snapshot of the host's world's number (each new one, a new number).
 uint32_t mpg_world_seq(void);

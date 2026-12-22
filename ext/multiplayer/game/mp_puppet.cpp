@@ -1133,6 +1133,18 @@ void TMpPuppet::showHands(int hand)
 				setShapes(mHands[h][s]->getModelData(), hand != h + 1);
 }
 
+namespace {
+
+// `actor` in its animation `index`, if it has one of that number.
+void animate(MActor* actor, int index)
+{
+	MActorAnmDataEach<J3DAnmTransformKey>* all = actor->mAnmData ? actor->mAnmData->getUnk2C() : nullptr;
+	if (all && index < all->getAnmNum() && actor->getCurAnmIdx(ANM_TYPE_BCK) != index)
+		actor->setBckFromIndex(index);
+}
+
+} // namespace
+
 void TMpPuppet::applyPose(JDrama::TGraphics* graphics)
 {
 	M3UModelMario* pm      = mModel;
@@ -1140,13 +1152,13 @@ void TMpPuppet::applyPose(JDrama::TGraphics* graphics)
 	const MpgPose& p       = mPose;
 
 	s_posing = this;
-	u16 body = p.bodyBck < kMarioAnims ? p.bodyBck : 0x3e;
+	u16 body = p.bodyBck < kMarioAnims && pm->unk4->unk4[p.bodyBck] ? p.bodyBck : 0x3e;
 	if (s[0].unk4[0] != body)
 		pm->changeMtxCalcSIAnmBQAnmTransform(0, 0, body);
 	pm->getFrameCtrl(0).setRate(0.0f);
 	pm->getFrameCtrl(0).setFrame(p.bodyFrame);
 	pm->unk20->unk18[0].mMotionBlendRatio = p.bodyBlend;
-	if ((p.flags & MPG_POSE_UPPER) && p.upperBck < kMarioAnims) {
+	if ((p.flags & MPG_POSE_UPPER) && p.upperBck < kMarioAnims && pm->unk4->unk4[p.upperBck]) {
 		s[1].unk3 = 1;
 		if (s[1].unk4[0] != p.upperBck)
 			pm->changeMtxCalcSIAnmBQAnmTransform(1, 0, p.upperBck);
@@ -1224,8 +1236,7 @@ void TMpPuppet::applyPose(JDrama::TGraphics* graphics)
 		MsMtxSetRotRPH(roll, 0.0f, 0.0f, angle * (360.0f / 65536.0f));
 		MTXConcat(chest, roll, gun);
 		mFludd->getModel()->setBaseTRMtx(gun);
-		if (mFludd->getCurAnmIdx(ANM_TYPE_BCK) != p.fluddBck)
-			mFludd->setBckFromIndex(p.fluddBck);
+		animate(mFludd, p.fluddBck);
 		if (J3DFrameCtrl* fc = mFludd->getFrameCtrl(ANM_TYPE_BCK)) {
 			fc->setRate(0.0f);
 			fc->setFrame(p.fluddFrame);
@@ -1241,8 +1252,7 @@ void TMpPuppet::applyPose(JDrama::TGraphics* graphics)
 	if (mYoshi && (p.flags & MPG_POSE_YOSHI)) {
 		// Mario rides at Yoshi's root (TYoshi::calcAnim: getTakenMtx)
 		mYoshi->getModel()->setBaseTRMtx(base);
-		if (mYoshi->getCurAnmIdx(ANM_TYPE_BCK) != p.yoshiBck)
-			mYoshi->setBckFromIndex(p.yoshiBck);
+		animate(mYoshi, p.yoshiBck);
 		if (J3DFrameCtrl* fc = mYoshi->getFrameCtrl(ANM_TYPE_BCK)) {
 			fc->setRate(0.0f);
 			fc->setFrame(p.yoshiFrame);
