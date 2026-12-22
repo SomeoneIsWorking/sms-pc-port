@@ -1,0 +1,52 @@
+Reason: port: in Delfino Plaza a Shine's hum is quieter and heard only close by; the game plays it at full volume within 1200 units of the camera and to 3600, through walls and from roofs Mario cannot reach yet (issue 0022)
+--- a/src/MSound/MSHandle.cpp
++++ b/src/MSound/MSHandle.cpp
+@@ -5,6 +5,9 @@
+ #include <JSystem/JAudio/JALibrary/JALSystem.hpp>
+ #include <JSystem/JAudio/JALibrary/JALCalc.hpp>
+ #include <math.h>
++#ifdef TARGET_PC
++#include <System/MarDirector.hpp>
++#endif
+ 
+ // rogue includes needed for matching sinit & bss
+ #include <MSound/MSSetSound.hpp>
+@@ -191,12 +194,38 @@
+ 	return r < 0.0f ? 0.0f : r;
+ }
+ 
++#ifdef TARGET_PC
++static const int kPlazaMap              = 1;
++static const f32 kPlazaShineHumVolume   = 0.4f;
++static const f32 kPlazaShineHumDistance = 1800.0f;
++
++// The plaza's Shines hum through walls and from roofs Mario cannot reach yet.
++static inline bool IsPlazaShineHum(u32 id)
++{
++	return id == MSD_SE_SHINE_EXIST && gpMarDirector != nullptr
++	       && gpMarDirector->getCurrentMap() == kPlazaMap;
++}
++
++static inline f32 PlazaShineHumVolume(f32 distance)
++{
++	if (distance >= kPlazaShineHumDistance)
++		return 0.0f;
++	return kPlazaShineHumVolume * (1.0f - distance / kPlazaShineHumDistance);
++}
++#endif
++
+ // The curve index is truncated to the u8 that setDistanceVolumeCommon takes
+ // and masked in a second statement: the separate `&=` keeps getSwBit's r3
+ // live past MSGetSeCategory's `>> 30` in the first schedule, which is what
+ // gives retail's r5 there (one folded `>> 16 & 7` lets the shift reuse r3).
+ void MSHandle::setSeDistanceVolume(u8 moveTime)
+ {
++#ifdef TARGET_PC
++	if (IsPlazaShineHum(getID())) {
++		setSeInterVolume(4, PlazaShineHumVolume(unk1C->unk18), moveTime, 0);
++		return;
++	}
++#endif
+ 	u32 swBit = getSwBit();
+ 	if (swBit & MSSeSwBit_ModDistanceVolume) {
+ 		f32 d = JALSystem::processModDistVolume(mSoundID, unk1C->unk18);

@@ -349,6 +349,11 @@ The game plays any language whose pack is installed, so a new one needs no game 
 `python3 tools/mods/get.py language fr` installs the French pack in `mods/languages/fr` (`de`, `es`, `it`, `pl` for the others), and `language = fr` in `settings.txt` (or `SMS_LANGUAGE=fr`) plays in it; SMS Launcher does both from its Language setting.
 Saves are the same in every language. The packs are made with the scripts in [sms-hd-texture-extras](https://github.com/chasem-dev/sms-hd-texture-extras#language-packs); [mods/README.md](mods/README.md#languages-language-packs) describes their layout.
 
+## Shines in Delfino Plaza
+
+The hum of a Shine in the plaza is quieter than the original's and heard only close to it: the original plays it at full volume through walls and from roofs Mario cannot reach yet.
+Other stages keep the original's level.
+
 ## Level portals
 
 The picture inside the portals to Bianco Hills, Ricco Harbor and Gelato Beach is the level itself, drawn live at the game's resolution, instead of the original's 128 x 48 movie ([ext/portals](ext/portals/README.md)).
