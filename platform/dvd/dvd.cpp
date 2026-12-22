@@ -481,7 +481,7 @@ void prepare_patched(u32 entry)
 
 } // namespace
 
-// How the game ends when it has no disc to play (packaging/recomplauncher.json explains it to the player).
+// How the game ends when it has no disc to play (recomplauncher.json explains it to the player).
 static const int kNoDiscExit = 3;
 
 static std::string g_image; // the image's path, for port_dvd_image

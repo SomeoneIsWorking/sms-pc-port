@@ -1,20 +1,20 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "@NAME@",
-  "repo": "@REPOSITORY@",
+  "name": "Super Mario Sunshine Revamped",
+  "repo": "SomeoneIsWorking/sms-pc-port",
   "inputs": [
     {
       "id": "game",
-      "label": "Super Mario Sunshine (@DISC_EDITION@, @DISC_ID@)",
+      "label": "Super Mario Sunshine (North America, GMSE01)",
       "help": "Your own disc image: .iso, .gcm, .ciso or .rvz.",
       "formats": [{ "type": "file", "extensions": ["iso", "gcm", "ciso", "rvz"] }],
-      "check": { "ids": ["@DISC_ID@"] },
-      "dumps": [{ "name": "@DISC_EDITION@", "size": @DISC_SIZE@, "crc32": "@DISC_CRC32@" }]
+      "check": { "ids": ["GMSE01"] },
+      "dumps": [{ "name": "North America", "size": 1459978240, "crc32": "771AD977" }]
     }
   ],
   "start": {
-    "program": ["@SLUG@.exe", "@SLUG@-linux-x86_64.AppImage", "AppRun"],
+    "program": ["Super-Mario-Sunshine-Revamped.exe", "Super-Mario-Sunshine-Revamped-linux-x86_64.AppImage", "AppRun"],
     "args": ["{input:game}"]
   },
   "config": [{ "id": "main", "format": "ini", "file": [{ "path": "{data}/settings.txt" }] }],

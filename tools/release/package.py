@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import re
 import shutil
@@ -43,6 +44,20 @@ def filled(template: str) -> str:
     values |= {f"DISC_{name.upper()}": str(value) for name, value in product["disc"].items()}
     for name, value in values.items():
         text = text.replace(f"@{name}@", value)
+    return text
+
+
+def launcher_file() -> str:
+    """The repository's recomplauncher.json (launchers read it there too), which has to name the product as product.json does."""
+    text = (ROOT / "recomplauncher.json").read_text(encoding="utf-8")
+    product, disc = build.product(), build.product()["disc"]
+    given = json.loads(text)
+    game = given["inputs"][0]
+    if ((given["name"], given["repo"]) != (product["name"], product["repository"])
+            or game["check"]["ids"] != [disc["id"]]
+            or game["dumps"] != [{"name": disc["edition"], "size": disc["size"], "crc32": disc["crc32"]}]
+            or f"{build.slug()}.exe" not in given["start"]["program"]):
+        raise SystemExit("[release] recomplauncher.json does not name the product or disc of packaging/product.json")
     return text
 
 
@@ -93,7 +108,7 @@ def linux_folder(game: Path, setup: Path, prefix: Path) -> Path:
     beside_the_programs(programs)
     slug = build.slug()
     for path, text in {
-        folder / "recomplauncher.json": filled("recomplauncher.json"),
+        folder / "recomplauncher.json": launcher_file(),
         folder / "usr/share/applications" / f"{slug}.desktop": filled("game.desktop"),
         folder / "usr/share/metainfo" / "io.github.someoneisworking.sms_pc_port.appdata.xml": filled("game.metainfo.xml"),
         folder / "usr/share/icons/hicolor/scalable/apps" / f"{slug}.svg": filled("icon.svg"),
@@ -164,7 +179,7 @@ def windows_package(game: Path, setup: Path, prefix: Path) -> list[Path]:
     for library in ("SDL3.dll", "SDL2.dll"):
         shutil.copy2(prefix / "bin" / library, folder / library)
     beside_the_programs(folder)
-    (folder / "recomplauncher.json").write_text(filled("recomplauncher.json"), encoding="utf-8")
+    (folder / "recomplauncher.json").write_text(launcher_file(), encoding="utf-8")
     licences(folder / "licenses")
     bundle = OUTPUT / f"{name}.zip"
     with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
