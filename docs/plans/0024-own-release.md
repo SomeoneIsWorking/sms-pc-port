@@ -31,4 +31,5 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
   named Łukasz: the disc window, the choice remembered, Delfino Plaza played. Not checked on Windows itself.
 - The analyzer run (`tidy_cache.py release`) flags 24 of 51 changed files: third-party headers, the first
   version's own code, and places in this fork's files that their callers guard. None was changed for it.
+- 2026-12-22: [1.0.0](https://github.com/SomeoneIsWorking/sms-pc-port/releases/tag/v1.0.0) is out. Left: the listing, and the two pull requests.
 - macOS and Android have no package: neither can be built and checked from the machine releases are made on.
