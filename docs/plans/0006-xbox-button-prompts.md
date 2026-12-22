@@ -1,7 +1,7 @@
 ---
 id: 0006
 title: Xbox button prompts with Xbox shapes
-status: done
+status: in-progress
 created: 2026-12-15
 ---
 
@@ -36,3 +36,6 @@ drawings moved there (port-assets 725a1a2) instead of staying in the port.
 
 - Xbox pictures from port-assets, the Xbox default: the airstrip's talk prompt (`SMS_WARP=0,0`,
   field 1100) shows the port-assets B where the GameCube style shows the game's own.
+- 2026-12-22 (Fedora): reopened, since the user says the buttons are not right. Only one prompt had been
+  shown. Messages that name a button in words, and the rumble picture, still showed the GameCube's;
+  plan 0015 has the audit and finishes this one.

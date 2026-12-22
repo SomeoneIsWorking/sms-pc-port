@@ -1,7 +1,7 @@
 ---
 id: 0015
 title: Super Mario Sunshine in-game menus and Xbox buttons made properly
-status: planned
+status: in-progress
 created: 2026-12-22
 ---
 
@@ -22,6 +22,43 @@ of the Kingdom, Luigi's Mansion 3 and Super Mario Sunshine.
   or behaves unlike a finished game, each as its own issue.
 - Already there: an OPTIONS item in the pause menu (0005) and Xbox pictures (0006). 0006 records only one
   prompt as shown, so the other places are unproven.
+
+## Audit (2026-12-22, disc files, code and earlier captures)
+
+Buttons. The text's glyphs (`@ # + $ < >` and 0xA5), the talk cursor's B and the tank gauge's X follow the
+style. These do not:
+
+| Where | What the player sees | Why |
+|---|---|---|
+| Messages: signs, FLUDD's lessons, the scrolling news, the memory card | "Press the Z Button", "Use the R Button to shoot water", "press the L Button above a box": GameCube names, and wrong ones for Z, L and R | the button is named in words, which nothing replaces |
+| The same messages | "Control Stick" | same |
+| File select, OPTIONS, Rumble | a purple GameCube controller | the picture `option_control` is not swapped |
+| Quit window | "Y Quit N/Esc/B Cancel" | keyboard letters in fixed text |
+
+No other 2D picture and no model texture on the disc has a button painted in, apart from `PUSH START` and
+`PRESS START!`, which an Xbox 360 pad's START matches.
+
+Menus the port adds:
+
+| Menu | How it looks now |
+|---|---|
+| OPTIONS from the pause menu | the dialogue font on brush strokes, over a HUD that shows through and runs into the text |
+| Pause menu | "F5 LOAD SAVE STATE" as a caption in the corner |
+| Quit window (Escape, closing the window), bug report (B), cheats (F9), warp (F8), notices | grey and blue debug boxes in a bitmap font |
+| Performance panel (backtick) | the same, and any player can open it by accident |
+
+## Design of each part
+
+1. Buttons in words: when a message file is first read, "the X Button" becomes the X glyph and "Control
+   Stick" becomes "Left Stick" (`src/button_words.cpp`), so every reader of messages gets it. The rumble
+   picture becomes an Xbox controller drawn for `port-assets`.
+2. OPTIONS: the pause menu and HUD step aside. The heading is in the PAUSE letters, the entries in the
+   outlined lettering of CONTINUE and SAVE, made from the disc's own letters. The chosen entry turns green
+   and bounces as there. Pages slide in. Sound and Camera get pages of their own, taken out of Gameplay.
+3. Cheats become a page of OPTIONS, and save states an entry there; F9 and the pause caption go.
+4. Quit is asked with the game's own YES and NO. The bug report and notices use the game's font and
+   message window.
+5. The performance panel and warp list are developer tools, off unless `settings.txt` turns them on.
 
 ## Done when
 
