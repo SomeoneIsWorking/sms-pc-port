@@ -90,7 +90,7 @@ void placeModel(J3DModel* model, const Vec& position, const Vec& rotation, const
 
 void setSunlight(MtxPtr view)
 {
-	const Vec sun = { 200000.0f, 500000.0f, 200000.0f };
+	Vec sun = { 200000.0f, 500000.0f, 200000.0f };
 	Vec at;
 	MTXMultVec(view, &sun, &at);
 	GXLightObj light;
@@ -360,9 +360,9 @@ void TPortalScene::draw(const TPortalView& view, f32 seconds, void* texture)
 	const int left = (kGameWidth - kSize) / 2;
 	Mtx44 projection;
 	Mtx look;
-	const Vec up = { 0.0f, 1.0f, 0.0f };
+	Vec up = { 0.0f, 1.0f, 0.0f };
 	C_MTXPerspective(projection, view.fovy, 1.0f, kNear, kFar);
-	C_MTXLookAt(look, &view.eye, &up, &view.at);
+	C_MTXLookAt(look, const_cast<Vec*>(&view.eye), &up, const_cast<Vec*>(&view.at));
 
 	GXSetViewport((f32)left, 0.0f, (f32)kSize, (f32)kSize, 0.0f, 1.0f);
 	GXSetScissor(left, 0, kSize, kSize);

@@ -116,9 +116,10 @@ bool showsPicture(const TModelGate* gate, const f32 (*view)[4])
 	if (gate->mOpenRate <= 0.0f)
 		return false;
 	const f32 yaw   = gate->mRotation.y * 0.017453294f;
-	const Vec front = { sinf(yaw), 0.0f, cosf(yaw) };
+	Vec front = { sinf(yaw), 0.0f, cosf(yaw) };
 	Vec at, facing;
-	MTXMultVec((MtxPtr)view, &gate->mPosition, &at);
+	Vec position = gate->mPosition;
+	MTXMultVec((MtxPtr)view, &position, &at);
 	MTXMultVecSR((MtxPtr)view, &front, &facing);
 	const f32 depth = kGateSize - at.z;
 	return depth > 0.0f && fabsf(at.x) < depth * kAcross + kGateSize && fabsf(at.y) < depth * kUp + kGateSize
