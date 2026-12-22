@@ -1,7 +1,7 @@
 ---
 id: 0006
 title: Xbox button prompts with Xbox shapes
-status: in-progress
+status: done
 created: 2026-12-15
 ---
 
@@ -40,3 +40,4 @@ drawings moved there (port-assets 725a1a2) instead of staying in the port.
   plan 0015 has the audit and finishes this one.
 - 2026-12-22: talk balloons, subtitles, words, the file select and the style change follow the setting
   (plan 0015, part 1). The quit window's keys are left.
+- 2026-12-22: the quit window has the menus' buttons too; done with plan 0015.

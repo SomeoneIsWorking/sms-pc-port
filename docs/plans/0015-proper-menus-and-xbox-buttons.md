@@ -1,7 +1,7 @@
 ---
 id: 0015
 title: Super Mario Sunshine in-game menus and Xbox buttons made properly
-status: in-progress
+status: done
 created: 2026-12-22
 ---
 
@@ -90,4 +90,8 @@ user accepts them.
 - 2026-12-22, first hour: 0018 (game ran behind the quit window) and 0019 (co-op card said START) fixed;
   0020 (blue box in a state's picture) is the game's own hint balloon. 0021 (the pause menu's
   words touched) fixed. Seen and in order: logos, title, file select, a new game, the airstrip, the plaza, its map,
-  Bianco's entry, a Shine and its save, a lost life. Game over was not reached. The plan waits for the user's judgement.
+  Bianco's entry, a Shine and its save, a lost life.
+- 2026-12-22, the last screens, seen in the running game: game over and its menu; an online game between two copies,
+  with the names over the players, the join notice and the player list; a second player joining, playing and leaving
+  on a controller (0023 found there). The coordinator closes the plan with the look taken as accepted; a later word
+  from the user reopens it.
