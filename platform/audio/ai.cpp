@@ -752,12 +752,12 @@ int sfx_get() { return class_get(PORT_DSPMIX_CLASS_SFX); }
 int sfx_set(int i) { return class_set(PORT_DSPMIX_CLASS_SFX, i); }
 
 const PortSetting kAudioSettings[] = {
-	{ "volume", PORT_SETTINGS_PAGE_GAMEPLAY, 30, "Volume", "How loud the game is. 0 is silent, 100 is full.", 0, volume_available, volume_count,
+	{ "volume", PORT_SETTINGS_PAGE_SOUND, 30, "Volume", "How loud the game is. 0 is silent, 100 is full.", 0, volume_available, volume_count,
 	  volume_name, volume_get, volume_set },
-	{ "musicVolume", PORT_SETTINGS_PAGE_GAMEPLAY, 32, "Music Volume",
+	{ "musicVolume", PORT_SETTINGS_PAGE_SOUND, 32, "Music Volume",
 	  "How loud the music is, cutscene movies included. 0 is silent, 100 is full.", 0, class_available, music_count,
 	  music_name, music_get, music_set },
-	{ "sfxVolume", PORT_SETTINGS_PAGE_GAMEPLAY, 34, "SFX Volume",
+	{ "sfxVolume", PORT_SETTINGS_PAGE_SOUND, 34, "SFX Volume",
 	  "How loud sound effects are, Mario's voice included. 0 is silent, 100 is full.", 0, class_available, sfx_count,
 	  sfx_name, sfx_get, sfx_set },
 };

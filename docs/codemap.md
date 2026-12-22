@@ -1,0 +1,20 @@
+# Codemap
+
+Direction: `decomp-patches` call `src/`; `src/` calls `platform/` through `src/port_include/*.h`;
+`platform/` never calls game code except through hooks it is given.
+
+| Module | Owns | Entry point |
+|---|---|---|
+| `platform/gx/src/gx_prompts.cpp`, `gx_prompt_art.cpp` | button prompts: style, device in use, pictures from `port-assets` | `port_button_glyph`, `gx::promptImage` |
+| `platform/gx/src/gx_texture.cpp` | texture decoding, swapping a disc picture for a button or controller | `promptTexture` |
+| `src/button_words.cpp` | buttons and sticks named in words in messages | `port_button_words`, `port_button_words_label` |
+| `platform/misc/menu_letters.cpp`, `letter_art.cpp` | the menu words' lettering, letter by letter; decoding and measuring word pictures | `port_menu_letter` |
+| `src/pause_item_art.cpp` | the pause menu's added words (OPTIONS, QUIT GAME) | `port_pause_item_art.h` |
+| `src/menu_draw.cpp` | drawing for menus made by the port: text, lettering, headings, art, fills, sounds | `PortMenu` |
+| `src/settings_menu.cpp` | OPTIONS: pages, rows, motion | `SettingsMenuOpen` |
+| `src/savestate_menu.cpp` | the save state list | `port_savestate_menu.h` |
+| `platform/misc/port_settings.cpp` | the options' pages, presets and saving | `port_settings_*` |
+| `platform/gx/src/gx_settings*.cpp`, `platform/pad`, `platform/audio` | each module's own options | its `PortSetting` table |
+| `platform/gx/src/gx_overlay.cpp` | window panels over the picture: quit, bug report, cheats, warp, notices | `overlayText` |
+
+The rest of `platform/` is listed in `docs/DEVELOPMENT.md`.

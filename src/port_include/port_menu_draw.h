@@ -46,6 +46,15 @@ f32 count(Art& art, int value, f32 x, f32 y, f32 h, u8 alpha);
 f32 textWidth(const char* text, f32 size);
 // Text with its top at y, in the system font, with the game's drop shadow; its width.
 f32 text(const char* s, f32 x, f32 y, f32 size, u32 colour, int align, u8 alpha);
+// Text in the lettering of the game's menu words (port_menu_letters.h), centred on y, `cap` high and
+// no wider than `most` (0: any width); its width. In the system font when a character has no letter.
+f32 lettering(const char* s, f32 x, f32 y, f32 cap, u32 colour, int align, u8 alpha, f32 most = 0.0f);
+f32 letteringWidth(const char* s, f32 cap);
+// A heading in the colours of the pause menu's PAUSE, each letter tilted its own way and dropping in
+// after the one before; `ticks` since it appeared (120 a second). Its width.
+f32 heading(const char* s, f32 x, f32 y, f32 cap, u32 ticks, u8 alpha);
+// 0 to 1, slowing to its end.
+f32 ease(f32 t);
 // A Sunshine menu sound (MSD_SE_SY_*).
 void sound(u32 id);
 

@@ -2,9 +2,9 @@
 #define PORT_SETTINGS_MENU_H
 
 // The settings menu the game draws in its pause menu
-// (src/settings_menu.cpp). Y in the pause menu opens it (patch
-// zzzz-ui-settings-01), which gives it the pad while it is open and draws it over
-// itself. What it changes is port_settings.h's.
+// (src/settings_menu.cpp). The pause menu's OPTIONS opens it, gives it the pad
+// while it is open and does not draw itself meanwhile (patches
+// zzzz-ui-settings-01, zzzzz-pause-items-01). What it changes is port_settings.h's.
 
 class TMarioGamePad;
 namespace JDrama {
@@ -12,6 +12,8 @@ struct TRect;
 }
 
 bool SettingsMenuIsOpen();
+// Whether the HUD is left out of the frame: the menu is open and not held aside.
+bool SettingsMenuHidesHud();
 void SettingsMenuOpen();
 void SettingsMenuClose();
 // Once a frame while it is open: the pad's presses and the animations.

@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "port_menu_draw.h"
+#include "port_menu_letters.h"
 
 namespace PortMenu {
 
@@ -194,6 +195,104 @@ f32 text(const char* s, f32 x, f32 y, f32 size, u32 colour, int align, u8 alpha)
 	font->setCharColor(JUtility::TColor(c.r, c.g, c.b, c.a));
 	font->drawString_size_scale(x, baseline, size, size, s, strlen(s), false);
 	return w;
+}
+
+// The menu's words are narrower than the file select's, which the letters come from.
+static const f32 kNarrow = 0.84f;
+
+static f32 advance(char c, f32 cap)
+{
+	const PortMenuLetter* l = c == ' ' ? nullptr : port_menu_letter((u8)c);
+	return (l ? l->ink * kNarrow + PORT_MENU_LETTER_GAP : PORT_MENU_LETTER_SPACE) * cap;
+}
+
+f32 letteringWidth(const char* s, f32 cap)
+{
+	f32 w = 0.0f;
+	for (; *s; s++)
+		w += advance(*s, cap);
+	return w > 0.0f ? w - PORT_MENU_LETTER_GAP * cap : 0.0f;
+}
+
+// One letter centred on (cx, cy), its lower half in `low`.
+static void letter(char c, f32 cx, f32 cy, f32 cap, f32 degrees, u32 high, u32 low, u8 alpha)
+{
+	const PortMenuLetter* l = port_menu_letter((u8)c);
+	if (!l)
+		return;
+	GXTexObj obj;
+	GXInitTexObj(&obj, (void*)l->tex, l->texW, l->texH, GX_TF_IA8, GX_CLAMP, GX_CLAMP, GX_TRUE);
+	GXInitTexObjLOD(&obj, GX_LIN_MIP_LIN, GX_LINEAR, 0.0f, PORT_MENU_LETTER_MIPS - 1.0f, 0.0f, GX_FALSE, GX_FALSE,
+	                GX_ANISO_1);
+	GXLoadTexObj(&obj, GX_TEXMAP0);
+	setupTextured();
+	f32 at[4][2];
+	corners(cx, cy, l->w * cap * kNarrow, l->h * cap, degrees, at);
+	static const f32 kU[4] = { 0, 1, 1, 0 }, kV[4] = { 0, 0, 1, 1 };
+	GXColor top, bottom;
+	colourOf(high, alpha, &top);
+	colourOf(low, alpha, &bottom);
+	GXBegin(GX_QUADS, GX_VTXFMT0, 4);
+	for (int i = 0; i < 4; i++) {
+		const GXColor& colour = i < 2 ? top : bottom;
+		GXPosition3f32(at[i][0], at[i][1], 0.0f);
+		GXColor4u8(colour.r, colour.g, colour.b, colour.a);
+		GXTexCoord2f32(kU[i], kV[i]);
+	}
+	GXEnd();
+}
+
+f32 lettering(const char* s, f32 x, f32 y, f32 cap, u32 colour, int align, u8 alpha, f32 most)
+{
+	const bool letters = port_menu_letters_can(s);
+	const f32 size = cap * 1.25f; // the system font's, for capitals as high
+	f32 w          = letters ? letteringWidth(s, cap) : textWidth(s, size);
+	const f32 fit  = most > 0.0f && w > most ? most / w : 1.0f;
+	w *= fit;
+	if (!letters) {
+		text(s, x, y - size * fit * 0.6f, size * fit, colour, align, alpha);
+		return w;
+	}
+	cap *= fit;
+	if (align == CENTRE)
+		x -= w / 2;
+	else if (align == RIGHT)
+		x -= w;
+	for (; *s; s++) {
+		const PortMenuLetter* l = *s == ' ' ? nullptr : port_menu_letter((u8)*s);
+		if (l)
+			letter(*s, x + l->ink * kNarrow * cap / 2, y, cap, 0.0f, colour, colour, alpha);
+		x += advance(*s, cap);
+	}
+	return w;
+}
+
+f32 ease(f32 t)
+{
+	t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+	return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+}
+
+f32 heading(const char* s, f32 x, f32 y, f32 cap, u32 ticks, u8 alpha)
+{
+	static const u32 kHigh[5] = { 0xE62814FF, 0xF0A014FF, 0x28B4FFFF, 0xF02878FF, 0x0A7814FF };
+	static const u32 kLow[5]  = { 0xFF8228FF, 0xFFE650FF, 0x1446D2FF, 0xFF96BEFF, 0x28BE32FF };
+	static const f32 kTilt[5] = { 6.0f, -4.0f, 3.0f, -6.0f, 4.0f };
+	if (!port_menu_letters_can(s))
+		return lettering(s, x, y, cap, 0xFFFFFFFF, LEFT, alpha);
+	const f32 start = x;
+	for (int i = 0; *s; s++) {
+		const PortMenuLetter* l = *s == ' ' ? nullptr : port_menu_letter((u8)*s);
+		if (l) {
+			const f32 in = ease(((f32)ticks - i * 4.0f) / 30.0f);
+			const int k  = i % 5;
+			letter(*s, x + l->ink * kNarrow * cap / 2, y - (1.0f - in) * cap * 2.0f, cap * (1.6f - 0.6f * in),
+			       kTilt[k] + (1.0f - in) * 90.0f, kHigh[k], kLow[k], (u8)(alpha * in));
+			i++;
+		}
+		x += advance(*s, cap);
+	}
+	return x - start;
 }
 
 void sound(u32 id) { SMSGetMSound()->startSoundSystemSE(id, 0, nullptr, 0); }

@@ -448,9 +448,9 @@ const PortSetting* gx_port_settings(int* count) {
                    "Waits for the display. No tearing, but it can hold the frame rate down."),
         row<OVERLAY>("overlay", PORT_SETTINGS_PAGE_DISPLAY, 100, "Performance Overlay",
                      "Shows the frame rate and where the time goes. The backtick key does this too."),
-        row<MOUSE_LOOK>("mouseCamera", PORT_SETTINGS_PAGE_GAMEPLAY, 80, "Mouse Look",
+        row<MOUSE_LOOK>("mouseCamera", PORT_SETTINGS_PAGE_CAMERA, 80, "Mouse Look",
                         "Turns the camera with the mouse. F10 frees it, a click takes it back."),
-        row<RAW_MOUSE>("rawMouse", PORT_SETTINGS_PAGE_GAMEPLAY, 87, "Raw Mouse Input",
+        row<RAW_MOUSE>("rawMouse", PORT_SETTINGS_PAGE_CAMERA, 87, "Raw Mouse Input",
                        "Off follows the system's pointer speed, if mouse look feels slow."),
     };
     *count = int(sizeof kTable / sizeof kTable[0]);

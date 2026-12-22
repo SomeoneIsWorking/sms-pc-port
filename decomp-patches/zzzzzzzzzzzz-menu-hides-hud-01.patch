@@ -1,0 +1,21 @@
+Reason: port: the HUD is not drawn while the pause menu's OPTIONS is open (src/settings_menu.cpp)
+--- a/src/GC2D/GCConsole2.cpp
++++ b/src/GC2D/GCConsole2.cpp
+@@ -4512,6 +4512,7 @@
+ // 1/30 s: on the calc pass of every other frame at 60 (the director counts
+ // one unk5C per tick, two a frame). The counters below still run every pass.
+ #include "port_framerate.h"
++#include "port_settings_menu.h"
+ static inline bool GCConsole2PortCalcStep()
+ {
+ 	return port_native_frame_step(gpMarDirector->unk5C);
+@@ -4980,7 +4981,8 @@
+ 	if (flags & 2)
+ 		updateBalloon(this);
+ 
+-	if (flags & 8) {
++	// port: OPTIONS has the screen to itself
++	if ((flags & 8) && !SettingsMenuHidesHud()) {
+ 		// port: the HUD's hidden parts (port_ext.h, "the HUD") are left out of
+ 		// this draw only and put back after it, so the HUD's own logic never
+ 		// sees them hidden

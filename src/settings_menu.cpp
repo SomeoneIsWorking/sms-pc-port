@@ -1,15 +1,13 @@
-// Port: the settings menu, drawn by the game in its pause menu (see
-// port_settings.h for what it changes). Y there opens it: first the pages of
-// the launcher's settings (Graphics, Display, Gameplay, Controls), then on a
-// page its options as rows on the HUD's brushstrokes, the selection green and
-// bouncing as the pause menu's options do, with the pointing hand beside it.
-// Up and down choose, left and right (or A) change an option or open a page, B
-// goes back a level and, from the pages, to the pause menu. The changes show at
-// once, behind the menu. Started by SMS Launcher, they are saved for it to keep
-// (port_settings_set); otherwise they last until the game closes.
+// Port: OPTIONS in the pause menu, drawn by the game (see port_settings.h for
+// what it changes). First the pages (Graphics, Display, Sound, ...), then on a
+// page its options. Up and down choose, left and right (or A) change an option
+// or open a page, B goes back a level and, from the pages, to the pause menu.
+// The changes show at once, behind the menu; X holds the menu aside.
 //
-// It draws as the save state menu does, with the game's system font and the
-// HUD's art (port_menu_draw.h), and plays the pause menu's own sounds.
+// Its words are in the lettering of the pause menu's own (port_menu_letters.h),
+// the chosen one green and bouncing on the HUD's brushstroke with the pointing
+// hand beside it, under a heading in PAUSE's colours. It plays the pause menu's
+// sounds, and the HUD steps aside while it is open (SettingsMenuHidesHud).
 //
 // Built into the game library (CMakeLists.txt), so its statics are game
 // globals: an exact load of a save state puts them back too, as the menu was
@@ -36,19 +34,25 @@ namespace {
 using namespace PortMenu;
 
 // layout, in the pause menu's 2D units (the viewport, 640 wide)
-const int kVisibleRows = 7;
-const f32 kRowX        = 62.0f;
-const f32 kRowW        = 516.0f;
-const f32 kListTop     = 58.0f;
-const f32 kRowH        = 42.0f; // the bars are kBarH tall: the rest is the space between them
-const f32 kBarH        = 34.0f;
-const f32 kValueFromRight = 112.0f; // the value's centre, from the row's right edge
-const f32 kArrowSpread    = 74.0f;  // each value arrow's distance from it
+struct Rows {
+	int shown;
+	f32 top;    // the first row's middle
+	f32 pitch;
+	f32 cap;    // the lettering's height
+};
+const Rows kPageRows   = { 7, 116.0f, 34.0f, 18.5f };
+const Rows kOptionRows = { 8, 114.0f, 31.0f, 12.5f };
+const f32 kRowX        = 78.0f;
+const f32 kRowRight    = 592.0f;
+const f32 kValueX      = 492.0f; // the values' middle
+const f32 kArrowSpread = 88.0f;
+const f32 kLabelW      = 318.0f;
+const f32 kValueW      = 150.0f;
+const f32 kFooterH     = 92.0f;
 
-const u32 kSelectedRow = 0x28AA28FF; // the HUD counters' green
-const u32 kOtherRow    = 0x6E28A0FF; // the pause menu's stage panel purple
 const u32 kWhite       = 0xFFFFFFFF;
-const u32 kPale        = 0xE1EBFFFF;
+const u32 kStroke      = 0x7832B4FF; // the pause menu's stage panel purple
+const u32 kValue       = 0xFFE65AFF; // the counters' gold
 const u32 kDim         = 0xA8A0C8FF;
 const u32 kNoteColour  = 0xFFD25AFF;
 
@@ -61,12 +65,23 @@ int sSelected;           // the selected row of the list being shown
 int sSelectedPage;       // the page row to come back to
 f32 sFirst;              // the first row shown, chasing its target
 u8 sAlpha;               // the pause menu's fade
-u32 sTicks;              // movement ticks open (120 a second), for the selected row's bounce
+u32 sTicks;              // movement ticks on this row (120 a second), for its bounce
+u32 sPageTicks;          // and on this page, for its rows sliding in
+u32 sValueTicks;         // and since a value changed, for its pop
+int sFrom;               // the side the rows slide in from: 1 right (a level in), -1 left (back)
 char sNote[96];          // what the last change did, when it did not go as asked
 bool sPreview;           // X is held: the menu steps aside to show the picture
 Art sArt;
 
 bool onPages() { return sPage < 0; }
+const Rows& rows() { return onPages() ? kPageRows : kOptionRows; }
+
+void arrive(int from)
+{
+	sFrom      = from;
+	sPageTicks = 0;
+	sTicks     = 0;
+}
 
 const PortSetting* optionAt(int row) { return port_settings_option(sPage, row); }
 
@@ -100,9 +115,9 @@ void recount()
 
 int listTarget()
 {
-	int first = sSelected - kVisibleRows / 2;
-	if (first > sRowCount - kVisibleRows)
-		first = sRowCount - kVisibleRows;
+	int first = sSelected - rows().shown / 2;
+	if (first > sRowCount - rows().shown)
+		first = sRowCount - rows().shown;
 	return first < 0 ? 0 : first;
 }
 
@@ -128,7 +143,7 @@ void openPage(int row)
 	sCurrent      = NULL;
 	sFirst        = 0.0f;
 	sNote[0]      = 0;
-	sTicks        = 0;
+	arrive(1);
 	recount();
 	sound(MSD_SE_SY_DECIDE);
 }
@@ -138,7 +153,7 @@ void backToPages()
 	sPage     = -1;
 	sSelected = sSelectedPage;
 	sNote[0]  = 0;
-	sTicks    = 0;
+	arrive(-1);
 	recount();
 	sFirst = (f32)listTarget();
 	sound(MSD_SE_SY_2D_OUT);
@@ -163,6 +178,7 @@ void change(int delta, bool wrap)
 	if (next == now)
 		return;
 	if (port_settings_set(option, next)) {
+		sValueTicks = 0;
 		sound(MSD_SE_SY_DECIDE);
 	} else {
 		snprintf(sNote, sizeof sNote, "This computer cannot do that");
@@ -171,47 +187,107 @@ void change(int delta, bool wrap)
 	recount(); // another option may now apply, or not
 }
 
-// The arrow beside a value, pointing the way the value would change, with the text's drop shadow.
+// The arrow beside a value, pointing the way the value would change, in the lettering's outline.
 void arrow(f32 x, f32 y, bool right, u32 colour, u8 alpha)
 {
-	triangle(x + 1.5f, y + kBarH / 2 + 1.5f, 9.0f, 13.0f, right, 0x000000FF, alpha / 2);
-	triangle(x, y + kBarH / 2, 9.0f, 13.0f, right, colour, alpha);
+	triangle(x, y, 17.0f, 23.0f, right, 0x000000FF, alpha);
+	triangle(x + (right ? -1.0f : 1.0f), y, 9.0f, 12.0f, right, colour, alpha);
+}
+
+// The chosen row's green, brighter as it swells (TPauseMenu2::move's bounce).
+u32 chosenColour(f32 swell)
+{
+	const u32 r = (u32)(70 + 90 * swell), g = (u32)(225 + 30 * swell);
+	return r << 24 | g << 16 | 0x28FF;
 }
 
 void drawRow(int index, f32 y, u8 alpha)
 {
+	const Rows& at      = rows();
 	const bool selected = index == sSelected;
-	// the selected row breathes as the pause menu's options do
-	const f32 pulse = selected ? 1.0f + 0.025f * sinf(sTicks * 0.1f) : 1.0f;
-	art(sArt.brush, kRowX + kRowW / 2, y + kBarH / 2, kRowW * pulse, kBarH * pulse, 0.0f,
-	    selected ? kSelectedRow : kOtherRow, (u8)(alpha * (selected ? 0.95f : 0.72f)));
-	const f32 textTop = y + (selected ? 7.0f : 8.0f);
-	const u32 arrowColour = selected ? kWhite : kPale;
-	if (onPages()) {
-		text(port_settings_page_name(sPages[index]), kRowX + 30.0f, textTop, selected ? 16.0f : 14.0f, kWhite, LEFT, alpha);
-		arrow(kRowX + kRowW - 40.0f, y, true, arrowColour, alpha);
-	} else {
-		const PortSetting* option = optionAt(index);
-		if (!option)
-			return;
-		text(option->name, kRowX + 30.0f, textTop, selected ? 16.0f : 14.0f, kWhite, LEFT, alpha);
-		const int count = option->count();
-		const int value = option->get();
-		const f32 centre = kRowX + kRowW - kValueFromRight;
-		text(option->valueName(value), centre, y + 8.0f, 14.0f, kWhite, CENTRE, alpha);
-		if (value > 0)
-			arrow(centre - kArrowSpread, y, false, arrowColour, alpha);
-		if (value < count - 1)
-			arrow(centre + kArrowSpread, y, true, arrowColour, alpha);
+	const f32 swell     = selected ? 0.5f - 0.5f * cosf(sTicks * 0.09f) : 0.0f;
+	const f32 cap       = at.cap * (selected ? 1.06f + 0.07f * swell : 1.0f);
+	// each row slides in a little after the one above
+	const f32 in = ease(((f32)sPageTicks - (index - sFirst) * 4.0f) / 26.0f);
+	const f32 x  = kRowX + (1.0f - in) * 220.0f * sFrom;
+	alpha        = (u8)(alpha * in);
+	const u32 colour = selected ? chosenColour(swell) : kWhite;
+	if (selected) {
+		const f32 w = 860.0f; // its thick part reaches the values
+		art(sArt.brush, x - 26.0f + w / 2, y + 1.0f, w, at.pitch * 1.25f, 0.0f, kStroke, (u8)(alpha * 0.92f));
+		// the glove's finger points up in its texture: turned clockwise it points right
+		art(sArt.cursor, x - 27.0f + 3.0f * swell, y, 30.0f * 32 / 46, 30.0f, -90.0f, kWhite, alpha);
 	}
-	// the glove's finger points up in its texture: turned clockwise it points right, at the option
-	if (selected)
-		art(sArt.cursor, kRowX - 4.0f, y + kBarH / 2, 24.0f * 32 / 46, 24.0f, -90.0f, kWhite, alpha);
+	if (onPages()) {
+		lettering(port_settings_page_name(sPages[index]), x, y, cap, colour, LEFT, alpha);
+		return;
+	}
+	const PortSetting* option = optionAt(index);
+	if (!option)
+		return;
+	lettering(option->name, x, y, cap, colour, LEFT, alpha, kLabelW);
+	const int count  = option->count();
+	const int value  = option->get();
+	const f32 centre = kValueX + (x - kRowX);
+	const f32 pop    = selected ? 1.0f + 0.3f * (1.0f - ease(sValueTicks / 24.0f)) : 1.0f;
+	lettering(option->valueName(value), centre, y, at.cap * pop, kValue, CENTRE, alpha, kValueW);
+	if (selected && value > 0)
+		arrow(centre - kArrowSpread - 2.0f * swell, y, false, kWhite, alpha);
+	if (selected && value < count - 1)
+		arrow(centre + kArrowSpread + 2.0f * swell, y, true, kWhite, alpha);
+}
+
+// How far down a long list is, at its right.
+void drawRail(u8 alpha)
+{
+	const Rows& at = rows();
+	if (sRowCount <= at.shown)
+		return;
+	const f32 top = at.top - at.pitch * 0.4f, h = at.pitch * (at.shown - 0.2f);
+	const f32 thumb = h * at.shown / sRowCount;
+	const f32 y     = top + (h - thumb) * sFirst / (sRowCount - at.shown);
+	fill(kRowRight + 26.0f, top + h / 2, 8.0f, h + 4.0f, 0.0f, 0x000000A0, alpha);
+	fill(kRowRight + 26.0f, y + thumb / 2, 4.0f, thumb, 0.0f, kWhite, alpha);
+}
+
+// A button and what it does; the width.
+f32 legend(const char* button, const char* what, f32 x, f32 y, u8 alpha)
+{
+	const f32 size = 27.0f, cap = 11.5f;
+	const f32 w    = text(button, x, y - size * 0.55f, size, kWhite, LEFT, alpha) + 5.0f;
+	return w + lettering(what, x + w, y, cap, kWhite, LEFT, alpha);
+}
+
+void drawFooter(f32 width, f32 height, u8 alpha)
+{
+	const f32 top = height - kFooterH;
+	fill(width / 2, top + kFooterH / 2, width, kFooterH, 0.0f, 0x0A145AD0, alpha);
+	fill(width / 2, top, width, 3.0f, 0.0f, 0xFFFFFFB0, alpha);
+	// what the choice does, or what went wrong
+	const PortSetting* option = onPages() ? nullptr : optionAt(sSelected);
+	const char* note = sNote[0] ? sNote : onPages() ? port_settings_page_hint(sPages[sSelected]) : option ? option->hint : "";
+	f32 size         = 15.0f;
+	const f32 most   = width - 48.0f, wide = textWidth(note, size);
+	if (wide > most)
+		size *= most / wide;
+	text(note, width / 2, top + 9.0f, size, sNote[0] ? kNoteColour : kWhite, CENTRE, alpha);
+	if (sPage == PORT_SETTINGS_PAGE_GRAPHICS || sPage == PORT_SETTINGS_PAGE_DISPLAY) {
+		char described[96];
+		port_gfx_describe(described, sizeof described);
+		text(described, width / 2, top + 29.0f, 11.5f, kDim, CENTRE, alpha);
+	}
+	const f32 y = height - 26.0f;
+	f32 x       = kRowX;
+	x += legend("@", onPages() ? "OPEN" : "CHANGE", x, y, alpha) + 34.0f;
+	if (!onPages())
+		x += legend("+", "HOLD TO PREVIEW", x, y, alpha) + 34.0f;
+	legend("#", "BACK", x, y, alpha);
 }
 
 } // namespace
 
 bool SettingsMenuIsOpen() { return sOpen; }
+bool SettingsMenuHidesHud() { return sOpen && !sPreview; }
 
 void SettingsMenuOpen()
 {
@@ -226,8 +302,8 @@ void SettingsMenuOpen()
 	sSelected     = 0;
 	sSelectedPage = 0;
 	sFirst        = 0.0f;
-	sTicks        = 0;
 	sNote[0]      = 0;
+	arrive(1);
 	sPreview      = false;
 	sOpen         = true;
 	GXPC_SettingsMenuOpen(1);
@@ -246,6 +322,8 @@ void SettingsMenuMove(TMarioGamePad* pad)
 	if (!sOpen)
 		return;
 	++sTicks;
+	++sPageTicks;
+	++sValueTicks;
 	if (!onPages())
 		recount(); // an option can come or go meanwhile (HDR as the window moves, a monitor plugged in)
 	sPreview = (pad->getButton() & JUTGamePad::X) != 0;
@@ -299,42 +377,24 @@ void SettingsMenuDraw(const JDrama::TRect& screen)
 	graph.setup2D();
 	wholeScreen(width, height);
 
-	// the paused game behind, its HUD and pause menu too, darker
-	fill(width / 2, height / 2, width, height, 0.0f, 0x000014A8, alpha);
+	// the paused game behind, darker
+	fill(width / 2, height / 2, width, height, 0.0f, 0x00001E96, alpha);
 
-	char heading[48];
-	if (onPages())
-		snprintf(heading, sizeof heading, "SETTINGS");
-	else
-		snprintf(heading, sizeof heading, "%s", port_settings_page_name(sPage));
-	for (char* c = heading; *c; c++)
-		if (*c >= 'a' && *c <= 'z')
-			*c -= 'a' - 'A';
-	text(heading, 28.0f, 14.0f, 22.0f, kWhite, LEFT, alpha);
-	char position[24];
-	snprintf(position, sizeof position, "%d of %d", sSelected + 1, sRowCount);
-	text(position, width - 28.0f, 20.0f, 12.0f, kPale, RIGHT, alpha);
+	art(sArt.brush, 214.0f, 58.0f, 470.0f, 66.0f, 0.0f, 0x1E50C8FF, (u8)(alpha * 0.85f));
+	heading(onPages() ? "OPTIONS" : port_settings_page_name(sPage), 46.0f, 54.0f, 34.0f, sPageTicks, alpha);
 
 	// the rows near the selection, sliding as it moves
+	const Rows& at  = rows();
 	const int first = (int)sFirst;
-	for (int i = first - 1; i <= first + kVisibleRows; i++) {
+	for (int i = first - 1; i <= first + at.shown; i++) {
 		if (i < 0 || i >= sRowCount)
 			continue;
-		const f32 y = kListTop + (i - sFirst) * kRowH;
-		if (y < kListTop - kRowH * 0.5f || y > kListTop + kRowH * (kVisibleRows - 0.5f))
+		// a row past either end fades as it leaves
+		const f32 past = i < sFirst ? sFirst - i : i - (sFirst + at.shown - 1);
+		if (past >= 1.0f)
 			continue;
-		drawRow(i, y, alpha);
+		drawRow(i, at.top + (i - sFirst) * at.pitch, past > 0.0f ? (u8)(alpha * (1.0f - past)) : alpha);
 	}
-
-	// what the option does, or what went wrong; then, for the picture, how it is drawn now
-	const PortSetting* option = onPages() ? nullptr : optionAt(sSelected);
-	const char* note = sNote[0] ? sNote : option ? option->hint : "";
-	text(note, width / 2, height - 98.0f, 12.5f, sNote[0] ? kNoteColour : kPale, CENTRE, alpha);
-	if (!onPages() && (sPage == PORT_SETTINGS_PAGE_GRAPHICS || sPage == PORT_SETTINGS_PAGE_DISPLAY)) {
-		char described[96];
-		port_gfx_describe(described, sizeof described);
-		text(described, width / 2, height - 76.0f, 12.0f, kDim, CENTRE, alpha);
-	}
-	text(onPages() ? "@ Open     Hold + Preview     # Back" : "@ Change     Hold + Preview     # Back", width / 2,
-	     height - 36.0f, 15.0f, kWhite, CENTRE, alpha);
+	drawRail(alpha);
+	drawFooter(width, height, alpha);
 }

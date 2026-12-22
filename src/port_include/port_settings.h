@@ -31,8 +31,10 @@ extern "C" {
 enum {
 	PORT_SETTINGS_PAGE_GRAPHICS,
 	PORT_SETTINGS_PAGE_DISPLAY,
-	PORT_SETTINGS_PAGE_GAMEPLAY,
+	PORT_SETTINGS_PAGE_SOUND,
+	PORT_SETTINGS_PAGE_CAMERA,
 	PORT_SETTINGS_PAGE_CONTROLS,
+	PORT_SETTINGS_PAGE_GAMEPLAY,
 	PORT_SETTINGS_PAGE_HUD,
 	PORT_SETTINGS_PAGE_COUNT
 };
@@ -70,6 +72,7 @@ const PortSetting* autosave_port_settings(int* count);  // auto save (ext/autosa
 // The menu's view (platform/port_settings.cpp): the pages in order, and on each the available
 // options in `order`.
 const char* port_settings_page_name(int page);
+const char* port_settings_page_hint(int page);   // one line on what the page has
 int port_settings_page_available(int page);   // 1 when the page has at least one option to show
 int port_settings_count(int page);
 const PortSetting* port_settings_option(int page, int index);

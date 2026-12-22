@@ -36,6 +36,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "port_letter_art.h"
 #include "port_pause_item_art.h"
 #include "port_savestate.h"
 
@@ -43,6 +44,8 @@ extern "C" void* port_low_alloc(unsigned long size);
 extern "C" __attribute__((weak)) int GXPC_TexturePackHas(const void* data, unsigned fmt, unsigned w, unsigned h);
 extern "C" __attribute__((weak)) unsigned char* GXPC_TexturePackImage(const void* data, unsigned fmt, unsigned w,
                                                                       unsigned h, int* outW, int* outH);
+
+using namespace PortLetterArt;
 
 namespace {
 
@@ -63,76 +66,12 @@ const float kNarrowX = 11.0f / 14.5f, kNarrowM = 12.5f / 14.5f, kNarrowY = 15.0f
 // The largest pack scale used (the UHD pack's).
 const int kMaxScale = 8;
 
-// How white each pixel of a picture is, 0 to 1: its letters' insides, the
-// outline and any drop shadow (black) left out; and its alpha.
-struct Ink {
-	int w, h;
-	float *v, *a;
-	float at(int x, int y) const { return x >= 0 && x < w && y >= 0 && y < h ? v[y * w + x] : 0.0f; }
-	float& operator()(int x, int y) { return v[y * w + x]; }
-};
-
-bool inkNew(Ink& ink, int w, int h)
-{
-	ink.w = w;
-	ink.h = h;
-	ink.v = (float*)calloc((size_t)w * h, sizeof(float));
-	ink.a = (float*)calloc((size_t)w * h, sizeof(float));
-	return ink.v && ink.a;
-}
-
-void inkFree(Ink& ink)
-{
-	free(ink.v);
-	free(ink.a);
-	ink.v = ink.a = nullptr;
-}
-
-struct Source {
-	const u8* img; // IA4, GX tiles of 8 x 4
-	int w, h;
-};
-
-u32 ia4Bytes(int w, int h) { return (u32)((w + 7) / 8) * ((h + 3) / 4) * 32; }
-u32 ia8Bytes(int w, int h) { return (u32)((w + 3) / 4) * ((h + 3) / 4) * 32; }
-
 u32 fnv1a(const u8* p, u32 n)
 {
 	u32 h = 0x811C9DC5u;
 	while (n--)
 		h = (h ^ *p++) * 0x01000193u;
 	return h;
-}
-
-bool decodeIA4(const Source& s, Ink& ink)
-{
-	if (!s.img || s.w <= 0 || s.w > kMaxW || s.h <= 0 || s.h > 2 * kH || !inkNew(ink, s.w, s.h))
-		return false;
-	const u8* p = s.img;
-	for (int by = 0; by < s.h; by += 4)
-		for (int bx = 0; bx < s.w; bx += 8)
-			for (int y = 0; y < 4; y++)
-				for (int x = 0; x < 8; x++, p++)
-					if (bx + x < s.w && by + y < s.h) {
-						ink(bx + x, by + y)               = (*p & 15) * (*p >> 4) / 225.0f; // intensity x alpha
-						ink.a[(by + y) * s.w + bx + x] = (*p >> 4) / 15.0f;
-					}
-	return true;
-}
-
-// A pack's picture of one (RGBA8, `scale` times its size): white x alpha.
-bool decodePack(const Source& s, int scale, Ink& ink)
-{
-	int w = 0, h = 0;
-	u8* rgba = GXPC_TexturePackImage ? GXPC_TexturePackImage(s.img, GX_TF_IA4, s.w, s.h, &w, &h) : nullptr;
-	const bool ok = rgba && w == s.w * scale && h == s.h * scale && inkNew(ink, w, h);
-	for (int i = 0; ok && i < w * h; i++) {
-		const u8* c = rgba + i * 4;
-		ink.v[i] = (c[0] + c[1] + c[2]) / (3.0f * 255.0f) * (c[3] / 255.0f);
-		ink.a[i] = c[3] / 255.0f;
-	}
-	free(rgba);
-	return ok;
 }
 
 // game_6's pictures are loaded with every stage (headers already native).
@@ -149,22 +88,6 @@ Source gamePicture(const char* name, const ResTIMG** header)
 	s.h   = t->height;
 	if (header)
 		*header = t;
-	return s;
-}
-
-// The file select's (option.szs) are read from the disc, big-endian.
-Source discPicture(const u8* file, unsigned size)
-{
-	Source s = { nullptr, 0, 0 };
-	if (!file || size < 0x20 || file[0] != GX_TF_IA4)
-		return s;
-	const int w = file[2] << 8 | file[3], h = file[4] << 8 | file[5];
-	const u32 off = (u32)file[0x1C] << 24 | file[0x1D] << 16 | file[0x1E] << 8 | file[0x1F];
-	if (off < 0x20 || off + ia4Bytes(w, h) > size)
-		return s;
-	s.img = file + off;
-	s.w   = w;
-	s.h   = h;
 	return s;
 }
 
@@ -303,62 +226,6 @@ int composeFileSelectWord(Ink& word, const Ink& quit, int scale)
 	if (x1 <= x0)
 		return 0;
 	return kPad * scale + place(word, kPad * scale, quit, x0, x1, kNarrowX, scale) + kPad * scale;
-}
-
-// Squared distances along a line to the nearest zero of f (Felzenszwalb and
-// Huttenlocher's lower envelope of parabolas).
-void distance1(const float* f, float* d, int n, int* v, float* z)
-{
-	int k = 0;
-	v[0]  = 0;
-	z[0]  = -1e20f;
-	z[1]  = 1e20f;
-	for (int q = 1; q < n; q++) {
-		float s;
-		while ((s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2.0f * (q - v[k]))) <= z[k])
-			k--;
-		k++;
-		v[k]     = q;
-		z[k]     = s;
-		z[k + 1] = 1e20f;
-	}
-	k = 0;
-	for (int q = 0; q < n; q++) {
-		while (z[k + 1] < q)
-			k++;
-		d[q] = (q - v[k]) * (q - v[k]) + f[v[k]];
-	}
-}
-
-// Each pixel's distance to the nearest inside a letter; null if out of memory.
-float* distances(const Ink& word)
-{
-	const int n = word.w > word.h ? word.w : word.h;
-	float* d    = (float*)malloc(sizeof(float) * word.w * word.h);
-	float* f    = (float*)malloc(sizeof(float) * n * 2);
-	float* z    = (float*)malloc(sizeof(float) * (n + 1));
-	int* v      = (int*)malloc(sizeof(int) * n);
-	if (d && f && z && v) {
-		for (int x = 0; x < word.w; x++) {
-			for (int y = 0; y < word.h; y++)
-				f[y] = word.at(x, y) >= 0.5f ? 0.0f : 1e20f;
-			distance1(f, f + n, word.h, v, z);
-			for (int y = 0; y < word.h; y++)
-				d[y * word.w + x] = f[n + y];
-		}
-		for (int y = 0; y < word.h; y++) {
-			distance1(d + y * word.w, f, word.w, v, z);
-			for (int x = 0; x < word.w; x++)
-				d[y * word.w + x] = sqrtf(f[x]);
-		}
-	} else {
-		free(d);
-		d = nullptr;
-	}
-	free(f);
-	free(z);
-	free(v);
-	return d;
 }
 
 // A picture's outline width: the one that draws its alpha back best around its
@@ -518,7 +385,7 @@ const ResTIMG* make(PauseItemArtKind kind, bool pack, int* layoutW)
 	u8* quitFile = (u8*)port_disc_archive_file("/data/option.szs", quitGame ? "select_quit.bti" : "select_options.bti",
 	                                           &quitSize);
 	u8* monoFile = (u8*)port_disc_archive_file("/data/option.szs", "select_mono.bti", &monoSize);
-	const Source quit = discPicture(quitFile, quitSize), mono = discPicture(monoFile, monoSize);
+	const Source quit = discPicture(quitFile, quitSize, GX_TF_IA4), mono = discPicture(monoFile, monoSize, GX_TF_IA4);
 	// QUIT GAME is put together from the US disc's letters (composeQuitGame)
 	const bool us = quitGame && isUS(tx1, 96, 0x64F46869u) && isUS(tx3, 100, 0x7BAC9E8Bu)
 	                && isUS(quit, 68, 0x932BE423u) && isUS(mono, 72, 0xC51053BEu);
@@ -534,9 +401,9 @@ const ResTIMG* make(PauseItemArtKind kind, bool pack, int* layoutW)
 		u8* probe = GXPC_TexturePackImage ? GXPC_TexturePackImage(tx3.img, GX_TF_IA4, tx3.w, tx3.h, &w, &h) : nullptr;
 		free(probe);
 		in.scale = w % tx3.w == 0 && h == tx3.h * (w / tx3.w) ? w / tx3.w : 0;
-		ok = in.scale >= 2 && in.scale <= kMaxScale && decodePack(tx3, in.scale, in.tx3)
-		     && decodePack(quit, in.scale, in.quit)
-		     && (!us || (decodePack(tx1, in.scale, in.tx1) && decodePack(mono, in.scale, in.mono)));
+		ok = in.scale >= 2 && in.scale <= kMaxScale && decodePack(tx3, GX_TF_IA4, in.scale, in.tx3)
+		     && decodePack(quit, GX_TF_IA4, in.scale, in.quit)
+		     && (!us || (decodePack(tx1, GX_TF_IA4, in.scale, in.tx1) && decodePack(mono, GX_TF_IA4, in.scale, in.mono)));
 	} else if (us) {
 		ok = decodeIA4(tx1, in.tx1) && decodeIA4(tx3, in.tx3) && decodeIA4(quit, in.quit) && decodeIA4(mono, in.mono);
 	} else {

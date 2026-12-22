@@ -22,7 +22,16 @@ extern "C" void port_log(const char* fmt, ...);
 
 namespace {
 
-const char* const kPageNames[PORT_SETTINGS_PAGE_COUNT] = {"Graphics", "Display", "Gameplay", "Controls", "HUD"};
+const char* const kPageNames[PORT_SETTINGS_PAGE_COUNT] = {"Graphics", "Display", "Sound", "Camera",
+                                                              "Controls", "Gameplay", "HUD"};
+const char* const kPageHints[PORT_SETTINGS_PAGE_COUNT] = {
+    "How sharp and detailed the picture is.",
+    "The window, the screen's shape, colours and frame rate.",
+    "How loud the game, its music and its sounds are.",
+    "How the camera and FLUDD's aim turn, with the stick or the mouse.",
+    "The triggers, the sticks, rumble and the buttons shown.",
+    "Saving, cutscenes and who you play as.",
+    "What is shown over the picture, and where."};
 
 // ------------------------------------------------------------------ presets
 // The launcher's Low, Medium, High and Ultra (sms-launcher src/presets.js): the settings each
@@ -555,6 +564,7 @@ void save() {
 extern "C" {
 
 const char* port_settings_page_name(int page) { return page >= 0 && page < PORT_SETTINGS_PAGE_COUNT ? kPageNames[page] : ""; }
+const char* port_settings_page_hint(int page) { return page >= 0 && page < PORT_SETTINGS_PAGE_COUNT ? kPageHints[page] : ""; }
 
 int port_settings_count(int page) {
     build();
