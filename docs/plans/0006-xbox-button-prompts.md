@@ -39,3 +39,5 @@ drawings moved there (port-assets 725a1a2) instead of staying in the port.
 - 2026-12-22 (Fedora): reopened, since the user says the buttons are not right. Only one prompt had been
   shown. Messages that name a button in words, and the rumble picture, still showed the GameCube's;
   plan 0015 has the audit and finishes this one.
+- 2026-12-22: talk balloons, subtitles, words, the file select and the style change follow the setting
+  (plan 0015, part 1). The quit window's keys are left.

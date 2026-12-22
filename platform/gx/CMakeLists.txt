@@ -55,11 +55,13 @@ if(DEFINED SMS_PORT_SRC)
 endif()
 
 # The Xbox button prompts: port-assets' gamepad-xbox360 SVGs (the port-assets
-# submodule), embedded in the order of the prompt glyphs A B X Y Z L R C-stick.
+# submodule), embedded in the order of the prompt glyphs A B X Y Z L R C-stick,
+# then the picture of the controller.
 set(SMS_PORT_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../port-assets" CACHE PATH "Path to port-assets")
 set(_prompt_svgs "")
-foreach(_glyph face_a face_b face_x face_y rb lt rt rs)
-    set(_svg "${SMS_PORT_ASSETS_DIR}/sets/gamepad-xbox360/${_glyph}.svg")
+foreach(_glyph gamepad-xbox360/face_a gamepad-xbox360/face_b gamepad-xbox360/face_x gamepad-xbox360/face_y
+        gamepad-xbox360/rb gamepad-xbox360/lt gamepad-xbox360/rt gamepad-xbox360/rs devices/gamepad_picture)
+    set(_svg "${SMS_PORT_ASSETS_DIR}/sets/${_glyph}.svg")
     if(NOT EXISTS "${_svg}")
         message(FATAL_ERROR "${_svg} is missing: run `git submodule update --init port-assets`")
     endif()

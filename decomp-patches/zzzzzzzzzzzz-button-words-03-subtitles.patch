@@ -1,0 +1,27 @@
+Reason: port: the button glyphs in a movie's subtitles draw as the prompts' pictures (zzz-prompts-01)
+--- a/src/GC2D/MovieSubtitle.cpp
++++ b/src/GC2D/MovieSubtitle.cpp
+@@ -18,6 +18,10 @@
+ // TODO: removeme
+ static const char* dummyMactorStringValue1 = "\0\0\0\0\0\0\0\0\0\0\0";
+ static const char* SMS_NO_MEMORY_MESSAGE   = "メモリが足りません\n";
++
++#ifdef TARGET_PC
++extern bool gPortSubtitleFont; // JUTResFont.cpp
++#endif
+ 
+ namespace {
+ 
+@@ -270,5 +274,11 @@
+ {
+ 	J2DOrthoGraph graph(param_1->getViewport());
+ 	graph.setup2D();
++#ifdef TARGET_PC
++	gPortSubtitleFont = true;
++#endif
+ 	unk14->draw(0, 0, &graph);
+-}
++#ifdef TARGET_PC
++	gPortSubtitleFont = false;
++#endif
++}

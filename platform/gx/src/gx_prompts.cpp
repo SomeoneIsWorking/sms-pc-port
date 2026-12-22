@@ -3,7 +3,7 @@
 // used. SMS_BUTTON_PROMPTS picks the style: xbox (the default), gamecube (the
 // game's own glyphs), playstation, steamdeck, nintendo, keyboard, or auto,
 // which follows the last device used (keyboard and mouse, or the controller
-// type SDL reports). With auto, SMS_BUTTON_PROMPT_PAD (gamecube, xbox,
+// type SDL reports). A style without pictures shows Xbox's. With auto, SMS_BUTTON_PROMPT_PAD (gamecube, xbox,
 // playstation, steamdeck or nintendo) picks how every controller's prompts
 // look, whatever the controller; unset or match follows the controller.
 //
@@ -31,7 +31,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #define STBI_ONLY_PNG
@@ -50,12 +52,15 @@ namespace {
 enum Style { S_GAMECUBE, S_XBOX, S_PLAYSTATION, S_STEAMDECK, S_NINTENDO, S_KEYBOARD, S_COUNT };
 const char* const kStyleNames[S_COUNT] = {"gamecube", "xbox", "playstation", "steamdeck", "nintendo", "keyboard"};
 // The button glyphs, and the cells after them: SAVE_STATE's binding.
-const int kCell = 64, kGlyphs = 8, kCells = 10;
+const int kCell = 128, kGlyphs = 8, kCells = 10;
+const int kFileCell = 64;  // a cell of SMS_BUTTON_PROMPT_DIR's pictures
+const int kMips = 3;       // the GX images' levels
+const int kPadSize = 480;  // the picture of the controller
 
 struct Atlas {
     bool tried = false, ok = false;
     int cells = 0;                      // kGlyphs, or kCells with the save state cells
-    uint8_t* tex[kCells] = {};          // GX RGBA8, 64x64 each, below 4 GiB
+    uint8_t* tex[kCells] = {};          // GX RGBA8, kCell square with kMips levels, below 4 GiB
     std::vector<uint8_t> rgba[kCells];  // the same, row-major RGBA
 };
 
@@ -84,12 +89,20 @@ void init() {
     else gx::logmsg("button prompts: %s", kStyleNames[s_fixed]);
 }
 
-// RGBA pixels (row-major) to the GX RGBA8 tiled layout: 4x4 blocks, each an
-// AR half (16 A,R pairs) then a GB half.
-void toGxRgba8(const uint8_t* rgba, int stride, uint8_t* out) {
+// The bytes of a glyph's GX image, every level.
+size_t gxImageBytes() {
+    size_t n = 0;
+    for (int l = 0; l < kMips; l++) n += size_t(kCell >> l) * (kCell >> l) * 4;
+    return n;
+}
+
+// RGBA pixels (row-major) to one level in the GX RGBA8 tiled layout: 4x4 blocks,
+// each an AR half (16 A,R pairs) then a GB half. The end of what it wrote.
+uint8_t* toGxLevel(const uint8_t* rgba, int size, uint8_t* out) {
     size_t o = 0;
-    for (int by = 0; by < kCell; by += 4)
-        for (int bx = 0; bx < kCell; bx += 4) {
+    const int stride = size * 4;
+    for (int by = 0; by < size; by += 4)
+        for (int bx = 0; bx < size; bx += 4) {
             for (int half = 0; half < 2; half++)
                 for (int y = 0; y < 4; y++)
                     for (int x = 0; x < 4; x++) {
@@ -98,24 +111,68 @@ void toGxRgba8(const uint8_t* rgba, int stride, uint8_t* out) {
                         out[o++] = half ? p[2] : p[0];
                     }
         }
+    return out + o;
 }
 
-// Keeps n cells of row-major RGBA (64x64 each, `stride` bytes a row) as the
-// style's atlas, in both layouts.
-bool keepCells(Atlas& a, const uint8_t* px, int stride, int n, const char* what) {
-    const size_t cellBytes = kCell * kCell * 4;
-    uint8_t* low = (uint8_t*)port_low_alloc(cellBytes * n);
+// Half the size, colours weighted by alpha.
+std::vector<uint8_t> halved(const std::vector<uint8_t>& in, int size) {
+    const int half = size / 2;
+    std::vector<uint8_t> out(size_t(half) * half * 4);
+    for (int y = 0; y < half; y++)
+        for (int x = 0; x < half; x++) {
+            int sum[4] = {};
+            for (int k = 0; k < 4; k++) {
+                const uint8_t* p = &in[((y * 2 + k / 2) * size + x * 2 + k % 2) * 4];
+                for (int c = 0; c < 3; c++) sum[c] += p[c] * p[3];
+                sum[3] += p[3];
+            }
+            uint8_t* q = &out[(y * half + x) * 4];
+            for (int c = 0; c < 3 && sum[3]; c++) q[c] = uint8_t(sum[c] / sum[3]);
+            q[3] = uint8_t(sum[3] / 4);
+        }
+    return out;
+}
+
+// A kCell square image with its levels, as the game loads it.
+void toGxImage(std::vector<uint8_t> rgba, uint8_t* out) {
+    for (int l = 0, size = kCell; l < kMips; l++, size /= 2) {
+        out = toGxLevel(rgba.data(), size, out);
+        if (l + 1 < kMips) rgba = halved(rgba, size);
+    }
+}
+
+// A picture file's cell, twice the size (bilinear).
+std::vector<uint8_t> enlarged(const uint8_t* px, int stride) {
+    std::vector<uint8_t> out(size_t(kCell) * kCell * 4);
+    const float step = float(kFileCell) / kCell;
+    for (int y = 0; y < kCell; y++)
+        for (int x = 0; x < kCell; x++) {
+            const float fx = std::max(0.0f, (x + 0.5f) * step - 0.5f), fy = std::max(0.0f, (y + 0.5f) * step - 0.5f);
+            const int x0 = int(fx), y0 = int(fy);
+            const int x1 = std::min(x0 + 1, kFileCell - 1), y1 = std::min(y0 + 1, kFileCell - 1);
+            const float ax = fx - x0, ay = fy - y0;
+            for (int c = 0; c < 4; c++) {
+                const float top = px[y0 * stride + x0 * 4 + c] * (1 - ax) + px[y0 * stride + x1 * 4 + c] * ax;
+                const float low = px[y1 * stride + x0 * 4 + c] * (1 - ax) + px[y1 * stride + x1 * 4 + c] * ax;
+                out[(size_t(y) * kCell + x) * 4 + c] = uint8_t(top * (1 - ay) + low * ay + 0.5f);
+            }
+        }
+    return out;
+}
+
+// Keeps n cells (kCell square, row-major RGBA) as the style's atlas, in both layouts.
+bool keepCells(Atlas& a, std::vector<std::vector<uint8_t>> cells, const char* what) {
+    const size_t bytes = gxImageBytes();
+    uint8_t* low = (uint8_t*)port_low_alloc(bytes * cells.size());
     if (!low) {
         gx::logmsg("button prompts: no memory below 4 GiB for %s", what);
         return false;
     }
-    a.cells = n;
-    for (int i = 0; i < n; i++) {
-        a.tex[i] = low + i * cellBytes;
-        toGxRgba8(px + i * kCell * 4, stride, a.tex[i]);
-        a.rgba[i].resize(cellBytes);
-        for (int y = 0; y < kCell; y++)
-            memcpy(&a.rgba[i][y * kCell * 4], px + y * stride + i * kCell * 4, kCell * 4);
+    a.cells = int(cells.size());
+    for (int i = 0; i < a.cells; i++) {
+        a.tex[i] = low + i * bytes;
+        toGxImage(cells[i], a.tex[i]);
+        a.rgba[i] = std::move(cells[i]);
     }
     a.ok = true;
     return true;
@@ -131,26 +188,26 @@ const Atlas* atlas(int style) {
     int w = 0, h = 0, n = 0;
     uint8_t* px = path.empty() ? nullptr : stbi_load(path.c_str(), &w, &h, &n, 4);
     if (!path.empty() && !px) gx::logmsg("button prompts: cannot read %s", path.c_str());
-    if (px && (w < kCell * kGlyphs || h < kCell)) {
-        gx::logmsg("button prompts: %s is %dx%d, expected %dx%d", path.c_str(), w, h, kCell * kGlyphs, kCell);
+    if (px && (w < kFileCell * kGlyphs || h < kFileCell)) {
+        gx::logmsg("button prompts: %s is %dx%d, expected %dx%d", path.c_str(), w, h, kFileCell * kGlyphs,
+                   kFileCell);
         stbi_image_free(px);
         px = nullptr;
     }
     if (px) {
-        keepCells(a, px, w * 4, w >= kCell * kCells ? kCells : kGlyphs, path.c_str());
+        std::vector<std::vector<uint8_t>> cells;
+        for (int i = 0; i < (w >= kFileCell * kCells ? kCells : kGlyphs); i++)
+            cells.push_back(enlarged(px + i * kFileCell * 4, w * 4));
         stbi_image_free(px);
+        keepCells(a, std::move(cells), path.c_str());
         if (a.ok) gx::logmsg("button prompts: loaded %s", path.c_str());
         return a.ok ? &a : nullptr;
     }
     if (style != S_XBOX) return nullptr;
-    std::vector<uint8_t> row(size_t(kCell) * kGlyphs * kCell * 4);
-    std::vector<uint8_t> cell(size_t(kCell) * kCell * 4);
-    for (int g = 0; g < kGlyphs; g++) {
-        if (!gx::drawXboxPrompt(g, kCell, cell.data())) return nullptr;
-        for (int y = 0; y < kCell; y++)
-            memcpy(&row[(size_t(y) * kCell * kGlyphs + g * kCell) * 4], &cell[size_t(y) * kCell * 4], kCell * 4);
-    }
-    keepCells(a, row.data(), kCell * kGlyphs * 4, kGlyphs, "the xbox prompts");
+    std::vector<std::vector<uint8_t>> cells(kGlyphs, std::vector<uint8_t>(size_t(kCell) * kCell * 4));
+    for (int g = 0; g < kGlyphs; g++)
+        if (!gx::drawXboxPrompt(g, kCell, cells[g].data())) return nullptr;
+    keepCells(a, std::move(cells), "the xbox prompts");
     if (a.ok) gx::logmsg("button prompts: xbox pictures from port-assets");
     return a.ok ? &a : nullptr;
 }
@@ -170,11 +227,14 @@ int glyphIndex(int chr) {
     }
 }
 
-// the style shown now: the fixed one, or auto's for the last device used
+// Whether a style can be shown: the game's own, or one with pictures.
+bool drawable(int style) { return style == S_GAMECUBE || atlas(style); }
+
+// the style shown now: the fixed one, or auto's for the last device used; Xbox when that has no pictures
 int currentStyle() {
     init();
-    if (!s_auto) return s_fixed;
-    return s_device != S_KEYBOARD && s_pad >= 0 ? s_pad : s_device;
+    const int style = !s_auto ? s_fixed : s_device != S_KEYBOARD && s_pad >= 0 ? s_pad : s_device;
+    return drawable(style) ? style : S_XBOX;
 }
 
 // The save state hint's style: the one chosen, or with Original or Automatic
@@ -191,12 +251,24 @@ int hintStyle() {
 
 namespace gx {
 
-const uint8_t* promptImage(int glyph, int* style) {
+const uint8_t* promptImage(int glyph, int* style, int* size) {
     const int s = currentStyle();
-    if (s == S_GAMECUBE || glyph < 0 || glyph >= kGlyphs) return nullptr;
+    if (s == S_GAMECUBE || glyph < 0 || glyph > kPromptPad) return nullptr;
+    if (glyph == kPromptPad) {
+        if (s != S_XBOX) return nullptr;  // the only controller drawn
+        static std::vector<uint8_t> pad;
+        if (pad.empty()) {
+            pad.resize(size_t(kPadSize) * kPadSize * 4);
+            drawXboxPrompt(kPromptPad, kPadSize, pad.data());
+        }
+        *style = s;
+        *size = kPadSize;
+        return pad.data();
+    }
     const Atlas* a = atlas(s);
     if (!a) return nullptr;
     *style = s;
+    *size = kCell;
     return a->rgba[glyph].data();
 }
 
@@ -211,11 +283,19 @@ int promptsStyle() {
     return s_fixed == S_GAMECUBE ? 0 : s_fixed + 1;
 }
 
+bool promptsHasStyle(int style) {
+    init();
+    return style == 1 || (style >= 0 && style <= S_COUNT && drawable(style == 0 ? S_GAMECUBE : style - 1));
+}
+
+bool promptsHasPad(int pad) {
+    init();
+    return pad == 0 || (pad > 0 && pad <= S_NINTENDO + 1 && drawable(pad - 1));
+}
+
 // False when the style's pictures cannot be read (the old style stays).
 bool promptsSetStyle(int style) {
-    init();
-    if (style < 0 || style > S_COUNT) return false;
-    if (style >= 2 && !atlas(style - 1)) return false;
+    if (!promptsHasStyle(style)) return false;
     s_auto = style == 1;
     if (style != 1) s_fixed = style == 0 ? S_GAMECUBE : style - 1;
     if (s_auto) logmsg("button prompts: automatic, controllers as %s", s_pad < 0 ? "matched" : kStyleNames[s_pad]);
@@ -229,9 +309,7 @@ int promptsPad() {
 }
 
 bool promptsSetPad(int pad) {
-    init();
-    if (pad < 0 || pad > S_NINTENDO + 1) return false;
-    if (pad >= 2 && !atlas(pad - 1)) return false;
+    if (!promptsHasPad(pad)) return false;
     s_pad = pad - 1;
     if (s_auto) logmsg("button prompts: automatic, controllers as %s", s_pad < 0 ? "matched" : kStyleNames[s_pad]);
     return true;
@@ -285,8 +363,13 @@ int GXPC_InputStyle(void) {
     }
 }
 
-// A GX RGBA8 64x64 image to draw in place of system-font character chr, or
-// null to draw the font's own glyph. The codes past a byte,
+// The style shown now, for text that names buttons (port_button_words.h): 0 the
+// game's own, else another; and whether it shows keys rather than a controller.
+int GXPC_ButtonPromptStyle(void) { return currentStyle(); }
+int GXPC_ButtonPromptsAreKeys(void) { return currentStyle() == S_KEYBOARD; }
+
+// A GX RGBA8 128x128 image with 3 mipmap levels to draw in place of system-font
+// character chr, or null to draw the font's own glyph. The codes past a byte,
 // PORT_PROMPT_SAVESTATE and the one after it, are SAVE_STATE's binding.
 const void* port_button_glyph(int chr) {
     init();
@@ -297,10 +380,10 @@ const void* port_button_glyph(int chr) {
             std::vector<uint8_t> rgba(kCell * kCell * 4, 0);
             for (int y = 0; y < kCell; y++)
                 for (int x = 0; x < kCell; x++) {
-                    const bool bar = (x >= 8 && x < 56 && y >= 25 && y < 39) || (y >= 8 && y < 56 && x >= 25 && x < 39);
+                    const bool bar = (x >= 16 && x < 112 && y >= 50 && y < 78) || (y >= 16 && y < 112 && x >= 50 && x < 78);
                     if (bar) memset(&rgba[(y * kCell + x) * 4], 255, 4);
                 }
-            if ((plus = (uint8_t*)port_low_alloc(rgba.size()))) toGxRgba8(rgba.data(), kCell * 4, plus);
+            if ((plus = (uint8_t*)port_low_alloc(gxImageBytes()))) toGxImage(std::move(rgba), plus);
         }
         return plus;
     }

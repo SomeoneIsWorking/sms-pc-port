@@ -34,6 +34,10 @@ style. These do not:
 | The same messages | "Control Stick" | same |
 | File select, OPTIONS, Rumble | a purple GameCube controller | the picture `option_control` is not swapped |
 | Quit window | "Y Quit N/Esc/B Cancel" | keyboard letters in fixed text |
+| Every talk balloon and the pause and save screens | the GameCube's white glyphs | each text box has its own font object, and the pictures were drawn only for one of them |
+| File select, OPTIONS, the banner | "Control Stick", "(A) Button" | fixed text in `option.blo` |
+| Movie subtitles (FLUDD's lesson) | the names in words | their font has plain signs at the button codes |
+| Settings menu, Button Prompts | styles without pictures refused, and Auto fell back to the GameCube's | only Xbox has built-in pictures |
 
 No other 2D picture and no model texture on the disc has a button painted in, apart from `PUSH START` and
 `PRESS START!`, which an Xbox 360 pad's START matches.
@@ -59,6 +63,16 @@ Menus the port adds:
 4. Quit is asked with the game's own YES and NO. The bug report and notices use the game's font and
    message window.
 5. The performance panel and warp list are developer tools, off unless `settings.txt` turns them on.
+
+## Progress
+
+- 2026-12-22, part 1 done: buttons in words, talk balloons, subtitles, the file select's banner and
+  Rumble picture, and the style changed from the menu while the game runs, each seen in the running game
+  (Toadsworth on the airstrip, `SMS_WARP=0,0`; the lesson, `SMS_WARP_MOVIE=18` with subtitles on).
+  Only English text is reworded (`docs/caveats.md`).
+- 2026-12-22, part 2 built and seen in the running game (`SMS_WARP=1,0`, widescreen, HD pack); waits for
+  the user's judgement.
+- Parts 3 to 5 and the first hour's list are open.
 
 ## Done when
 

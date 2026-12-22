@@ -1,0 +1,55 @@
+Reason: port: a message file's buttons named in words become button glyphs as the file is first read (src/button_words.cpp)
+--- a/src/GC2D/MessageUtil.cpp
++++ b/src/GC2D/MessageUtil.cpp
+@@ -1,6 +1,9 @@
+ #include <GC2D/MessageUtil.hpp>
+ #include <JSystem/J2D/J2DTextBox.hpp>
+ #include <JSystem/JSupport/JSUMemoryInputStream.hpp>
++#ifdef TARGET_PC
++#include "port_button_words.h"
++#endif
+ 
+ void SMSMakeTextBuffer(J2DTextBox* param_1, int param_2)
+ {
+@@ -16,6 +19,9 @@
+ 	if (!param_1)
+ 		return nullptr;
+ 
++#ifdef TARGET_PC
++	port_button_words(param_1);
++#endif
+ 	s32 local_88 = 0;
+ 	s32 local_84 = 0;
+ 
+--- a/src/GC2D/MessageLoader.cpp
++++ b/src/GC2D/MessageLoader.cpp
+@@ -1,6 +1,9 @@
+ #include <GC2D/MessageLoader.hpp>
+ #include <JSystem/JKernel/JKRFileLoader.hpp>
+ #include <JSystem/JSupport/JSUMemoryInputStream.hpp>
++#ifdef TARGET_PC
++#include "port_button_words.h"
++#endif
+ 
+ TMessageLoader::TMessageLoader()
+     : unk0(0)
+@@ -14,6 +17,9 @@
+ {
+ 	u8* res = (u8*)JKRGetResource(param_1);
+ 	if (res) {
++#ifdef TARGET_PC
++		port_button_words(res);
++#endif
+ 		// The pair has to be one aggregate: readHeader() is inlined here and
+ 		// MWCC folds the two stores away, and with two separate `u32` locals
+ 		// (in this scope or the function's) it drops their slots too, leaving
+@@ -35,6 +41,9 @@
+ 		return -1;
+ 
+ #ifdef TARGET_PC
++	port_button_words(res);
++#endif
++#ifdef TARGET_PC
+ 	unk4 = parseBlock(port_be32(res + 0x8) * 32, port_be32(res + 0xC), res + 0x20);
+ #else
+ 	unk4 = parseBlock(*(int*)(res + 0x8) * 32, *(int*)(res + 0xC), res + 0x20);

@@ -16,7 +16,7 @@
 
 namespace {
 
-// A B X Y, then RB for Z, LT and RT for L and R, the right stick for the C-stick.
+// A B X Y, then RB for Z, LT and RT for L and R, the right stick for the C-stick, and the controller.
 const char* const kXboxSvgs[] = {
 #include "gx_prompt_svgs.inc"
 };

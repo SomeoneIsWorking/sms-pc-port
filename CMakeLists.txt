@@ -320,6 +320,8 @@ target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/pause_item_art.cpp ${SMS_PORT_SR
 # The radar, drawn by the HUD the same way (port_radar.h); its stage maps are
 # loaded by sms_gx (gx_radar_maps.cpp).
 target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/radar.cpp)
+# Buttons the messages name in words, as button glyphs (port_button_words.h).
+target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/button_words.cpp)
 # A skips where Mario cannot be moved (port_fast_forward.h).
 target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/fast_forward.cpp)
 # port_include must stay ahead of the game headers: its dolphin/types.h
@@ -542,6 +544,12 @@ if(SMS_GX_BUILD_TESTS AND NOT WIN32)
   set_target_properties(sms_port_settings_test PROPERTIES CXX_STANDARD 11)
   target_compile_options(sms_port_settings_test PRIVATE -Wall -Wextra)
   add_test(NAME sms_port_settings_test COMMAND sms_port_settings_test)
+  # Buttons named in words, as glyphs (platform/misc/tests/button_words_test.cpp).
+  add_executable(sms_button_words_test platform/misc/tests/button_words_test.cpp ${SMS_PORT_SRC}/button_words.cpp)
+  target_include_directories(sms_button_words_test PRIVATE ${SMS_PORT_SRC}/port_include)
+  set_target_properties(sms_button_words_test PROPERTIES CXX_STANDARD 11)
+  target_compile_options(sms_button_words_test PRIVATE -Wall -Wextra)
+  add_test(NAME sms_button_words_test COMMAND sms_button_words_test)
 endif()
 if(APPLE)
   # Apple ld: -force_load pulls every member (like --whole-archive).

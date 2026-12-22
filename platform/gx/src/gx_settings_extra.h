@@ -37,8 +37,10 @@ bool hdrCanEnable();
 // 4 Steam Deck, 5 Nintendo, 6 keyboard; the pad (for automatic) is 0 matched to the controller, then
 // GameCube, Xbox, PlayStation, Steam Deck, Nintendo. The setters are false where the style's pictures cannot be read.
 int promptsStyle();
+bool promptsHasStyle(int style);  // whether it has pictures (Auto and the game's own always)
 bool promptsSetStyle(int style);
 int promptsPad();
+bool promptsHasPad(int pad);
 bool promptsSetPad(int pad);
 
 // gx_hires.cpp. Whether the replacements are shown (the pack is found at the start: hiresEnabled),

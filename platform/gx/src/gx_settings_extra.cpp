@@ -235,21 +235,49 @@ int highlightsSet(int i) {
 }
 
 // ------------------------------------------------------------------ button prompts
-int promptStyleCount() { return 7; }
-const char* promptStyleName(int i) {
-    static const char* const kNames[] = {"GameCube", "Auto", "Xbox", "PlayStation", "Steam Deck", "Nintendo", "Keyboard"};
-    return i >= 0 && i < 7 ? kNames[i] : "";
-}
-int promptStyleGet() { return promptsStyle(); }
-int promptStyleSet(int i) { return promptsSetStyle(i) ? 1 : 0; }
+// The styles with pictures, as the list shows them; `fallback` stands for one without.
+struct PromptChoices {
+    const char* const* names;
+    int all;
+    bool (*has)(int);
+    int fallback;
 
-int promptPadCount() { return 6; }
-const char* promptPadName(int i) {
-    static const char* const kNames[] = {"Match", "GameCube", "Xbox", "PlayStation", "Steam Deck", "Nintendo"};
-    return i >= 0 && i < 6 ? kNames[i] : "";
-}
-int promptPadGet() { return promptsPad(); }
-int promptPadSet(int i) { return promptsSetPad(i) ? 1 : 0; }
+    int count() const {
+        int n = 0;
+        for (int i = 0; i < all; i++) n += has(i);
+        return n;
+    }
+    // The style at a place in the list, or -1.
+    int at(int place) const {
+        for (int i = 0; i < all; i++)
+            if (has(i) && place-- == 0) return i;
+        return -1;
+    }
+    int placeOf(int style) const {
+        int place = 0;
+        for (int i = 0, wanted = has(style) ? style : fallback; i < wanted; i++) place += has(i);
+        return place;
+    }
+    const char* name(int place) const {
+        const int i = at(place);
+        return i < 0 ? "" : names[i];
+    }
+};
+
+const char* const kStyleNames[] = {"GameCube", "Auto", "Xbox", "PlayStation", "Steam Deck", "Nintendo", "Keyboard"};
+const char* const kPadNames[] = {"Match", "GameCube", "Xbox", "PlayStation", "Steam Deck", "Nintendo"};
+const PromptChoices kStyles = {kStyleNames, 7, promptsHasStyle, 2};
+const PromptChoices kPads = {kPadNames, 6, promptsHasPad, 2};
+
+int promptStyleCount() { return kStyles.count(); }
+const char* promptStyleName(int i) { return kStyles.name(i); }
+int promptStyleGet() { return kStyles.placeOf(promptsStyle()); }
+int promptStyleSet(int i) { return promptsSetStyle(kStyles.at(i)) ? 1 : 0; }
+
+int promptPadCount() { return kPads.count(); }
+const char* promptPadName(int i) { return kPads.name(i); }
+int promptPadGet() { return kPads.placeOf(promptsPad()); }
+int promptPadSet(int i) { return promptsSetPad(kPads.at(i)) ? 1 : 0; }
 
 // ------------------------------------------------------------------ texture packs
 // Found at the start: a game started with HD textures off has no pack to turn on (Mario's look, which the

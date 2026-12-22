@@ -21,10 +21,10 @@ Plan 0015: the port's menus made part of the game, and Xbox buttons everywhere a
 | S004 | Memory card operations are instant | verified | plan 0003 | G001 |
 | S005 | Save prompts replaced by auto save without pausing, with a saving icon | verified | plan 0004 | G001 |
 | S006 | Options is an item of the pause menu | verified | plan 0005 | G001 |
-| S007 | Xbox button prompts with Xbox shapes | partial: glyphs in text, the talk cursor and the tank gauge; buttons named in words and the rumble picture are still the GameCube's | plan 0006, plan 0015 | G001 |
+| S007 | Xbox button prompts with Xbox shapes | partial: dialogue, subtitles, buttons named in words (English), the file select, the talk cursor and the tank gauge; the quit window still names keys | plan 0006, plan 0015 | G001 |
 | S008 | Crisp text at high resolution | verified: the texture pack's 8x font sheets (outline font dropped) | plan 0001, plan 0007 | G001 |
 | S009 | Auto resolution option | verified: follows the window (`SMS_GX_SCALE=auto`, menu Auto) | plan 0008 | G001 |
 | S010 | More cutscenes skippable | partial: A fast-forwards where Mario cannot move; shown on Sirena's hotel rise with its Shine landed (`tools/regress/demo_skip.py`); Shine Get, entries, lost lives and warps not yet shown | plan 0009, plan 0014 | G001 |
 | S011 | In-game bug report (Lucent) | verified: B, the form, the report folder and its replay (`tools/regress/bug_report.py`) | plan 0010 | G001 |
 | S012 | Works fully without SMS Launcher | partial: Xbox prompts and Linux player installs (`tools/install_player.py`); settings saving, HD movies, other prompts still need it | plan 0012 | G001 |
-| S013 | The port's menus look and move like the game's own | missing: OPTIONS is plain text over the HUD, and the quit, bug report, cheat and warp windows are debug boxes | plan 0015 | G001 |
+| S013 | The port's menus look and move like the game's own | partial: OPTIONS is in the game's menu lettering; the quit, bug report, cheat and warp windows are debug boxes | plan 0015 | G001 |

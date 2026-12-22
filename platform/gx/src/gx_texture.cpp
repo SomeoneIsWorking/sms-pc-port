@@ -564,30 +564,32 @@ static GLuint samplerFor(uint32_t mode0, uint32_t mode1, uint32_t levels, int hi
 
 static GLuint s_whiteTex = 0;
 
-// The HUD's pictures of a GameCube button, by their data (the hashes texture
-// packs name them by), and the button prompt glyph each shows; -1 for others.
+// The game's pictures of a GameCube button or controller, by their data (the hashes
+// texture packs name them by), and the prompt picture each shows; -1 for others.
 static int promptGlyph(const uint8_t* ptr, uint32_t fmt, uint32_t w, uint32_t h) {
     if (fmt == 2 && w == 34 && h == 44 && xxh64(ptr, texLevelBytes(fmt, w, h), 0) == 0xc9717b966554213full)
         return 2;  // the FLUDD gauge's X (water_button_x)
+    if (fmt == 5 && w == 120 && h == 104 && xxh64(ptr, texLevelBytes(fmt, w, h), 0) == 0xe98ce39a636fbb6dull)
+        return kPromptPad;  // the file select's Rumble (option_control)
     return -1;
 }
 
-// The button prompt in place of such a picture: the glyph's 64x64 image centred
-// on a canvas twice the picture's size, one GL texture per style and glyph.
+// The prompt in place of such a picture: its image centred on a canvas four
+// times the picture's size, one GL texture per style and glyph.
 // 0 while the game's own pictures are shown.
 static GLuint promptTexture(int glyph, int map, uint32_t w, uint32_t h) {
-    int style = 0;
-    const uint8_t* img = promptImage(glyph, &style);
+    int style = 0, size = 0;
+    const uint8_t* img = promptImage(glyph, &style, &size);
     if (!img) return 0;
     static std::unordered_map<int, GLuint> s_prompts;
-    GLuint& t = s_prompts[style * 8 + glyph];
+    GLuint& t = s_prompts[style * (kPromptPad + 1) + glyph];
     if (t) return t;
-    const int cw = int(w) * 2, ch = int(h) * 2, ox = (cw - 64) / 2, oy = (ch - 64) / 2;
+    const int cw = int(w) * 4, ch = int(h) * 4, ox = (cw - size) / 2, oy = (ch - size) / 2;
     std::vector<uint8_t> canvas(size_t(cw) * ch * 4, 0);
-    for (int y = 0; y < 64; y++)
-        for (int x = 0; x < 64; x++) {
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
             const int cx = ox + x, cy = oy + y;
-            if (cx >= 0 && cy >= 0 && cx < cw && cy < ch) memcpy(&canvas[(size_t(cy) * cw + cx) * 4], img + (y * 64 + x) * 4, 4);
+            if (cx >= 0 && cy >= 0 && cx < cw && cy < ch) memcpy(&canvas[(size_t(cy) * cw + cx) * 4], img + (y * size + x) * 4, 4);
         }
     glGenTextures(1, &t);
     glcActiveUnit(map);

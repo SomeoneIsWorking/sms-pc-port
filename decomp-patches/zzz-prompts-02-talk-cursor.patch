@@ -12,7 +12,7 @@ Reason: port: with button prompts (SMS_BUTTON_PROMPTS), the talk cursor over an 
 +#include <dolphin/mtx.h>
 +#include <math.h>
 +
-+// Button prompts (platform gx_prompts.cpp): an RGBA8 64x64 image of the B
++// Button prompts (platform gx_prompts.cpp): an RGBA8 128x128 image of the B
 +// button in the style of the controller in use, or null for the game's own.
 +extern "C" const void* port_button_glyph(int chr);
 +
@@ -41,9 +41,9 @@ Reason: port: with button prompts (SMS_BUTTON_PROMPTS), the talk cursor over an 
 +	GXSetCurrentMtx(GX_PNMTX0);
 +
 +	GXTexObj tex;
-+	GXInitTexObj(&tex, (void*)image, 64, 64, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP,
-+	             GX_FALSE);
-+	GXInitTexObjLOD(&tex, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE,
++	GXInitTexObj(&tex, (void*)image, 128, 128, GX_TF_RGBA8, GX_CLAMP, GX_CLAMP,
++	             GX_TRUE);
++	GXInitTexObjLOD(&tex, GX_LIN_MIP_LIN, GX_LINEAR, 0.0f, 2.0f, 0.0f, GX_FALSE,
 +	                GX_FALSE, GX_ANISO_1);
 +	GXLoadTexObj(&tex, GX_TEXMAP0);
 +
