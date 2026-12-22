@@ -295,6 +295,26 @@ f32 heading(const char* s, f32 x, f32 y, f32 cap, u32 ticks, u8 alpha)
 	return x - start;
 }
 
+f32 footer(f32 width, f32 height, const char* note, u32 colour, u8 alpha)
+{
+	const f32 top = height - kFooterH;
+	fill(width / 2, top + kFooterH / 2, width, kFooterH, 0.0f, 0x0A145AD0, alpha);
+	fill(width / 2, top, width, 3.0f, 0.0f, 0xFFFFFFB0, alpha);
+	f32 size       = 15.0f;
+	const f32 most = width - 48.0f, wide = textWidth(note, size);
+	if (wide > most)
+		size *= most / wide;
+	text(note, width / 2, top + 9.0f, size, colour, CENTRE, alpha);
+	return top;
+}
+
+f32 legend(const char* button, const char* what, f32 x, f32 height, u8 alpha)
+{
+	const f32 size = 27.0f, cap = 11.5f, y = height - 26.0f;
+	const f32 w    = text(button, x, y - size * 0.55f, size, 0xFFFFFFFF, LEFT, alpha) + 5.0f;
+	return w + lettering(what, x + w, y, cap, 0xFFFFFFFF, LEFT, alpha);
+}
+
 void sound(u32 id) { SMSGetMSound()->startSoundSystemSE(id, 0, nullptr, 0); }
 
 } // namespace PortMenu

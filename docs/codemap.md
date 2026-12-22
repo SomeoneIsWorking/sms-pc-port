@@ -14,7 +14,8 @@ Direction: `decomp-patches` call `src/`; `src/` calls `platform/` through `src/p
 | `src/settings_menu.cpp` | OPTIONS: pages, rows, motion | `SettingsMenuOpen` |
 | `src/savestate_menu.cpp` | the save state list | `port_savestate_menu.h` |
 | `platform/misc/port_settings.cpp` | the options' pages, presets and saving | `port_settings_*` |
+| `platform/misc/port_cheats.cpp` | the cheats and their page of OPTIONS | `port_cheat_settings` |
 | `platform/gx/src/gx_settings*.cpp`, `platform/pad`, `platform/audio` | each module's own options | its `PortSetting` table |
-| `platform/gx/src/gx_overlay.cpp` | window panels over the picture: quit, bug report, cheats, warp, notices | `overlayText` |
+| `platform/gx/src/gx_overlay.cpp` | window panels over the picture: quit, bug report, warp, notices | `overlayText` |
 
 The rest of `platform/` is listed in `docs/DEVELOPMENT.md`.

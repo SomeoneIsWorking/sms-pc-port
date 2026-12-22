@@ -1,6 +1,6 @@
 // Port: OPTIONS in the pause menu, drawn by the game (see port_settings.h for
-// what it changes). First the pages (Graphics, Display, Sound, ...), then on a
-// page its options. Up and down choose, left and right (or A) change an option
+// what it changes). First the pages (Graphics, Display, Sound, ...) and the save
+// state list, then on a page its options. Up and down choose, left and right (or A) change an option
 // or open a page, B goes back a level and, from the pages, to the pause menu.
 // The changes show at once, behind the menu; X holds the menu aside.
 //
@@ -23,6 +23,7 @@
 #include <stdio.h>
 
 #include "port_menu_draw.h"
+#include "port_savestate_menu.h"
 #include "port_settings.h"
 #include "port_settings_menu.h"
 
@@ -40,7 +41,7 @@ struct Rows {
 	f32 pitch;
 	f32 cap;    // the lettering's height
 };
-const Rows kPageRows   = { 7, 116.0f, 34.0f, 18.5f };
+const Rows kPageRows   = { 9, 107.0f, 28.0f, 16.0f };
 const Rows kOptionRows = { 8, 114.0f, 31.0f, 12.5f };
 const f32 kRowX        = 78.0f;
 const f32 kRowRight    = 592.0f;
@@ -48,7 +49,6 @@ const f32 kValueX      = 492.0f; // the values' middle
 const f32 kArrowSpread = 88.0f;
 const f32 kLabelW      = 318.0f;
 const f32 kValueW      = 150.0f;
-const f32 kFooterH     = 92.0f;
 
 const u32 kWhite       = 0xFFFFFFFF;
 const u32 kStroke      = 0x7832B4FF; // the pause menu's stage panel purple
@@ -60,7 +60,7 @@ bool sOpen;
 int sPage;               // the page whose options are listed, or -1 for the list of pages
 int sPages[PORT_SETTINGS_PAGE_COUNT]; // the pages that have options, in order
 int sPageCount;
-int sRowCount;           // rows in the list now: the pages, or the page's options
+int sRowCount;           // rows in the list now: the pages and Save States, or the page's options
 int sSelected;           // the selected row of the list being shown
 int sSelectedPage;       // the page row to come back to
 f32 sFirst;              // the first row shown, chasing its target
@@ -74,6 +74,7 @@ bool sPreview;           // X is held: the menu steps aside to show the picture
 Art sArt;
 
 bool onPages() { return sPage < 0; }
+bool onStates(int row) { return onPages() && row == sPageCount; } // the row after the pages
 const Rows& rows() { return onPages() ? kPageRows : kOptionRows; }
 
 void arrive(int from)
@@ -99,7 +100,7 @@ void recount()
 		for (int page = 0; page < PORT_SETTINGS_PAGE_COUNT; page++)
 			if (port_settings_page_available(page))
 				sPages[sPageCount++] = page;
-		sRowCount = sPageCount;
+		sRowCount = sPageCount + 1;
 	} else {
 		sRowCount = port_settings_count(sPage);
 		for (int row = 0; selected && row < sRowCount; row++)
@@ -137,6 +138,10 @@ void select(int row)
 
 void openPage(int row)
 {
+	if (onStates(row)) {
+		SaveStateMenuOpen(); // over this menu, which stays open under it
+		return;
+	}
 	sSelectedPage = row;
 	sPage         = sPages[row];
 	sSelected     = 0;
@@ -219,7 +224,7 @@ void drawRow(int index, f32 y, u8 alpha)
 		art(sArt.cursor, x - 27.0f + 3.0f * swell, y, 30.0f * 32 / 46, 30.0f, -90.0f, kWhite, alpha);
 	}
 	if (onPages()) {
-		lettering(port_settings_page_name(sPages[index]), x, y, cap, colour, LEFT, alpha);
+		lettering(onStates(index) ? "Save States" : port_settings_page_name(sPages[index]), x, y, cap, colour, LEFT, alpha);
 		return;
 	}
 	const PortSetting* option = optionAt(index);
@@ -250,44 +255,28 @@ void drawRail(u8 alpha)
 	fill(kRowRight + 26.0f, y + thumb / 2, 4.0f, thumb, 0.0f, kWhite, alpha);
 }
 
-// A button and what it does; the width.
-f32 legend(const char* button, const char* what, f32 x, f32 y, u8 alpha)
-{
-	const f32 size = 27.0f, cap = 11.5f;
-	const f32 w    = text(button, x, y - size * 0.55f, size, kWhite, LEFT, alpha) + 5.0f;
-	return w + lettering(what, x + w, y, cap, kWhite, LEFT, alpha);
-}
-
 void drawFooter(f32 width, f32 height, u8 alpha)
 {
-	const f32 top = height - kFooterH;
-	fill(width / 2, top + kFooterH / 2, width, kFooterH, 0.0f, 0x0A145AD0, alpha);
-	fill(width / 2, top, width, 3.0f, 0.0f, 0xFFFFFFB0, alpha);
 	// what the choice does, or what went wrong
 	const PortSetting* option = onPages() ? nullptr : optionAt(sSelected);
-	const char* note = sNote[0] ? sNote : onPages() ? port_settings_page_hint(sPages[sSelected]) : option ? option->hint : "";
-	f32 size         = 15.0f;
-	const f32 most   = width - 48.0f, wide = textWidth(note, size);
-	if (wide > most)
-		size *= most / wide;
-	text(note, width / 2, top + 9.0f, size, sNote[0] ? kNoteColour : kWhite, CENTRE, alpha);
+	const char* hint = !onPages() ? (option ? option->hint : "") : onStates(sSelected) ? "Go back to a moment you saved." : port_settings_page_hint(sPages[sSelected]);
+	const f32 top    = footer(width, height, sNote[0] ? sNote : hint, sNote[0] ? kNoteColour : kWhite, alpha);
 	if (sPage == PORT_SETTINGS_PAGE_GRAPHICS || sPage == PORT_SETTINGS_PAGE_DISPLAY) {
 		char described[96];
 		port_gfx_describe(described, sizeof described);
 		text(described, width / 2, top + 29.0f, 11.5f, kDim, CENTRE, alpha);
 	}
-	const f32 y = height - 26.0f;
-	f32 x       = kRowX;
-	x += legend("@", onPages() ? "OPEN" : "CHANGE", x, y, alpha) + 34.0f;
+	f32 x = kRowX;
+	x += legend("@", onPages() ? "OPEN" : "CHANGE", x, height, alpha) + 34.0f;
 	if (!onPages())
-		x += legend("+", "HOLD TO PREVIEW", x, y, alpha) + 34.0f;
-	legend("#", "BACK", x, y, alpha);
+		x += legend("+", "HOLD TO PREVIEW", x, height, alpha) + 34.0f;
+	legend("#", "BACK", x, height, alpha);
 }
 
 } // namespace
 
 bool SettingsMenuIsOpen() { return sOpen; }
-bool SettingsMenuHidesHud() { return sOpen && !sPreview; }
+bool SettingsMenuHidesHud() { return SaveStateMenuIsOpen() || (sOpen && !sPreview); }
 
 void SettingsMenuOpen()
 {
@@ -369,7 +358,7 @@ void SettingsMenuDraw(const JDrama::TRect& screen)
 	// whether the menu is open (the mouse it frees) follows it here.
 	GXPC_SettingsMenuOpen(sOpen ? 1 : 0);
 	const u8 alpha = sAlpha;
-	if (!sOpen || !alpha || sPreview)
+	if (!sOpen || !alpha || sPreview || SaveStateMenuIsOpen())
 		return;
 	const f32 width = screen.getWidth(), height = screen.getHeight();
 	J2DOrthoGraph graph(screen);

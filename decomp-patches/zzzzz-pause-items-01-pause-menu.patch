@@ -18,10 +18,11 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  #include "port_pause_tracker.h"
  #include "port_savestate.h"
  #include "port_savestate_menu.h"
-@@ -184,6 +187,160 @@
+@@ -54,6 +57,160 @@
+ 	menu->mSelectedItem       = 0;
  	menu->mSelectionConfirmed = true;
  	menu->setDrawEnd();
- }
++}
 +
 +// Port: OPTIONS and QUIT GAME (src/pause_item_art.cpp), items after the
 +// menu's own: after EXIT AREA, or after SAVE where there is none (Delfino
@@ -175,11 +176,10 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
 +		const s32 y = (s32)(y0 + pitch * i - h * 0.5f + 0.5f);
 +		item->setBounds(JUTRect(x, y, x + w, y + h));
 +	}
-+}
+ }
  #endif
  
- // rogue includes needed for matching sinit & bss
-@@ -321,6 +478,11 @@
+@@ -191,6 +348,11 @@
  
  	mBackground = mScreen->search('mask');
  	mMenuPane   = mScreen->search('t_0');
@@ -191,7 +191,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  
  	for (s32 i = 0; i < 5; i++) {
  		mPauseLetters[i] = PauseSearchPicture(mScreen, 'pa00' + i);
-@@ -329,7 +491,12 @@
+@@ -199,7 +361,12 @@
  	for (s32 i = 0; i < 3; i++) {
  		mMenuItems[i] = (J2DPicture*)mScreen->search('tx_1' + i);
  
@@ -204,7 +204,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  			mMenuItems[i]->add(
  			    0, VERSION_SELECT(GMSJ01(14), GMSP01(20), GMSE01(20)));
  		}
-@@ -457,8 +624,9 @@
+@@ -327,8 +494,9 @@
  
  	mItemColor = PauseMenuItem(mMenuItems, 0)->getWhite();
  
@@ -216,7 +216,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  	}
  
  	for (s32 i = 0; i < 5; i++) {
-@@ -513,20 +681,20 @@
+@@ -383,20 +551,20 @@
  
  	// Animate in menu items.
  	if (mFadeAnim >= 30.0f) {
@@ -224,13 +224,15 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
 -			if (!mMenuItems[i]->isVisible()) {
 -				mMenuItems[i]->show();
 -				mMenuItems[i]->setAlpha(0);
+-			}
+-
+-			JUTRect rect = mOrigItemBounds[i];
 +		for (s32 i = 0; i < PauseItemCount(this); ++i) {
 +			if (!PauseItem(this, i)->isVisible()) {
 +				PauseItem(this, i)->show();
 +				PauseItem(this, i)->setAlpha(0);
- 			}
- 
--			JUTRect rect = mOrigItemBounds[i];
++			}
++
 +			JUTRect rect = PauseItemBounds(this, i);
  
  			if (mFadeAnim <= 40.0f) {
@@ -243,7 +245,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  
  				// TODO: This looks a bit fake...
  				f32 alphaF = 26.0f * (mFadeAnim - 30.0f);
-@@ -534,7 +702,7 @@
+@@ -404,7 +572,7 @@
  				if ((s32)alphaF > 0xFF) {
  					alpha = 0xFF;
  				}
@@ -252,7 +254,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  
  				// The first item gets some extra "bounce".
  				if (i == 0) {
-@@ -546,7 +714,7 @@
+@@ -416,7 +584,7 @@
  				s32 hy = 1.5f * (mFadeAnim - 45.0f);
  				rect.reform(hx, hy, -hx, -hy);
  
@@ -261,7 +263,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  			} else if (mFadeAnim >= 46.0f) {
  				// Fade in animation complete; set state to open.
  				if (mState != MENU_OPEN) {
-@@ -571,7 +739,7 @@
+@@ -441,7 +609,7 @@
  	// Delete emitter and reset selected item back to its original size.
  	if (mFadeAnim == 0.0f && mEmitter != 0) {
  		gpEmitterManager4D2->forceDeleteEmitter(mEmitter);
@@ -270,7 +272,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  	}
  
  	if (mFadeAnim <= 10.0f) {
-@@ -603,12 +771,12 @@
+@@ -473,12 +641,12 @@
  		}
  
  		// ... and now shrink the menu items in the same manner.
@@ -286,7 +288,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  		}
  
  		// Rotate menu clockwise.
-@@ -649,6 +817,16 @@
+@@ -519,6 +687,16 @@
  		s32 curSelectedItem = mSelectedItem;
  		if (mGamePad->checkFrameMeaning(0x21)) {
  			// Confirm currently selected item.
@@ -303,7 +305,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  			switch (curSelectedItem) {
  			case 0:
  				mSelectionConfirmed = true;
-@@ -683,22 +861,22 @@
+@@ -553,22 +731,22 @@
  			setDrawEnd();
  		} else if (mGamePad->checkFrameMeaning(0x4)) {
  			// Select the next item.
@@ -333,7 +335,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  
  				mBounceAnim = 0.0f; // reset animation
  
-@@ -710,9 +888,9 @@
+@@ -580,9 +758,9 @@
  			}
  		} else if (mGamePad->checkFrameMeaning(0x2)) {
  			// Select the previous item.
@@ -345,7 +347,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  				                    : curSelectedItem - 1;
  			} else {
  				mSelectedItem = 0;
-@@ -722,10 +900,10 @@
+@@ -592,10 +770,10 @@
  				SMSGetMSound()->startSoundSystemSE(MSD_SE_SY_CURSOR,
  				                                   0, nullptr, 0);
  
@@ -360,7 +362,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  
  				mBounceAnim = 0.0f;
  
-@@ -736,14 +914,14 @@
+@@ -606,14 +784,14 @@
  			}
  		}
  
@@ -378,7 +380,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  
  			JGeometry::TVec3<f32> pos(
  			    itemBounds.x1 + 0.5f * itemBounds.getWidth(),
-@@ -760,18 +938,18 @@
+@@ -630,18 +808,18 @@
  			s32 hw = mBounceAnim;
  			s32 hh = 0.5f * mBounceAnim;
  			animItemBounds.reform(-hw, -hh, hw, hh);
@@ -401,7 +403,7 @@ Reason: port: OPTIONS and QUIT GAME in the pause menu (src/pause_item_art.cpp, s
  		} else {
  			// Loop animation.
  			mBounceAnim = -0.5f;
-@@ -873,9 +1051,9 @@
+@@ -743,9 +921,9 @@
  	PauseMenuItem(mMenuItems, 0)->mWhite   = mItemColor;
  	PauseMenuItem(mMenuItems, 0)->mVisible = false;
  

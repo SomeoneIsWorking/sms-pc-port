@@ -1,6 +1,6 @@
 # Run under gdb with a fresh memory card and SMS_WARP=3,7,1 (Ricco Harbor),
 # headless. See docs/DEVELOPMENT.md for the invocation.
-# The F9 menu's Low Gravity and Infinite Air (decomp-patches/port-12-cheat-
+# The Cheats page's Low Gravity and Infinite Air (decomp-patches/port-12-cheat-
 # infinite-air.patch, port-13-cheat-low-gravity.patch). Low Gravity: a jump
 # from standing, A held (the left click, through the pad layer's key state)
 # until he lands, at each setting; the rise must go with 1 / gravity. Infinite

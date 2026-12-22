@@ -2,7 +2,7 @@
 #define PORT_SAVESTATE_MENU_H
 
 // The save state menu the game draws in its pause menu (src/savestate_menu.cpp).
-// The pause menu opens it (SAVE_STATE pressed there, patch zzzz-savestate-01),
+// Its row in OPTIONS opens it, or SAVE_STATE in the pause menu (patch zzzz-savestate-01), which
 // gives it the pad while it is open, and draws it over itself (patch
 // zzzz-savestate-02).
 

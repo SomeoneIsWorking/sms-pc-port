@@ -18,7 +18,7 @@ const int kCapH = 7;
 const int kPad = 6, kTitleH = 17, kRowH = 14, kFooterH = 18, kNoteH = 14;
 const int kRows = 14;  // rows shown at once; the list scrolls
 const int kColumnGap = 16, kMinWidth = 200, kMaxWidth = 340;
-const float kSizeScale = 1.20f;  // as the cheat menu's
+const float kSizeScale = 1.20f;
 
 const uint8_t kPanelBg[4] = {15, 15, 15, 240};
 const uint8_t kLine[4] = {80, 80, 92, 240};

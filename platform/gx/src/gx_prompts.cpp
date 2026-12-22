@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <algorithm>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -46,6 +47,7 @@
 // port_low_alloc. The standalone GX tests link without the runtime, and their
 // GXTexObj holds whole pointers, so this weak one stands in there.
 extern "C" __attribute__((weak)) void* port_low_alloc(unsigned long size) { return malloc(size); }
+extern "C" __attribute__((weak)) int port_pad_savestate_labels(int style, char labels[2][16]);  // platform/pad
 
 namespace {
 
@@ -237,14 +239,36 @@ int currentStyle() {
     return drawable(style) ? style : S_XBOX;
 }
 
+// Pictures by the names port_pad_savestate_labels gives an Xbox controller's buttons.
+const struct {
+    const char* label;
+    int picture;  // of drawXboxPrompt
+} kBindings[] = {{"A", 0},  {"B", 1},     {"X", 2},     {"Y", 3},   {"RB", 4},    {"LT", 5},    {"RT", 6},
+                 {"LB", 9}, {"View", 10}, {"Menu", 11}, {"Up", 12}, {"Down", 13}, {"Left", 14}, {"Right", 15}};
+
+// The picture of one part of SAVE_STATE's binding on an Xbox controller; null for a button without one.
+const uint8_t* bindingImage(int part) {
+    static std::map<int, uint8_t*> made;
+    char labels[2][16];
+    if (!port_pad_savestate_labels || port_pad_savestate_labels(1, labels) <= part) return nullptr;
+    for (const auto& b : kBindings) {
+        if (strcmp(b.label, labels[part])) continue;
+        uint8_t*& image = made[b.picture];
+        std::vector<uint8_t> rgba(size_t(kCell) * kCell * 4);
+        if (!image && gx::drawXboxPrompt(b.picture, kCell, rgba.data()) && (image = (uint8_t*)port_low_alloc(gxImageBytes())))
+            toGxImage(std::move(rgba), image);
+        return image;
+    }
+    return nullptr;
+}
+
 // The save state hint's style: the one chosen, or with Original or Automatic
 // prompts the device in use, so the keys show for the keyboard and the
 // buttons for a controller.
 int hintStyle() {
     init();
-    if (!s_auto && s_fixed != S_GAMECUBE) return s_fixed;
-    if (s_device == S_KEYBOARD) return S_KEYBOARD;
-    return s_pad > S_GAMECUBE ? s_pad : s_device;
+    const int style = !s_auto && s_fixed != S_GAMECUBE ? s_fixed : s_device != S_KEYBOARD && s_pad > S_GAMECUBE ? s_pad : s_device;
+    return style == S_KEYBOARD || drawable(style) ? style : S_XBOX;
 }
 
 }  // namespace
@@ -388,8 +412,10 @@ const void* port_button_glyph(int chr) {
         return plus;
     }
     if (chr == 0x10000 || chr == 0x10001) {
-        const Atlas* a = atlas(hintStyle());
-        return a && a->cells == kCells ? a->tex[kGlyphs + (chr - 0x10000)] : nullptr;
+        const int style = hintStyle();
+        const Atlas* a = atlas(style);
+        if (a && a->cells == kCells) return a->tex[kGlyphs + (chr - 0x10000)];
+        return style == S_XBOX ? bindingImage(chr - 0x10000) : nullptr;
     }
     const int g = glyphIndex(chr);
     if (g < 0) return nullptr;

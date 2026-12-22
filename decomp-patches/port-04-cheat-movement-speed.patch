@@ -1,4 +1,4 @@
-Reason: port: Movement Speed (F9 menu, factor 1/2/4): the real Mario's ground speed target and acceleration in doRunning, its swimming forward speed (doSwimming and the stroke boost in swimPaddleStart), and the forward speed the Hover nozzle adds each frame (TMario::rocketing) are multiplied by port_cheat_movement_speed (platform/misc/port_cheats.cpp); TEnemyMario is left alone through isMario()
+Reason: port: Movement Speed (OPTIONS, Cheats, factor 1/2/4): the real Mario's ground speed target and acceleration in doRunning, its swimming forward speed (doSwimming and the stroke boost in swimPaddleStart), and the forward speed the Hover nozzle adds each frame (TMario::rocketing) are multiplied by port_cheat_movement_speed (platform/misc/port_cheats.cpp); TEnemyMario is left alone through isMario()
 --- a/src/Player/MarioRun.cpp
 +++ b/src/Player/MarioRun.cpp
 @@ -596,1 +596,5 @@

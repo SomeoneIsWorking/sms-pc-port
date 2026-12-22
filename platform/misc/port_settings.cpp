@@ -23,7 +23,7 @@ extern "C" void port_log(const char* fmt, ...);
 namespace {
 
 const char* const kPageNames[PORT_SETTINGS_PAGE_COUNT] = {"Graphics", "Display", "Sound", "Camera",
-                                                              "Controls", "Gameplay", "HUD"};
+                                                              "Controls", "Gameplay", "HUD", "Cheats"};
 const char* const kPageHints[PORT_SETTINGS_PAGE_COUNT] = {
     "How sharp and detailed the picture is.",
     "The window, the screen's shape, colours and frame rate.",
@@ -31,7 +31,8 @@ const char* const kPageHints[PORT_SETTINGS_PAGE_COUNT] = {
     "How the camera and FLUDD's aim turn, with the stick or the mouse.",
     "The triggers, the sticks, rumble and the buttons shown.",
     "Saving, cutscenes and who you play as.",
-    "What is shown over the picture, and where."};
+    "What is shown over the picture, and where.",
+    "They last until the game closes. No achievements are earned with one on."};
 
 // ------------------------------------------------------------------ presets
 // The launcher's Low, Medium, High and Ultra (sms-launcher src/presets.js): the settings each
@@ -146,6 +147,8 @@ void build() {
     t = port_runtime_settings(&n);
     add(t, n);
     t = port_hud_settings(&n);
+    add(t, n);
+    t = port_cheat_settings(&n);
     add(t, n);
     t = mp_port_settings(&n);
     add(t, n);
@@ -283,7 +286,7 @@ bool forLauncher() {
 void recordForFile(const PortSetting* s, int index, const char* text);
 
 void record(const PortSetting* s, int index, const char* text) {
-    if (!s->id) return;
+    if (!s->id || s->page == PORT_SETTINGS_PAGE_CHEATS) return;
     if (!forLauncher()) {
         recordForFile(s, index, text);
         return;

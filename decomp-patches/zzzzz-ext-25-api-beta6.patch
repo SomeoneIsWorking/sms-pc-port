@@ -68,7 +68,7 @@ Reason: extensions (ext/, port_ext.h) hear of save files loaded, started anew, c
  #endif
  #include <GC2D/GCConsole2.hpp>
  #include <GC2D/MessageUtil.hpp>
-@@ -522,6 +525,14 @@
+@@ -236,6 +239,14 @@
  		                   GMSP01("/cmn2d/scenarioname.bmg"),
  		                   GMSE01("/common/2d/scenarioname.bmg")));
  		s16 shineID = SMS_getShineID(shineStage, flag, false);

@@ -53,6 +53,11 @@ f32 letteringWidth(const char* s, f32 cap);
 // A heading in the colours of the pause menu's PAUSE, each letter tilted its own way and dropping in
 // after the one before; `ticks` since it appeared (120 a second). Its width.
 f32 heading(const char* s, f32 x, f32 y, f32 cap, u32 ticks, u8 alpha);
+// The band along the bottom of a menu, with a line of text in it (made smaller to fit); its top.
+f32 footer(f32 width, f32 height, const char* note, u32 colour, u8 alpha);
+const f32 kFooterH = 92.0f;
+// A button (its character in the system font) and what it does, on the footer's last line; the width.
+f32 legend(const char* button, const char* what, f32 x, f32 height, u8 alpha);
 // 0 to 1, slowing to its end.
 f32 ease(f32 t);
 // A Sunshine menu sound (MSD_SE_SY_*).

@@ -36,6 +36,7 @@ enum {
 	PORT_SETTINGS_PAGE_CONTROLS,
 	PORT_SETTINGS_PAGE_GAMEPLAY,
 	PORT_SETTINGS_PAGE_HUD,
+	PORT_SETTINGS_PAGE_CHEATS, // not saved: they last until the game closes
 	PORT_SETTINGS_PAGE_COUNT
 };
 
@@ -64,6 +65,7 @@ const PortSetting* port_pad_settings(int* count);
 const PortSetting* port_audio_settings(int* count);
 const PortSetting* port_runtime_settings(int* count);
 const PortSetting* port_hud_settings(int* count);      // the HUD page (port_hud_settings.cpp)
+const PortSetting* port_cheat_settings(int* count);    // the Cheats page (platform/misc/port_cheats.cpp)
 const PortSetting* mp_port_settings(int* count);       // the multiplayer host's (ext/multiplayer/sync/mp_settings.cpp)
 const PortSetting* port_character_settings(int* count); // the character (platform/misc/port_character.cpp)
 const PortSetting* port_card_settings(int* count);      // the memory card (platform/card/card_options.cpp)

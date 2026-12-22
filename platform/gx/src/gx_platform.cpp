@@ -5,7 +5,6 @@
 // surface.  GXInit brings this up automatically if the host has not called
 // GXPC_Init itself, and every GXCopyDisp presents the XFB to the window.
 #include "gx_internal.h"
-#include "gx_cheat_menu.h"
 #include "gx_warp_menu.h"
 #include "gx_quit_prompt.h"
 #include "gx_bug_report_form.h"
@@ -354,7 +353,7 @@ void setFullscreen(bool on) {
 // cursor, which they click with.
 bool s_menuOpen = false, s_capturedBeforeMenu = false, s_menuCursor = false;
 
-bool menuVisible() { return cheatMenuVisible() || warpMenuVisible() || quitPromptVisible() || bugReportFormVisible(); }
+bool menuVisible() { return warpMenuVisible() || quitPromptVisible() || bugReportFormVisible(); }
 bool mouseFree() { return menuVisible() || s_settingsMenuOpen; }
 // Fullscreen (borderless or exclusive) hides the cursor. When F10 releases
 // mouse look the cursor must come back, or the release looks like it did
@@ -1255,7 +1254,6 @@ int GXPC_GameInputBlocked(void) { return menuVisible(); }
 int GXPC_RequestQuit(void) {
 #ifdef SMS_GX_HAVE_SDL2
     if (s_mode != MODE_WINDOW || !s_window) return 0;
-    if (cheatMenuVisible()) cheatMenuToggle();
     if (warpMenuVisible()) warpMenuToggle();
     quitPromptOpen();
     syncMenuInput();
@@ -1375,7 +1373,6 @@ void GXPC_Present(const void* xfb) {
             GXPC_PresentXFB(xfb, w, h);
             modLayerRender(w, h);
             GXPC_OverlayDraw(w, h);
-            cheatMenuRender(w, h);
             warpMenuRender(w, h);
             quitPromptRender(w, h);
             bugReportFormRender(w, h);
@@ -1455,20 +1452,12 @@ extern "C" int GXPC_ControllerType(int which) {
     return -1;
 }
 
-// A multiplayer guest (SMS_MULTIPLAYER=join): the warp and cheat menus are the
-// host's, as the stage and the game's rules are (a guest's warp left the others).
-static bool multiplayerGuest() {
+int GXPC_MultiplayerGuest(void) {
     static const bool guest = [] {
         const char* e = getenv("SMS_MULTIPLAYER");
         return e && !strcmp(e, "join");
     }();
     return guest;
-}
-static void guestMenuRefused(const char* menu) {
-    static bool told[2];
-    bool& t = told[menu[0] == 'c'];
-    if (!t) logmsg("multiplayer: the %s menu is the host's; not opening it in a joined game", menu);
-    t = true;
 }
 
 // With SMS_NINTENDO_LAYOUT, a controller printed like Nintendo's that SDL reads
@@ -1561,17 +1550,6 @@ void dispatchEvent(SDL_Event& ev) {
         if (ev.type == SDL_KEYDOWN && !ev.key.repeat) GXPC_OverlayToggle();
         return;
     }
-    // F9 opens and closes the cheat menu and is kept from the pad layer
-    if ((ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP) && ev.key.keysym.scancode == SDL_SCANCODE_F9) {
-        if (ev.type == SDL_KEYDOWN && !ev.key.repeat && multiplayerGuest() && !cheatMenuVisible()) {
-            guestMenuRefused("cheat");
-        } else if (ev.type == SDL_KEYDOWN && !ev.key.repeat) {
-            if (warpMenuVisible()) warpMenuToggle();
-            cheatMenuToggle();
-            syncMenuInput();
-        }
-        return;
-    }
     // F8 or a controller's Back (Select) button opens the warp menu while
     // the debug overlay is open, and closes it; a press that does either
     // is kept from the pad layer, release included. Otherwise they reach
@@ -1583,10 +1561,9 @@ void dispatchEvent(SDL_Event& ev) {
         bool& held = s_warpToggleHeld[warpButton];
         const bool down = ev.type == SDL_KEYDOWN || ev.type == SDL_CONTROLLERBUTTONDOWN;
         const bool repeat = warpKey && ev.key.repeat;
-        if (down && !repeat && !warpMenuVisible() && GXPC_OverlayVisible() && multiplayerGuest()) {
-            guestMenuRefused("warp");
+        if (down && !repeat && !warpMenuVisible() && GXPC_OverlayVisible() && GXPC_MultiplayerGuest()) {
+            logmsg("multiplayer: the warp menu is the host's; not opening it in a joined game");
         } else if (down && !repeat && (warpMenuVisible() || GXPC_OverlayVisible())) {
-            if (cheatMenuVisible()) cheatMenuToggle();
             warpMenuToggle();
             syncMenuInput();
             held = true;
@@ -1632,7 +1609,7 @@ void dispatchEvent(SDL_Event& ev) {
         return;
     }
     // The menus' own keys, buttons and clicks never reach the pad layer (Escape would quit)
-    if (cheatMenuHandleEvent(ev) || warpMenuHandleEvent(ev)) {
+    if (warpMenuHandleEvent(ev)) {
         syncMenuInput();
         return;
     }

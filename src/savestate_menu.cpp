@@ -1,10 +1,10 @@
 // Port: the save state menu, drawn by the game in its pause menu (save
-// states, port_savestate.h). L1 + R1 there opens it: the states as a list on
+// states, port_savestate.h). OPTIONS, or L1 + R1 in the pause menu, opens it: the states as a list on
 // the HUD's brushstrokes, beside a stack of their pictures that scrolls as
 // the list does, the selection in front, the states before and after it
 // behind, above and below. Both show one selection in one list
 // (port_savestate_scan), which up and down (or left and right) step through.
-// A loads, Y deletes (pressed twice), B goes back to the pause menu.
+// A loads, Y deletes (pressed twice), B goes back.
 //
 // Everything it draws is the game's: the system font (its button glyphs swap
 // for the controller in use, patch zzz-prompts-01), the HUD's art from
@@ -46,22 +46,24 @@ extern "C" void GXPC_HudPieceEnd(void);
 namespace {
 
 // layout, in the pause menu's 2D units (the viewport, 640 wide)
-const int kListRows    = 5;
+const int kListRows    = 4;
 const f32 kListX       = 26.0f;
-const f32 kListTop     = 62.0f;
+const f32 kListTop     = 94.0f;
 const f32 kRowW        = 282.0f;
 const f32 kRowH        = 64.0f;
 const f32 kPictureFromRight = 162.0f; // the front picture's centre, from the right edge
-const f32 kPictureY    = 168.0f;
-const f32 kPictureW    = 220.0f;
-const f32 kStackStep   = 74.0f;  // how far above and below the front the neighbours sit
-const f32 kTextSize    = 14.0f;
+const f32 kPictureY    = 160.0f;
+const f32 kPictureW    = 204.0f;
+const f32 kStackStep   = 62.0f;  // how far above and below the front the neighbours sit
+
+const f32 kLegendX     = 78.0f;
 
 const u32 kSelectedRow = 0x28AA28FF; // the HUD counters' green
 const u32 kOtherRow    = 0x6E28A0FF; // the pause menu's stage panel purple
 const u32 kWhite       = 0xFFFFFFFF;
 const u32 kPale        = 0xE1EBFFFF;
 const u32 kNoteColour  = 0xFFD25AFF;
+const u32 kGold        = 0xFFE65AFF; // a key's name
 const u32 kFrame       = 0xFFF8D2FF; // the front picture's photo border
 const u32 kOtherFrame  = 0xFFFFFFFF;
 
@@ -72,6 +74,7 @@ f32 sShown;      // the picture stack's position, chasing sSelected
 f32 sListFirst;  // the list's first row shown, chasing its target
 bool sDeleteArmed;
 u8 sAlpha;       // the pause menu's fade
+u32 sOpenTicks;  // movement ticks open, for the heading
 u32 sTicks;      // movement ticks open (120 a second), for the selected row's bounce
 char sNote[96];
 
@@ -184,6 +187,38 @@ void drawRow(int index, f32 y, u8 alpha)
 		art(sArt.cursor, kListX - 2.0f, y + 18.0f, 24.0f * 32 / 46, 24.0f, -90.0f, kWhite, alpha);
 }
 
+// SAVE_STATE's buttons in a row from x, centred on y; the width (alpha 0 only measures).
+f32 stateButtons(f32 x, f32 y, f32 size, u8 alpha)
+{
+	PortSaveStateHint hint;
+	port_savestate_hint(&hint);
+	const f32 start = x;
+	for (int i = 0; i < hint.count; i++) {
+		if (i > 0) {
+			// a picture too: the font's plus is the X button
+			const f32 plus = size * 0.5f;
+			x += 3.0f;
+			if (alpha) {
+				gpSystemFont->setGX();
+				gpSystemFont->setCharColor(JUtility::TColor(255, 255, 255, alpha));
+				gpSystemFont->drawChar_scale(x, y + plus * 0.45f, plus, plus, PORT_PROMPT_PLUS, false);
+			}
+			x += plus + 3.0f;
+		}
+		if (hint.hasImage[i]) {
+			if (alpha) {
+				gpSystemFont->setGX();
+				gpSystemFont->setCharColor(JUtility::TColor(255, 255, 255, alpha));
+				gpSystemFont->drawChar_scale(x, y + size * 0.45f, size, size, PORT_PROMPT_SAVESTATE + i, false);
+			}
+			x += size;
+		} else {
+			x += lettering(hint.label[i], x, y, size * 0.45f, kGold, LEFT, alpha);
+		}
+	}
+	return x - start;
+}
+
 } // namespace
 
 bool SaveStateMenuIsOpen() { return sOpen; }
@@ -202,6 +237,7 @@ void SaveStateMenuOpen()
 	sDeleteArmed = false;
 	sTicks       = 0;
 	sNote[0]     = 0;
+	sOpenTicks   = 0;
 	sOpen        = true;
 	sound(MSD_SE_SY_2D_IN);
 }
@@ -216,6 +252,7 @@ void SaveStateMenuMove(TMarioGamePad* pad)
 	if (!sOpen)
 		return;
 	++sTicks;
+	++sOpenTicks;
 	// two ways through one list: up and down (the list), left and right (the pictures)
 	if (pad->checkFrameMeaning(0x2) || pad->checkFrameMeaning(0x8))
 		selectState(sSelected - 1);
@@ -274,33 +311,27 @@ void SaveStateMenuDraw(const JDrama::TRect& screen)
 	graph.setup2D();
 	wholeScreen(width, height);
 
-	// the paused game behind, its HUD and pause menu too, darker
-	fill(width / 2, height / 2, width, height, 0.0f, 0x000014C8, alpha);
-
-	// the heading, with the buttons that opened it, over the list
-	GXPC_HudPieceBegin(kListX, kListX + kRowW);
-	f32 x = 28.0f + text("LOAD SAVE STATE", 28.0f, 14.0f, 22.0f, kWhite, LEFT, alpha) + 12.0f;
-	PortSaveStateHint hint;
-	port_savestate_hint(&hint);
-	for (int i = 0; i < hint.count; i++) {
-		gpSystemFont->setGX();
-		gpSystemFont->setCharColor(JUtility::TColor(255, 255, 255, alpha));
-		if (hint.hasImage[i]) {
-			gpSystemFont->drawChar_scale(x, 40.0f, 26.0f, 26.0f, PORT_PROMPT_SAVESTATE + i, false);
-			x += 30.0f;
-		} else {
-			x += text(hint.label[i], x, 18.0f, 14.0f, kPale, LEFT, alpha) + 8.0f;
-		}
-	}
+	// the paused game behind, darker
+	fill(width / 2, height / 2, width, height, 0.0f, 0x00001EB4, alpha);
+	art(sArt.brush, 250.0f, 50.0f, 560.0f, 66.0f, 0.0f, 0x1E50C8FF, (u8)(alpha * 0.85f));
+	heading("SAVE STATES", 46.0f, 46.0f, 34.0f, sOpenTicks, alpha);
 
 	if (sCount == 0) {
-		GXPC_HudPieceEnd();
-		text("No save states yet", width / 2, 180.0f, 20.0f, kWhite, CENTRE, alpha);
-		text("Save one in a level with the buttons above", width / 2, 210.0f, 13.0f, kPale, CENTRE, alpha);
-		text("# Back", width / 2, height - 36.0f, 15.0f, kWhite, CENTRE, alpha);
+		lettering("NO SAVE STATES YET", width / 2, 176.0f, 20.0f, kWhite, CENTRE, alpha);
+		// how to make one, with the buttons bound to it
+		const f32 y = 226.0f, size = 30.0f, cap = 13.0f;
+		const char* const kBefore = "PRESS";
+		const char* const kAfter  = "IN A LEVEL TO MAKE ONE";
+		f32 x = (width - letteringWidth(kBefore, cap) - letteringWidth(kAfter, cap) - stateButtons(0.0f, y, size, 0) - 20.0f) / 2;
+		x += lettering(kBefore, x, y, cap, kWhite, LEFT, alpha) + 10.0f;
+		x += stateButtons(x, y, size, alpha) + 10.0f;
+		lettering(kAfter, x, y, cap, kWhite, LEFT, alpha);
+		footer(width, height, "", kWhite, alpha);
+		legend("#", "BACK", kLegendX, height, alpha);
 		return;
 	}
 
+	GXPC_HudPieceBegin(kListX, kListX + kRowW);
 	// the list: the rows near the selection, sliding as it moves
 	const int first = (int)sListFirst;
 	for (int i = first - 1; i <= first + kListRows; i++) {
@@ -338,28 +369,29 @@ void SaveStateMenuDraw(const JDrama::TRect& screen)
 	const PortSaveStateInfo* st = port_savestate_scanned(sSelected);
 	if (st) {
 		// the world's banner from the episode select, else its name
-		if (worldName(st, true, kPictureX, 316.0f, 24.0f, CENTRE, alpha) == 0.0f)
-			text(st->stageName, kPictureX, 304.0f, 20.0f, kWhite, CENTRE, alpha);
+		if (worldName(st, true, kPictureX, 290.0f, 23.0f, CENTRE, alpha) == 0.0f)
+			text(st->stageName, kPictureX, 279.0f, 20.0f, kWhite, CENTRE, alpha);
 		if (st->episodeName[0])
-			text(st->episodeName, kPictureX, 332.0f, 12.5f, kWhite, CENTRE, alpha);
+			text(st->episodeName, kPictureX, 305.0f, 12.5f, kWhite, CENTRE, alpha);
 		if (st->hasCounts) {
 			f32 cx = kPictureX - 86.0f;
-			cx += icon(sArt.coin, cx, 362.0f, 20.0f, alpha) + 2.0f;
-			cx += count(sArt, st->coins, cx, 363.0f, 16.0f, alpha) + 22.0f;
-			cx += icon(sArt.life, cx, 362.0f, 20.0f, alpha) + 2.0f;
-			count(sArt, st->lives, cx, 363.0f, 16.0f, alpha);
+			cx += icon(sArt.coin, cx, 336.0f, 20.0f, alpha) + 2.0f;
+			cx += count(sArt, st->coins, cx, 337.0f, 16.0f, alpha) + 22.0f;
+			cx += icon(sArt.life, cx, 336.0f, 20.0f, alpha) + 2.0f;
+			count(sArt, st->lives, cx, 337.0f, 16.0f, alpha);
 		}
 		char position[24];
-		snprintf(position, sizeof position, "%d of %d", sSelected + 1, sCount);
-		text(position, width - 28.0f, 20.0f, 12.0f, kPale, RIGHT, alpha);
+		snprintf(position, sizeof position, "%d OF %d", sSelected + 1, sCount);
+		lettering(position, width - 28.0f, 46.0f, 13.0f, kWhite, RIGHT, alpha);
 	}
 	GXPC_HudPieceEnd();
 
-	// a note, then the buttons (the font's button glyphs, as the game writes them)
 	const char* note = sNote;
 	if (!note[0] && st && st->sameGame && !st->exact)
 		note = "Saved by another version: loads Mario's place and progress";
-	if (note[0])
-		text(note, width / 2, height - 62.0f, 12.0f, kNoteColour, CENTRE, alpha);
-	text("@ Load     \xA5 Delete     # Back", width / 2, height - 36.0f, 15.0f, kWhite, CENTRE, alpha);
+	footer(width, height, note, kNoteColour, alpha);
+	f32 x = kLegendX;
+	x += legend("@", "LOAD", x, height, alpha) + 34.0f;
+	x += legend("\xA5", "DELETE", x, height, alpha) + 34.0f;
+	legend("#", "BACK", x, height, alpha);
 }

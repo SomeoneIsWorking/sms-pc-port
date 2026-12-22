@@ -45,7 +45,7 @@ Run it after changes to the game's code (decomp patches, objects, managers) and 
 
 ## What doesn't count
 
-An achievement isn't unlocked by play after a save state is loaded or the warp menu is used (until the next file select), or while a cheat from the F9 menu is on (for the rest of that stage).
+An achievement isn't unlocked by play after a save state is loaded or the warp menu is used (until the next file select), or while a cheat (OPTIONS, Cheats) is on (for the rest of that stage).
 Modded stages or code (`SMS_MOD`, as the world editor's Play in game sets; `SMS_CODE_MODS`; a native mod that sets the save file's flags or warps the player) don't count either.
 Loading a file that already has everything unlocks nothing: an achievement unlocks when you do the thing, as the reference set's do.
 

@@ -3,7 +3,8 @@
 
 // The lettering of the game's menu words (CONTINUE, SAVE, OPTIONS) letter by letter, for menu text of
 // the port's own (platform/misc/menu_letters.cpp). The letters are cut from the disc's word pictures, or
-// a texture pack's when it has them: every capital but J, the digits, and a few marks.
+// a texture pack's when it has them: every capital (J made from U), the digits,
+// and a few marks.
 // It is host memory, outside a save state.
 
 #ifdef __cplusplus

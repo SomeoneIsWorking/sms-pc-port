@@ -1,4 +1,4 @@
-Reason: port: Coin Multiplier (F9 menu, factor 1/2/5/10): one yellow coin pickup adds the factor in coins (port_cheat_coin_multiplier in platform/misc/port_cheats.cpp); the 100-coin Shine fires when a pickup passes 100 and the 1-up when it passes a multiple of 50; blue and red coins are not changed
+Reason: port: Coin Multiplier (OPTIONS, Cheats, factor 1/2/5/10): one yellow coin pickup adds the factor in coins (port_cheat_coin_multiplier in platform/misc/port_cheats.cpp); the 100-coin Shine fires when a pickup passes 100 and the 1-up when it passes a multiple of 50; blue and red coins are not changed
 --- a/src/System/FlagManager.cpp
 +++ b/src/System/FlagManager.cpp
 @@ -355,2 +355,11 @@

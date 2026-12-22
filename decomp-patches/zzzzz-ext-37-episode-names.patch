@@ -1,7 +1,7 @@
 Reason: extensions (port_ext.h's episodeName) may name an episode: the episode select and the pause menu show their name, and a save state made in it is listed with it; an episode standing for a Shine the message bank has no name for (70..119, scScenarioNameTable) or for none shows none instead of a message read past the table: the native mod API's world->set_episode_name (API 1.8 beta 4, ext/modapi)
 --- a/src/GC2D/PauseMenu2.cpp
 +++ b/src/GC2D/PauseMenu2.cpp
-@@ -419,6 +419,7 @@
+@@ -249,6 +249,7 @@
  #endif
  		const char* scenarioName;
  #ifdef TARGET_PC
@@ -9,10 +9,12 @@ Reason: extensions (port_ext.h's episodeName) may name an episode: the episode s
  		// BetterSunshineEngine: the word at 0x80156D5C (`b 0x80156E04`) goes
  		// straight to the scenario-name call, past the checks and the pane
  		// moves; that call is loadScenarioNameFromBMGAfterStubStub at retail
-@@ -429,6 +430,18 @@
+@@ -257,6 +258,18 @@
+ 		if (sms_mod_n_ && sms_mod_word(0x80156D5C, &sms_mod_w_)) {
+ 			SMS_MOD_GPR(29, this);
  			scenarioName = ((const char* (*)(void*))sms_mod_n_)(scenarioBmg);
- 		} else
- #endif
++		} else
++#endif
 +#ifdef TARGET_PC
 +		// the episode's name as an extension has it (port_ext.h); and none
 +		// for a Shine the bank has no name for (it names Shines 0..69,
@@ -23,11 +25,9 @@ Reason: extensions (port_ext.h's episodeName) may name an episode: the episode s
 +			scenarioName = "";
 +			mStageName->add(0, 0xF);
 +			mMenuPane->add(0, 0x1E);
-+		} else
-+#endif
+ 		} else
+ #endif
  		if (scenarioBmg == nullptr || shineID == -1 || shineStage == 0) {
- 			scenarioName = "";
- 			mStageName->add(0, 0xF);
 --- a/src/GC2D/SelectMenu.cpp
 +++ b/src/GC2D/SelectMenu.cpp
 @@ -99,6 +99,20 @@

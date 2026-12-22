@@ -1,4 +1,4 @@
-Reason: port: God Mode (F9 menu): TMario::decHP takes no health from the player's Mario, and thinkParams keeps it at mHPMax (not after game over), while port_cheat_god_mode is set (platform/misc/port_cheats.cpp); TEnemyMario is left alone through isMario()
+Reason: port: God Mode (OPTIONS, Cheats): TMario::decHP takes no health from the player's Mario, and thinkParams keeps it at mHPMax (not after game over), while port_cheat_god_mode is set (platform/misc/port_cheats.cpp); TEnemyMario is left alone through isMario()
 --- a/src/Player/MarioCollision.cpp
 +++ b/src/Player/MarioCollision.cpp
 @@ -7,6 +7,11 @@

@@ -60,7 +60,9 @@ endif()
 set(SMS_PORT_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../port-assets" CACHE PATH "Path to port-assets")
 set(_prompt_svgs "")
 foreach(_glyph gamepad-xbox360/face_a gamepad-xbox360/face_b gamepad-xbox360/face_x gamepad-xbox360/face_y
-        gamepad-xbox360/rb gamepad-xbox360/lt gamepad-xbox360/rt gamepad-xbox360/rs devices/gamepad_picture)
+        gamepad-xbox360/rb gamepad-xbox360/lt gamepad-xbox360/rt gamepad-xbox360/rs devices/gamepad_picture
+        gamepad-xbox360/lb gamepad-xbox360/back gamepad-xbox360/start gamepad-xbox360/dpad_up gamepad-xbox360/dpad_down
+        gamepad-xbox360/dpad_left gamepad-xbox360/dpad_right)
     set(_svg "${SMS_PORT_ASSETS_DIR}/sets/${_glyph}.svg")
     if(NOT EXISTS "${_svg}")
         message(FATAL_ERROR "${_svg} is missing: run `git submodule update --init port-assets`")
@@ -130,9 +132,9 @@ if(TARGET SDL2::SDL2)
     target_compile_definitions(sms_gx PRIVATE SMS_GX_HAVE_SDL2=1)
     target_link_libraries(sms_gx PUBLIC SDL2::SDL2)
     message(STATUS "sms_gx: SDL2 window support")
-    # The cheat menu (F9), the warp menu (F8), the quit prompt (Escape), the bug report form (B), the save state messages, auto save's
+    # The warp menu (F8), the quit prompt (Escape), the bug report form (B), the save state messages, auto save's
     # indicator, co-op's card and extensions' text in the window.
-    target_sources(sms_gx PRIVATE src/gx_cheat_menu.cpp src/gx_warp_menu.cpp src/gx_quit_prompt.cpp src/gx_bug_report_form.cpp
+    target_sources(sms_gx PRIVATE src/gx_warp_menu.cpp src/gx_quit_prompt.cpp src/gx_bug_report_form.cpp
                    src/gx_savestate_overlay.cpp src/gx_autosave_overlay.cpp src/gx_coop_overlay.cpp src/gx_ext_overlay.cpp)
 else()
     message(STATUS "sms_gx: SDL2 not found - no window support")
@@ -287,11 +289,10 @@ if(SMS_GX_BUILD_TESTS)
     # x86, never x87 extended precision, and no contraction. Source file
     # properties are per directory, so the tests' copy needs its own.
     set(SMS_GX_MSL_MATH ${CMAKE_CURRENT_SOURCE_DIR}/../misc/msl_math.c)
-    # The cheat menu reads the port_cheat_* flags and the warp menu the warp
-    # list, which the port defines (platform/misc).
+    # The warp menu's count of warps and its list, which the port defines (platform/misc).
     set(SMS_GX_PORT_CHEATS ${CMAKE_CURRENT_SOURCE_DIR}/../misc/port_cheats.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../misc/port_warp.cpp)
-    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../misc/port_warp.cpp PROPERTIES
+    set_source_files_properties(${SMS_GX_PORT_CHEATS} PROPERTIES
         INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/../../src/port_include)
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i.86)$" OR CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
         set(_sms_gx_msl_opts "-msse2;-mfpmath=sse;-ffp-contract=off")

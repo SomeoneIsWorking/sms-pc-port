@@ -1,4 +1,4 @@
-Reason: port: Infinite Air (F9 menu, port_cheat_infinite_air in platform/misc/port_cheats.cpp): thinkWaterSurface keeps the player's Mario's air meter full under water and in the diving helmet, so he can't drown. TEnemyMario is left alone through isMario()
+Reason: port: Infinite Air (OPTIONS, Cheats, port_cheat_infinite_air in platform/misc/port_cheats.cpp): thinkWaterSurface keeps the player's Mario's air meter full under water and in the diving helmet, so he can't drown. TEnemyMario is left alone through isMario()
 --- a/src/Player/MarioMove.cpp
 +++ b/src/Player/MarioMove.cpp
 @@ -2274,6 +2274,10 @@

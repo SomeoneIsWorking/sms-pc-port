@@ -415,7 +415,6 @@ void shaderPrepareStage(int stage);  // while a stage loads: its programs (the w
 // cached bitmaps. GXPC_DrawOverlay draws the debug overlay's slot.
 enum OverlaySlot {
     OVERLAY_DEBUG,
-    OVERLAY_CHEAT_MENU,
     OVERLAY_WARP_MENU,
     OVERLAY_QUIT_PROMPT,
     OVERLAY_BUG_REPORT,  // the bug report's form (gx_bug_report_form.cpp)

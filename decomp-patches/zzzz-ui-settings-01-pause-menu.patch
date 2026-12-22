@@ -1,4 +1,4 @@
-Reason: port: the settings menu (src/settings_menu.cpp) over the pause menu, which the pause menu's OPTIONS item opens (zzzzz-pause-items-01); the menu has the pad while it is open and draws last in the frame, over the HUD, as the save state menu does
+Reason: port: the pause menu hosts the settings menu (src/settings_menu.cpp): the menu has the pad while it is open and the pause menu does not draw itself meanwhile
 --- a/src/GC2D/PauseMenu2.cpp
 +++ b/src/GC2D/PauseMenu2.cpp
 @@ -38,6 +38,7 @@
@@ -8,20 +8,20 @@ Reason: port: the settings menu (src/settings_menu.cpp) over the pause menu, whi
 +#include "port_settings_menu.h"
  #include <string.h>
  
- // sms_gx widescreen: with the HUD at the screen edges (SMS_WIDESCREEN_HUD=edges)
-@@ -151,6 +152,11 @@
+ // A position-only state load closes the menu as Continue does (patch
+@@ -68,6 +69,11 @@
+ 	// under the save state menu only the paused game shows
+ 	if (mState == MENU_OPEN && SaveStateMenuIsOpen()) {
  		SaveStateMenuSetAlpha(mMenuPane->getAlpha());
- 		return;
- 	}
++		return;
++	}
 +	// and under the settings menu
 +	if (mState == MENU_OPEN && SettingsMenuIsOpen()) {
 +		SettingsMenuSetAlpha(mMenuPane->getAlpha());
-+		return;
-+	}
+ 		return;
+ 	}
  #endif
- 	switch (mState) {
- 	case MENU_APPEARING: {
-@@ -179,11 +185,14 @@
+@@ -97,11 +103,14 @@
  		PauseTrackerDraw(gfx->getViewport(), mMenuPane->getAlpha());
  		gfx->setScissor(gfx->getScissor());
  	}
@@ -39,19 +39,18 @@ Reason: port: the settings menu (src/settings_menu.cpp) over the pause menu, whi
  #endif
  }
  
-@@ -551,6 +560,11 @@
+@@ -467,6 +476,11 @@
+ 	// the save state menu has the pad while it is open
+ 	if (mState == MENU_OPEN && SaveStateMenuIsOpen()) {
  		SaveStateMenuMove(mGamePad);
- 		return;
- 	}
++		return;
++	}
 +	// the settings menu has it while it is open
 +	if (mState == MENU_OPEN && SettingsMenuIsOpen()) {
 +		SettingsMenuMove(mGamePad);
-+		return;
-+	}
+ 		return;
+ 	}
  	// L and R step the tracker through the areas (src/pause_tracker.cpp)
- 	if (mState == MENU_OPEN && port_pause_tracker)
- 		PauseTrackerMove(mGamePad);
-Reason: port: Y in the pause menu opens the settings menu (src/settings_menu.cpp), hinted under the save state hint; the menu has the pad while it is open and draws last in the frame, over the HUD, as the save state menu does
 --- a/src/System/Application.cpp
 +++ b/src/System/Application.cpp
 @@ -998,6 +998,7 @@

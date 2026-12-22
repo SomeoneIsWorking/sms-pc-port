@@ -16,7 +16,8 @@
 
 namespace {
 
-// A B X Y, then RB for Z, LT and RT for L and R, the right stick for the C-stick, and the controller.
+// A B X Y, then RB for Z, LT and RT for L and R, the right stick for the C-stick, the controller,
+// then what else SAVE_STATE can be bound to (gx_prompts.cpp, kBindings).
 const char* const kXboxSvgs[] = {
 #include "gx_prompt_svgs.inc"
 };

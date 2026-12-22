@@ -1,6 +1,6 @@
 # Run under gdb with a fresh memory card and SMS_WARP=2,7,1 (Bianco Hills),
 # headless. See docs/DEVELOPMENT.md for the invocation.
-# The F9 menu's Infinite FLUDD (decomp-patches/port-07-cheat-infinite-fludd.patch)
+# The Cheats page's Infinite FLUDD (decomp-patches/port-07-cheat-infinite-fludd.patch)
 # with the Rocket and the Hover nozzle: holds R (Space) through the pad layer's
 # key state from a full tank, with the cheat off and on. The Rocket must go as
 # high with the cheat as without it (its timer ends the launch), and the Hover

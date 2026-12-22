@@ -1,4 +1,4 @@
-Reason: port: Low Gravity (F9 menu, divisor 1/2/4, port_cheat_low_gravity in platform/misc/port_cheats.cpp): fallProcess pulls the player's Mario down by his gravity (normal, spin jump and dive) divided by the setting, so he jumps higher and falls slower; the terminal speed and everything else stay. TEnemyMario is left alone through isMario()
+Reason: port: Low Gravity (OPTIONS, Cheats, divisor 1/2/4, port_cheat_low_gravity in platform/misc/port_cheats.cpp): fallProcess pulls the player's Mario down by his gravity (normal, spin jump and dive) divided by the setting, so he jumps higher and falls slower; the terminal speed and everything else stay. TEnemyMario is left alone through isMario()
 --- a/src/Player/MarioPhysics.cpp
 +++ b/src/Player/MarioPhysics.cpp
 @@ -540,10 +540,19 @@

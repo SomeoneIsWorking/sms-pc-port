@@ -1,4 +1,4 @@
-Reason: port: Infinite FLUDD (F9 menu, port_cheat_infinite_fludd in platform/misc/port_cheats.cpp): the player's FLUDD uses no water in the nozzle emit() functions or in TWaterGun::damage(), and thinkParams refills its tank; Hover and Turbo stay active while R is held instead of ending by their timer (the Rocket keeps its timer, which sets how high it launches Mario), and the normal Spray keeps its starting pressure while R is held. The Spray and Yoshi bombs keep their timers; TEnemyMario is left alone through isMario()
+Reason: port: Infinite FLUDD (OPTIONS, Cheats, port_cheat_infinite_fludd in platform/misc/port_cheats.cpp): the player's FLUDD uses no water in the nozzle emit() functions or in TWaterGun::damage(), and thinkParams refills its tank; Hover and Turbo stay active while R is held instead of ending by their timer (the Rocket keeps its timer, which sets how high it launches Mario), and the normal Spray keeps its starting pressure while R is held. The Spray and Yoshi bombs keep their timers; TEnemyMario is left alone through isMario()
 --- a/src/Player/MarioMove.cpp
 +++ b/src/Player/MarioMove.cpp
 @@ -2468,1 +2468,2 @@

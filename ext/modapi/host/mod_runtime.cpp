@@ -1506,7 +1506,7 @@ const char* portKey(int sc)
 		const char* what;
 	} kPort[] = {
 		{"`", "the debug overlay"},     {"F7", "the game speed (with the overlay)"}, {"F8", "the warp menu"},
-		{"F9", "the cheat menu"},       {"F10", "the mouse camera"},                 {"F11", "fullscreen"},
+		{"F10", "the mouse camera"},                 {"F11", "fullscreen"},
 		{"Escape", "quit"},
 	};
 	if (sc == s_menuKey)

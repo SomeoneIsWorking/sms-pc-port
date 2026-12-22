@@ -174,6 +174,12 @@ void addShape(int chr, const Ink& picture, const Box& b) {
                 big(x, y) = fminf(1.0f, fmaxf(0.0f, (v - 0.5f) * crisp + 0.5f));
             }
         add(chr, big, wide);
+        if (chr == 'U' && !s_letters.count('J')) {
+            // no word has a J: the U without most of its left arm
+            for (int y = 0; y < kMargin + kCap * 56 / 100; y++)
+                for (int x = 0; x < big.w / 2; x++) big(x, y) = 0.0f;
+            add('J', big, wide);
+        }
     }
     inkFree(cut);
     inkFree(big);

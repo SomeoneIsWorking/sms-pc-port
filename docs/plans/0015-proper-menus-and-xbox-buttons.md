@@ -72,7 +72,10 @@ Menus the port adds:
   Only English text is reworded (`docs/caveats.md`).
 - 2026-12-22, part 2 built and seen in the running game (`SMS_WARP=1,0`, widescreen, HD pack); waits for
   the user's judgement.
-- Parts 3 to 5 and the first hour's list are open.
+- 2026-12-22, part 3 done: Cheats and Save States in OPTIONS, the save state list in the same look, F9 and
+  the pause caption gone, each seen in the running game (an 8x jump set from the page, a state listed).
+  L1 + R1 in the pause menu still opens the list. The lettering has a J, cut from its U.
+- Parts 4 and 5 and the first hour's list are open.
 
 ## Done when
 

@@ -12,7 +12,7 @@ struct TRect;
 }
 
 bool SettingsMenuIsOpen();
-// Whether the HUD is left out of the frame: the menu is open and not held aside.
+// Whether the HUD is left out of the frame: this menu is open and not held aside, or the save state list is.
 bool SettingsMenuHidesHud();
 void SettingsMenuOpen();
 void SettingsMenuClose();

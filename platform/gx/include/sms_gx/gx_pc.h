@@ -58,7 +58,9 @@ void GXPC_SetWindowTitle(const char* title);
 const char* GXPC_WindowTitle(void);
 /* 1 while the window holds the mouse for mouse look (SMS_MOUSE_CAMERA). */
 int GXPC_MouseCaptured(void);
-/* 1 while the cheat menu (F9) is open: the PAD layer reports an idle controller. */
+/* 1 in a joined multiplayer game (SMS_MULTIPLAYER=join): warps and cheats are the host's. */
+int GXPC_MultiplayerGuest(void);
+/* 1 while a window over the game (quit, bug report, warp) is open: the PAD layer reports an idle controller. */
 int GXPC_GameInputBlocked(void);
 // The game's settings menu is open (it has the pad, so the save state keys wait until it closes).
 int GXPC_SettingsMenuIsOpen(void);

@@ -14,7 +14,7 @@ namespace {
 const int kCapH = 7;
 const int kPad = 8, kTitleH = 17, kBodyH = 26, kButtonH = 17, kFooterH = 18;
 const int kButtonW = 60, kButtonGap = 12;
-const float kSizeScale = 1.20f;  // as the cheat menu's
+const float kSizeScale = 1.20f;  // as the warp menu's
 
 const char* const kTitle = "Quit the game?";
 const char* const kBody = "Progress since your last save will be lost.";

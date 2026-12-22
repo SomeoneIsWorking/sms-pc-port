@@ -25,8 +25,7 @@ nanosvg (platform/gx/src/gx_prompt_art.cpp).
 - Z: the right bumper (RB); L and R: the triggers (LT, RT); the C-stick: the right stick (RS).
 - A picture folder, when set, still replaces them.
 - Xbox is the default style; the settings menu's Button Prompts option is always shown.
-- The pause menu's save state hint keeps writing its buttons as text (LB + RB) unless the folder
-  holds their pictures.
+- The save state list draws its buttons (LB + RB) as pictures; a keyboard's key is written.
 
 On 2026-12-15 (Fedora desktop) the user liked the stroke-lettered drawings first made for this
 plan better than port-assets' set, and pointed at port-assets as the home for such art; the
