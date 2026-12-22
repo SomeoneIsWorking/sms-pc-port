@@ -1,7 +1,7 @@
 ---
 id: 0017
 title: The bug report is a feedback window with one text area
-status: in-progress
+status: done
 created: 2026-12-22
 ---
 
@@ -14,6 +14,11 @@ a single text area instead of a summary line and a details box.
 
 - Every name a player reads says feedback: the window's title, the key's name in the controls, the messages
   after sending, the README.
-- One text area with several lines. Enter starts a line; the first line becomes the report's title in the
-  folder, so the tools that list reports keep working.
+- One text area of eight lines. Enter sends and Shift+Enter starts a line, as before. The first line, cut at a
+  word when long, titles the report's folder, so the tools that list reports keep working.
+- The control stays `BUG_REPORT` in `bindings.txt`, which players' files already have.
 - What is attached (frame, place, settings, log, save state) and the folder do not change.
+
+## Progress
+
+- 2026-12-22: done. `tools/regress/bug_report.py` types into the window, sends it and replays the report.

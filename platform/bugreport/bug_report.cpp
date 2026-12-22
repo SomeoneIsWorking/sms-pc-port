@@ -1,4 +1,4 @@
-// The in-game bug report (port_bug_report.h). Lucent's Draft owns the report's
+// The in-game feedback (port_bug_report.h). Lucent's Draft owns the report's
 // folder; this module fills it while the game is held at the top of its frame
 // loop: the frame, the facts that place the moment, the settings, the log's
 // tail and, in a level, a save state with the command that replays it. The form
@@ -10,6 +10,7 @@
 
 #include <lucent/bug_report.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -34,7 +35,7 @@ const char* port_card_dir(void);
 // The GX layer's form and frame; absent without a window library.
 __attribute__((weak)) int GXPC_BugReportFormOpen(const char* where);
 __attribute__((weak)) int GXPC_BugReportFormStep(void);
-__attribute__((weak)) void GXPC_BugReportFormText(char* summary, int summaryCap, char* details, int detailsCap);
+__attribute__((weak)) void GXPC_BugReportFormText(char* text, int cap);
 __attribute__((weak)) void GXPC_BugReportFormDone(int ok, const char* message);
 __attribute__((weak)) int GXPC_WriteFramePng(const char* path);
 __attribute__((weak)) const char* GXPC_WindowTitle(void);
@@ -51,6 +52,7 @@ constexpr char kScreenFile[] = "screen.png";
 constexpr char kStateFile[] = "state.smsstate";
 constexpr char kSettingsFile[] = "settings.txt";
 constexpr char kLogFile[] = "log.txt";
+constexpr size_t kSummaryMax = 100;
 constexpr int kLogTailBytes = 64 * 1024;
 // A level busy with a disc read gets the next frames, as a save state does (half a second).
 constexpr int kBusyFrames = 30;
@@ -79,6 +81,24 @@ private:
 };
 
 Reports g_reports;
+
+// The report's one-line summary from the player's text: its first line, the rest the description. A line too
+// long for a title is cut at a word, with the whole text as the description.
+void splitText(const std::string& typed, lucent::bug_report::PlayerText& out) {
+    const size_t first = typed.find_first_not_of(" \n");
+    if (first == std::string::npos) return;
+    const std::string text = typed.substr(first, typed.find_last_not_of(" \n") + 1 - first);
+    const size_t end = std::min(text.find('\n'), text.size());
+    if (end <= kSummaryMax) {
+        out.summary = text.substr(0, end);
+        const size_t rest = text.find_first_not_of(" \n", end);
+        out.description = rest == std::string::npos ? "" : text.substr(rest);
+        return;
+    }
+    const size_t space = text.rfind(' ', kSummaryMax);
+    out.summary = text.substr(0, space == std::string::npos || space == 0 ? kSummaryMax : space) + "...";
+    out.description = text;
+}
 
 std::string whereText(const PortBugReportPlace& place) {
     if (!place.portable.stageName[0]) return "Not in a level";
@@ -206,10 +226,9 @@ void Reports::hold(Draft& draft, const std::string& where) {
         if (state == kFormClosed) break;
         if (state != kFormSend || !draft.is_open()) continue;
         lucent::bug_report::PlayerText text;
-        std::vector<char> summary(256), details(4096);
-        GXPC_BugReportFormText(summary.data(), int(summary.size()), details.data(), int(details.size()));
-        text.summary = summary.data();
-        text.description = details.data();
+        std::vector<char> typed(4096);
+        GXPC_BugReportFormText(typed.data(), int(typed.size()));
+        splitText(typed.data(), text);
         std::string error;
         if (const std::optional<std::filesystem::path> folder = draft.commit(text, error)) {
             port_log("[bugreport] saved %s\n", folder->string().c_str());

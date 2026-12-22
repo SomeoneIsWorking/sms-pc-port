@@ -13,16 +13,14 @@
 namespace {
 
 // In 720ths of the window's height (less in a narrow window).
-const float kWidth = 700, kPad = 26, kTitleH = 58, kLineH = 21, kFieldH = 32, kFieldPad = 9, kButtonH = 40, kFooterH = 34;
+const float kWidth = 700, kPad = 26, kTitleH = 58, kLineH = 21, kFieldPad = 9, kButtonH = 40, kFooterH = 34;
 const float kTitleCap = 22, kCap = 11.5f, kButtonCap = 17, kHintCap = 9, kButtonW = 180;
-const int kDetailLines = 5;
-const size_t kSummaryMax = 120, kDetailsMax = 2000;
+const int kTextLines = 8;
+const size_t kTextMax = 2000;
 const double kBlinkSeconds = 0.5;
-const double kStepSeconds = 1.0 / 60;
 
-const char* const kTitle = "REPORT A BUG";
-const char* const kSummaryLabel = "What went wrong?";
-const char* const kDetailsLabel = "Details (optional)";
+const char* const kTitle = "FEEDBACK";
+const char* const kTextLabel = "What went wrong, or what would you change?";
 const char* const kNote = "The picture, where you are and a save state go with it.";
 const char* const kHint = "Tab: next     Enter: send     Shift+Enter: new line     Esc: cancel";
 const char* const kDoneHint = "Enter: close";
@@ -31,14 +29,14 @@ const char* const kButtons[2] = {"SEND", "CANCEL"};
 const uint8_t kField[4] = {4, 8, 44, 255};
 const uint8_t kFieldEdge[4] = {110, 126, 190, 255};
 
-enum Focus { SUMMARY, DETAILS, SEND, CANCEL, FOCUS_COUNT };
+enum Focus { TEXT, SEND, CANCEL, FOCUS_COUNT };
 enum Phase { CLOSED, EDITING, DONE };
 
 struct Form {
     Phase phase = CLOSED;
     bool sent = false;  // Send pressed, not yet taken by GXPC_BugReportFormStep
-    Focus focus = SUMMARY;
-    std::string where, summary, details;
+    Focus focus = TEXT;
+    std::string where, text;
     bool doneOk = false;
     std::string doneMessage;
     Uint32 openedTicks = 0;
@@ -46,8 +44,6 @@ struct Form {
     int version = 0;  // bumped on every change the picture shows
 };
 Form s_form;
-double s_lastStep = 0;
-int s_heldPresent = -1;
 bool s_heldKey[SDL_NUM_SCANCODES];
 bool s_heldButton[SDL_CONTROLLER_BUTTON_MAX];
 
@@ -68,12 +64,10 @@ struct Rect {
 
 // Rows, top down.
 float whereTop() { return kTitleH; }
-float summaryLabelTop() { return whereTop() + kLineH + 6; }
-float summaryTop() { return summaryLabelTop() + kLineH; }
-float detailsLabelTop() { return summaryTop() + kFieldH + 8; }
-float detailsTop() { return detailsLabelTop() + kLineH; }
-float detailsBottom() { return detailsTop() + kDetailLines * kLineH + 2 * kFieldPad; }
-float noteTop() { return detailsBottom() + 6; }
+float labelTop() { return whereTop() + kLineH + 6; }
+float textTop() { return labelTop() + kLineH + 2; }
+float textBottom() { return textTop() + kTextLines * kLineH + 2 * kFieldPad; }
+float noteTop() { return textBottom() + 6; }
 float buttonsTop() { return noteTop() + kLineH + 4; }
 float footerTop() { return buttonsTop() + kButtonH; }
 float doneButtonsTop() { return whereTop() + 5 * kLineH + 14; }
@@ -86,8 +80,7 @@ struct Layout {
 
     int at(float v) const { return int(std::lround(v * unit)); }
     Rect band(float top, float h) const { return {at(kPad), at(top), width - at(kPad), at(top + h)}; }
-    Rect summary() const { return band(summaryTop(), kFieldH); }
-    Rect details() const { return band(detailsTop(), detailsBottom() - detailsTop()); }
+    Rect text() const { return band(textTop(), textBottom() - textTop()); }
     Rect button(int i, float top, int count) const {
         const float x0 = (kWidth - count * kButtonW) / 2 + i * kButtonW;
         return {at(x0), at(top), at(x0 + kButtonW), at(top + kButtonH)};
@@ -132,6 +125,8 @@ std::string tailThatFits(const std::string& text, float maxW, float cap) {
     return text.substr(start);
 }
 
+bool hasText() { return s_form.text.find_first_not_of(" \n") != std::string::npos; }
+
 void rasterize(const Layout& l, bool caret) {
     using namespace gx;
     s_pixels.assign(size_t(l.width) * l.height * 4, 0);
@@ -153,7 +148,7 @@ void rasterize(const Layout& l, bool caret) {
     };
 
     art.window(0, 0, float(l.width), float(l.height), u);
-    const char* title = s_form.phase != DONE ? kTitle : s_form.doneOk ? "REPORT SAVED" : "REPORT NOT SAVED";
+    const char* title = s_form.phase != DONE ? kTitle : s_form.doneOk ? "FEEDBACK SAVED" : "FEEDBACK NOT SAVED";
     art.word(middle - menuWordWidth(title, kTitleCap * u) / 2, kTitleH / 2 * u, title, kWindowText, kTitleCap * u);
     row(left, whereTop(), tailThatFits(s_form.where, l.width - 2 * left, cap), kWindowDim);
 
@@ -165,23 +160,16 @@ void rasterize(const Layout& l, bool caret) {
         return;
     }
     const float inner = kFieldPad * u;
-    row(left, summaryLabelTop(), kSummaryLabel, kWindowText);
-    const Rect sum = l.summary();
-    field(sum, s_form.focus == SUMMARY);
-    const std::string mark = caret ? "_" : "";
-    row(sum.x0 + inner, summaryTop() + (kFieldH - kLineH) / 2,
-        tailThatFits(s_form.summary + (s_form.focus == SUMMARY ? mark : ""), sum.x1 - sum.x0 - 2 * inner - cap, cap), kWindowText);
-
-    row(left, detailsLabelTop(), kDetailsLabel, kWindowText);
-    const Rect det = l.details();
-    field(det, s_form.focus == DETAILS);
-    std::vector<std::string> lines = wrap(s_form.details, det.x1 - det.x0 - 2 * inner - cap, cap);
-    if (s_form.focus == DETAILS) lines.back() += mark;
-    const size_t first = lines.size() > size_t(kDetailLines) ? lines.size() - kDetailLines : 0;
-    for (size_t i = first; i < lines.size(); i++) row(det.x0 + inner, detailsTop() + kFieldPad + kLineH * float(i - first), lines[i], kWindowText);
+    row(left, labelTop(), kTextLabel, kWindowText);
+    const Rect area = l.text();
+    field(area, s_form.focus == TEXT);
+    std::vector<std::string> lines = wrap(s_form.text, area.x1 - area.x0 - 2 * inner - cap, cap);
+    if (s_form.focus == TEXT && caret) lines.back() += "_";
+    const size_t first = lines.size() > size_t(kTextLines) ? lines.size() - kTextLines : 0;
+    for (size_t i = first; i < lines.size(); i++) row(area.x0 + inner, textTop() + kFieldPad + kLineH * float(i - first), lines[i], kWindowText);
 
     row(left, noteTop(), kNote, kWindowDim);
-    button(l.button(0, buttonsTop(), 2), kButtons[0], s_form.focus == SEND, !s_form.summary.empty());
+    button(l.button(0, buttonsTop(), 2), kButtons[0], s_form.focus == SEND, hasText());
     button(l.button(1, buttonsTop(), 2), kButtons[1], s_form.focus == CANCEL, true);
     hint(kHint, footerTop());
 }
@@ -200,8 +188,8 @@ void focusOn(Focus f) {
 }
 
 void send() {
-    if (s_form.summary.empty()) {
-        focusOn(SUMMARY);
+    if (!hasText()) {
+        focusOn(TEXT);
         return;
     }
     s_form.sent = true;
@@ -216,16 +204,13 @@ void activate() {
     else send();
 }
 
-std::string& focusedText() { return s_form.focus == DETAILS ? s_form.details : s_form.summary; }
-bool editing() { return s_form.phase == EDITING && (s_form.focus == SUMMARY || s_form.focus == DETAILS); }
+bool editing() { return s_form.phase == EDITING && s_form.focus == TEXT; }
 
-// Printable ASCII only: what gx_window_art.h's text has.
+// Printable ASCII and line breaks only: what gx_window_art.h's text has.
 void type(const char* utf8) {
     if (!editing()) return;
-    std::string& to = focusedText();
-    const size_t max = s_form.focus == DETAILS ? kDetailsMax : kSummaryMax;
     for (const char* p = utf8; *p; p++)
-        if (*p >= 32 && *p < 127 && to.size() < max) to += *p;
+        if (((*p >= 32 && *p < 127) || *p == '\n') && s_form.text.size() < kTextMax) s_form.text += *p;
     changed();
 }
 
@@ -233,15 +218,8 @@ void paste() {
     if (!editing()) return;
     char* clip = SDL_GetClipboardText();
     if (!clip) return;
-    std::string text = clip;
+    type(clip);
     SDL_free(clip);
-    if (s_form.focus == SUMMARY) std::replace(text.begin(), text.end(), '\n', ' ');
-    for (const char c : text) {
-        const char one[2] = {c, 0};
-        if (c == '\n' && s_form.details.size() < kDetailsMax) s_form.details += '\n';
-        else type(one);
-    }
-    changed();
 }
 
 void menuKey(const SDL_Keysym& key) {
@@ -250,19 +228,15 @@ void menuKey(const SDL_Keysym& key) {
     case SDL_SCANCODE_ESCAPE: close(); return;
     case SDL_SCANCODE_RETURN:
     case SDL_SCANCODE_KP_ENTER:
-        if (s_form.phase == EDITING && s_form.focus == DETAILS && shift) {
-            if (s_form.details.size() < kDetailsMax) s_form.details += '\n';
-            changed();
-        } else {
-            activate();
-        }
+        if (editing() && shift) type("\n");
+        else activate();
         return;
     case SDL_SCANCODE_TAB:
         if (s_form.phase == EDITING) focusOn(Focus((s_form.focus + (shift ? FOCUS_COUNT - 1 : 1)) % FOCUS_COUNT));
         return;
     case SDL_SCANCODE_BACKSPACE:
-        if (editing() && !focusedText().empty()) {
-            focusedText().pop_back();
+        if (editing() && !s_form.text.empty()) {
+            s_form.text.pop_back();
             changed();
         }
         return;
@@ -339,8 +313,7 @@ bool onMouse(const SDL_Event& ev) {
         if (l.button(0, doneButtonsTop(), 1).contains(x, y)) close();
         return true;
     }
-    if (l.summary().contains(x, y)) focusOn(SUMMARY);
-    else if (l.details().contains(x, y)) focusOn(DETAILS);
+    if (l.text().contains(x, y)) focusOn(TEXT);
     else if (l.button(0, buttonsTop(), 2).contains(x, y)) {
         focusOn(SEND);
         send();
@@ -353,7 +326,6 @@ bool onMouse(const SDL_Event& ev) {
 namespace gx {
 
 bool bugReportFormVisible() { return s_form.phase != CLOSED; }
-int bugReportFormHeldPresent() { return s_heldPresent; }
 
 bool bugReportFormHandleEvent(const SDL_Event& ev) {
     switch (ev.type) {
@@ -404,21 +376,14 @@ int GXPC_BugReportFormOpen(const char* where) {
     s_form.openedTicks = SDL_GetTicks();
     s_form.textInputWasActive = SDL_IsTextInputActive();
     SDL_StartTextInput();
-    s_lastStep = 0;
-    s_heldPresent = -1;
     gx::menusChanged();
     return 1;
 }
 
 int GXPC_BugReportFormStep(void) {
-    // the presents set the pace where vsync does not
-    const double now = gx::monoSeconds();
-    if (s_lastStep > 0 && now - s_lastStep < kStepSeconds) SDL_Delay(Uint32((kStepSeconds - (now - s_lastStep)) * 1000));
-    s_lastStep = gx::monoSeconds();
-    s_heldPresent++;
-    GXPC_Present(nullptr);
+    gx::heldPresent();
     if (s_form.phase == CLOSED) {
-        s_heldPresent = -1;
+        gx::heldPresentEnd();
         return GXPC_BUG_FORM_CLOSED;
     }
     if (s_form.sent) {
@@ -428,10 +393,7 @@ int GXPC_BugReportFormStep(void) {
     return GXPC_BUG_FORM_EDITING;
 }
 
-void GXPC_BugReportFormText(char* summary, int summaryCap, char* details, int detailsCap) {
-    snprintf(summary, size_t(summaryCap), "%s", s_form.summary.c_str());
-    snprintf(details, size_t(detailsCap), "%s", s_form.details.c_str());
-}
+void GXPC_BugReportFormText(char* text, int cap) { snprintf(text, size_t(cap), "%s", s_form.text.c_str()); }
 
 void GXPC_BugReportFormDone(int ok, const char* message) {
     s_form.phase = DONE;

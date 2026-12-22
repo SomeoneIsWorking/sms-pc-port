@@ -218,7 +218,7 @@ The default keys are laid out for keyboard and mouse, with mouse look on:
 | Radar's full map, open / close (`radar = on`) | M, or a controller's Back/Select button |
 | Radar's zoom, next step (`radar = on`) | D-pad up (1) |
 | Next character (archives in `mods/characters/`) | F4 |
-| Report a bug (freezes the game under a form) | B |
+| Feedback (freezes the game under a form) | B |
 | Quit (asks first: Y, or Enter on YES, quits; Esc, N or B stays) | Esc, or the pause menu's Quit Game |
 
 Esc asks before quitting, so a stray press does not lose unsaved progress: Cancel is picked to begin with, Left/Right (or the d-pad) moves between Quit and Cancel, and the mouse works too; the game keeps running behind the prompt but reads no input. Closing the window still quits straight away.
@@ -273,10 +273,10 @@ Loading a state saved by the same build of the game puts everything back as it w
 States are files (`*.smsstate`) in a `savestates` folder beside the memory card folder (`~/.local/share/sms-port/savestates` by default; `SMS_SAVE_STATE_DIR` or `save_state_dir` sets another); share one by sending the file. Loading a state takes you to its progress too, so saving to the memory card afterwards saves that. Saving a state does not touch the memory card. A state keeps you as the character you play as now (mods/characters), whoever it was saved as.
 How states work, and their limits: [docs/SAVE-STATES.md](docs/SAVE-STATES.md).
 
-### Bug reports
+### Feedback
 
-B (`BUG_REPORT` in `bindings.txt`) freezes the game and opens a form over it: say what went wrong in one line, add details if you like, and Send (Enter); Esc cancels. Tab moves between the fields and buttons, Shift+Enter starts a new line in the details, Ctrl+V pastes, and the mouse works too. The game stays still and silent until the form closes.
-Each report is a folder in `bug-reports` beside the memory card folder (`~/.local/share/sms-port/bug-reports` by default; `%APPDATA%\sms-port\bug-reports` on Windows), shown on the form once it is saved: `report.json` and `README.md` with your words and where you were, the picture on screen (`screen.png`), the port's settings, the log's last lines and, when you were playing in a level, a save state (`state.smsstate`). Send the folder, zipped, with the report: the save state puts a developer at the same moment, and the report's command replays it.
+B (`BUG_REPORT` in `bindings.txt`) freezes the game and opens a form over it: write what went wrong or what you would change, and Send (Enter); Esc cancels. Shift+Enter starts a new line, Tab moves to the buttons, Ctrl+V pastes, and the mouse works too. The game stays still and silent until the form closes.
+Each one is a folder in `bug-reports` beside the memory card folder (`~/.local/share/sms-port/bug-reports` by default; `%APPDATA%\sms-port\bug-reports` on Windows), shown on the form once it is saved: `report.json` and `README.md` with your words and where you were, the picture on screen (`screen.png`), the port's settings, the log's last lines and, when you were playing in a level, a save state (`state.smsstate`). Send the folder, zipped, with the report: the save state puts a developer at the same moment, and the report's command replays it.
 
 ### Multiplayer
 
@@ -320,7 +320,7 @@ build/<os>-<arch>/    build output (ignored by git)
 decomp/               the decompilation (git submodule: sms-english)
 sdk/                  the mod SDK for native mods (git submodule: sms-mod-sdk)
 port-assets/          shared prompt art, the Xbox button prompts (git submodule: port-assets)
-lucent/               shared C++ library, the bug report's folder (git submodule: lucent)
+lucent/               shared C++ library, the feedback's folder (git submodule: lucent)
 decomp-patches/       PC-only changes applied to copies of decomp sources at configure time
 platform/             host replacements for the GameCube SDK: graphics, disc, audio, input, OS
 ext/                  optional features the game calls at chosen points: multiplayer, native mods

@@ -273,6 +273,20 @@ float WindowArt::button(float x, float y, int chr, float size) {
     int style = 0, from = 0;
     const uint8_t* image = promptImage(promptGlyphOf(chr), &style, &from);
     if (!image) return 0;
+    picture(x, y, image, from, size);
+    return size;
+}
+
+float WindowArt::startButton(float x, float y, float size) {
+    int from = 0;
+    const uint8_t* image = promptStartImage(&from);
+    if (!image) return 0;
+    picture(x, y, image, from, size);
+    return size;
+}
+
+// A square picture `from` pixels a side, `size` big, centred on y.
+void WindowArt::picture(float x, float y, const uint8_t* image, int from, float size) {
     const float step = from / size;
     for (int py = int(floorf(y - size / 2)); py < int(ceilf(y + size / 2)); py++)
         for (int px = int(floorf(x)); px < int(ceilf(x + size)); px++) {
@@ -291,7 +305,6 @@ float WindowArt::button(float x, float y, int chr, float size) {
             const uint8_t c[4] = {uint8_t(sum[0] / sum[3]), uint8_t(sum[1] / sum[3]), uint8_t(sum[2] / sum[3]), 255};
             blend(px, py, c, sum[3] / (255.0f * n));
         }
-    return size;
 }
 
 float gameTextWidth(const char* s, float cap) {
@@ -315,6 +328,11 @@ float menuWordWidth(const char* s, float cap) {
 bool buttonHasPicture(int chr) {
     int style, size;
     return promptImage(promptGlyphOf(chr), &style, &size) != nullptr;
+}
+
+bool startHasPicture() {
+    int size;
+    return promptStartImage(&size) != nullptr;
 }
 
 }  // namespace gx

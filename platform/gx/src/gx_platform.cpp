@@ -1188,6 +1188,27 @@ float platformFitScale(float ratio) {
     return 0.0f;
 #endif
 }
+#ifdef SMS_GX_HAVE_SDL2
+namespace {
+const double kHeldStepSeconds = 1.0 / 60;
+int s_heldPresent = -1;
+double s_lastHeldStep = 0;
+}  // namespace
+
+int heldPresentNumber() { return s_heldPresent; }
+
+void heldPresent() {
+    // the presents set the pace where vsync does not
+    const double now = monoSeconds();
+    if (s_heldPresent >= 0 && now - s_lastHeldStep < kHeldStepSeconds) SDL_Delay(Uint32((kHeldStepSeconds - (now - s_lastHeldStep)) * 1000));
+    s_lastHeldStep = monoSeconds();
+    s_heldPresent++;
+    GXPC_Present(nullptr);
+}
+
+void heldPresentEnd() { s_heldPresent = -1; }
+#endif
+
 }  // namespace gx
 
 extern "C" {
@@ -1380,7 +1401,7 @@ void GXPC_Present(const void* xfb) {
             autosaveOverlayRender(w, h);
             coopOverlayRender(w, h);
             extOverlayRender(w, h);
-            captureWindow(s_frame, bugReportFormHeldPresent(), w, h);
+            captureWindow(s_frame, heldPresentNumber(), w, h);
             t1 = nowSeconds();
             if (hdr) hdrFrameEnd();  // unlock the picture (or copy it) for Direct3D, which presents it below
 #ifdef SMS_GX_HAVE_VULKAN
@@ -1450,6 +1471,15 @@ extern "C" int GXPC_ControllerType(int which) {
     for (const Pad& p : s_pads)
         if (p.id == which) return p.type;
     return -1;
+}
+
+int GXPC_QuitPromptStep(void) {
+#ifdef SMS_GX_HAVE_SDL2
+    if (quitPromptVisible()) heldPresent();
+    if (quitPromptVisible()) return 1;
+    heldPresentEnd();
+#endif
+    return 0;
 }
 
 int GXPC_MultiplayerGuest(void) {
@@ -1530,7 +1560,7 @@ void dispatchEvent(SDL_Event& ev) {
     default:
         break;
     }
-    // The quit prompt, while open, has every key and button; Quit ends the game
+    // The quit prompt, while open, has every key and button; YES ends the game
     if (quitPromptHandleEvent(ev)) {
         syncMenuInput();
         if (quitPromptConfirmed()) {
@@ -1540,7 +1570,7 @@ void dispatchEvent(SDL_Event& ev) {
         }
         return;
     }
-    // The bug report's form, while open, has every key and button (the game is held under it)
+    // The feedback form, while open, has every key and button (the game is held under it)
     if (bugReportFormHandleEvent(ev)) {
         syncMenuInput();
         return;

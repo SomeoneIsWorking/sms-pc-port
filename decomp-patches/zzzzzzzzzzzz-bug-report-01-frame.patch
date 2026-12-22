@@ -1,14 +1,15 @@
-Reason: port: the bug report key (port_bug_report.h) is taken at the top of the frame loop, after save states, and holds the game there while the form is open
+Reason: port: the feedback key (port_bug_report.h) is taken at the top of the frame loop, after save states, and holds the game there while the form is open; so does the quit prompt (port_quit_hold.h)
 --- a/src/System/Application.cpp
 +++ b/src/System/Application.cpp
-@@ -1907,6 +1907,35 @@
+@@ -1907,6 +1907,36 @@
  }
  #endif
  
 +#ifdef TARGET_PC
 +#include "port_bug_report.h"
++#include "port_quit_hold.h"
 +
-+// The bug report key (port_bug_report.h): the game holds here, between
++// The feedback key (port_bug_report.h): the game holds here, between
 +// frames, while the form is open over its last one.
 +static void ApplicationBugReportFrame(TApplication* app)
 +{
@@ -37,15 +38,16 @@ Reason: port: the bug report key (port_bug_report.h) is taken at the top of the 
  // TODO: frame 0x50 short (0x70 before the display's video was read through
  // getVideo()): retail's low region runs to 0xac (the TRect temp) where ours
  // ended at 0x38, i.e. inline temporaries from an expansion this body lacks;
-@@ -1916,9 +1945,10 @@
+@@ -1916,9 +1946,11 @@
  	u32 nextState = APP_STATE_DEFAULT;
  	while (nextState <= APP_STATE_DEFAULT) {
  #ifdef TARGET_PC
 -		// extensions (port_ext.h), then save states
-+		// extensions (port_ext.h), then save states and bug reports
++		// extensions (port_ext.h), then save states, feedback and the quit prompt
  		port_ext_frame();
  		ApplicationSaveStateFrame(this);
 +		ApplicationBugReportFrame(this);
++		port_quit_hold();
  #endif
  		mDisplay->startRendering();
  

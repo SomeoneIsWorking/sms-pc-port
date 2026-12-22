@@ -28,11 +28,16 @@ struct WindowArt {
     // The picture for a button's character in the system font ('@' is A, ...), centred on y. Its width, 0
     // when the style shown has none.
     float button(float x, float y, int chr, float size);
+    float startButton(float x, float y, float size);  // the same for the controller's Start
+
+private:
+    void picture(float x, float y, const uint8_t* image, int from, float size);
 };
 
 float gameTextWidth(const char* s, float cap);  // its widest line
 float menuWordWidth(const char* s, float cap);
 bool buttonHasPicture(int chr);
+bool startHasPicture();
 
 // The windows' colours.
 extern const uint8_t kWindowText[4], kWindowDim[4], kWindowGold[4], kWindowChosen[4], kWindowError[4];

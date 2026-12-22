@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Check the in-game bug report (plan 0010) end to end, through the player's input path.
+"""Check the in-game feedback (plans 0010 and 0017) end to end, through the player's input path.
 
 Run from the port checkout; --disc accepts a GMSE01 image (ISO or RVZ) or an
 extracted files folder. The first run starts in Delfino Plaza
 (SMS_WARP=1,0 SMS_WARP_DIRECT=1) in a hidden window, walks Mario forward,
-presses BUG_REPORT (keyboard B, SMS_AUTOPRESS), types a summary and details
-into the form as SDL text and key events (SMS_AUTOTYPE), sends it and closes
+presses BUG_REPORT (keyboard B, SMS_AUTOPRESS), types into the
+form as SDL text and key events (SMS_AUTOTYPE), sends it and closes
 the confirmation. The report folder must hold report.json with the typed
 words, the frame, the save state, the settings and the log, and a
 Reproduction.command. The second run executes that command in the report's
@@ -28,9 +28,9 @@ import time
 import regress
 
 PRESS_FIELD = 1500
-SUMMARY = 'Spray droplets judder near the fountain'
-DETAILS = 'They jump back a little every few frames.'
-TYPING = '|'.join(['10:' + SUMMARY, '20:{TAB}', '25:' + DETAILS, '40:{ENTER}', '80:{ENTER}'])
+WORDS = 'Spray droplets judder near the fountain. They jump back a little every few frames, more of them the longer it sprays.'
+SUMMARY = WORDS[:WORDS.rfind(' ', 0, 101)] + '...'
+TYPING = '|'.join(['10:' + WORDS, '40:{ENTER}', '80:{ENTER}'])
 EXPECTED_FILES = ('screen.png', 'state.smsstate', 'settings.txt', 'log.txt')
 
 
@@ -97,7 +97,7 @@ def main():
     folder = os.path.join(reports, folders[0])
     with open(os.path.join(folder, 'report.json')) as f:
         report = json.load(f)
-    if report.get('summary') != SUMMARY or report.get('description') != DETAILS:
+    if report.get('summary') != SUMMARY or report.get('description') != WORDS:
         return fail('the report has %r / %r, not the typed words' % (report.get('summary'), report.get('description')))
     attached = {a.get('file') for a in report.get('attachments', [])}
     missing = [f for f in EXPECTED_FILES if f not in attached or not os.path.isfile(os.path.join(folder, f))]

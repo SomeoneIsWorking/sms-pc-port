@@ -1,8 +1,8 @@
 // Split-screen co-op's card (ext/coop, gx_coop_overlay.h): a panel near the
 // top of the game's picture, or of a player's view while the screen is split,
 // that tells players how to join, leave and take over: a badge in the
-// player's colour, a title, up to two lines whose [WORD]s are in
-// the controller's gold, and a bar for a held button or a countdown. Set from
+// player's colour, a title, up to two lines whose [WORD]s are the
+// controller's Start (its picture, or the word in gold where the prompts shown have none), and a bar for a held button or a countdown. Set from
 // the game's thread each frame with GXPC_CoopCard; it slides in when its text
 // changes and fades out when hidden. Drawn as the port's windows are
 // (gx_window_art.h).
@@ -44,7 +44,7 @@ bool sameText(const GXPCCoopCard& a, const GXPCCoopCard& b) {
            !strcmp(a.badge, b.badge) && a.view == b.view && a.accent == b.accent;
 }
 
-// A line's parts: text, and [WORD]s drawn as buttons.
+// A line's parts: text, and [WORD]s, the name of the controller's Start.
 struct Part {
     std::string s;
     bool key;
@@ -69,11 +69,12 @@ std::vector<Part> parts(const char* line) {
 // The card's measures, in pixels, for a picture `picH` high.
 struct Metrics {
     float unit, title, body, key;  // capital heights
+    float button;                  // a button's picture
     float padX, padY, badge, gap, lineGap, titleGap, lineH, keyGap, barH, barGap;
     explicit Metrics(int picH) {
         const float s = picH / 720.0f;
         unit = s;
-        title = 16 * s, body = 11 * s, key = 10 * s;
+        title = 16 * s, body = 11 * s, key = 10 * s, button = 24 * s;
         padX = 18 * s, padY = 15 * s, badge = 32 * s, gap = 13 * s;
         titleGap = 10 * s, lineGap = 4 * s;
         lineH = 19 * s, keyGap = 2 * s;  // (beside the text's own spaces)
@@ -81,10 +82,14 @@ struct Metrics {
     }
 };
 
+float keyWidth(const Metrics& m, const Part& p) {
+    return 2 * m.keyGap + (gx::startHasPicture() ? m.button : gx::menuWordWidth(p.s.c_str(), m.key));
+}
+
 float lineWidth(const Metrics& m, const char* line) {
     float w = 0;
     for (const Part& p : parts(line))
-        w += p.key ? gx::menuWordWidth(p.s.c_str(), m.key) + 2 * m.keyGap : gx::gameTextWidth(p.s.c_str(), m.body);
+        w += p.key ? keyWidth(m, p) : gx::gameTextWidth(p.s.c_str(), m.body);
     return w;
 }
 
@@ -92,8 +97,8 @@ void drawLine(gx::WindowArt& art, const Metrics& m, float x, float top, const ch
     const float mid = top + m.lineH / 2;
     for (const Part& p : parts(line)) {
         if (p.key) {
-            x += m.keyGap;
-            x += art.word(x, mid, p.s.c_str(), gx::kWindowGold, m.key) + m.keyGap;
+            if (!art.startButton(x + m.keyGap, mid, m.button)) art.word(x + m.keyGap, mid, p.s.c_str(), gx::kWindowGold, m.key);
+            x += keyWidth(m, p);
         } else {
             art.text(x, mid - m.body / 2, p.s.c_str(), gx::kWindowText, m.body);
             x += gx::gameTextWidth(p.s.c_str(), m.body);

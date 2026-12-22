@@ -202,7 +202,7 @@ const char* const kControlNames[C_COUNT] = {
 // HUD page's Hide HUD (port_hud_settings.h). H by default.
 // CHARACTER_NEXT is the port's as well: a press plays as the next character
 // (port_character.h), counted in port_character_presses.
-// BUG_REPORT is the port's: a press freezes the game under the bug report form
+// BUG_REPORT is the port's: a press freezes the game under the feedback form
 // (port_bug_report.h). B by default.
 bool is_port_action(int c)
 {

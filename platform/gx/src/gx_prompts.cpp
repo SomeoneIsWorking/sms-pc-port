@@ -239,12 +239,14 @@ int currentStyle() {
     return drawable(style) ? style : S_XBOX;
 }
 
+const int kXboxMenu = 11;  // drawXboxPrompt's Menu button
+
 // Pictures by the names port_pad_savestate_labels gives an Xbox controller's buttons.
 const struct {
     const char* label;
     int picture;  // of drawXboxPrompt
 } kBindings[] = {{"A", 0},  {"B", 1},     {"X", 2},     {"Y", 3},   {"RB", 4},    {"LT", 5},    {"RT", 6},
-                 {"LB", 9}, {"View", 10}, {"Menu", 11}, {"Up", 12}, {"Down", 13}, {"Left", 14}, {"Right", 15}};
+                 {"LB", 9}, {"View", 10}, {"Menu", kXboxMenu}, {"Up", 12}, {"Down", 13}, {"Left", 14}, {"Right", 15}};
 
 // The picture of one part of SAVE_STATE's binding on an Xbox controller; null for a button without one.
 const uint8_t* bindingImage(int part) {
@@ -296,6 +298,16 @@ const uint8_t* promptImage(int glyph, int* style, int* size) {
     *style = s;
     *size = kCell;
     return a->rgba[glyph].data();
+}
+
+const uint8_t* promptStartImage(int* size) {
+    if (currentStyle() != S_XBOX) return nullptr;
+    static const std::vector<uint8_t> image = [] {
+        std::vector<uint8_t> px(size_t(kCell) * kCell * 4);
+        return drawXboxPrompt(kXboxMenu, kCell, px.data()) ? px : std::vector<uint8_t>();
+    }();
+    *size = kCell;
+    return image.empty() ? nullptr : image.data();
 }
 
 // The settings menu's choices (gx_settings_extra.cpp), changed while the game runs. Every bind of a

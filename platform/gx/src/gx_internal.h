@@ -363,12 +363,20 @@ uint64_t xxh64(const void* data, size_t len, uint64_t seed);
 // out: one 4x4 block of RGBA pixels, row by row, into 8 bytes (BC1) or 16.
 enum { BLOCK_BC1 = 1, BLOCK_BC2, BLOCK_BC3, BLOCK_BC7 };
 void encodeBlock(int format, const uint8_t* rgba, uint8_t* out);
+// A window that holds the game (feedback, quit) shows the last frame again with each heldPresent, 60 a
+// second; heldPresentNumber counts them from 0 for window captures, -1 while the game runs (gx_platform.cpp).
+void heldPresent();
+void heldPresentEnd();
+int heldPresentNumber();
 // Button prompts (gx_prompts.cpp): the square RGBA image of button glyph
 // (0 A, 1 B, 2 X, 3 Y, 4 Z, 5 L, 6 R, 7 C-stick) or of the controller
 // (kPromptPad) in the style shown now, with its side in *size and that style's
 // id in *style; null to keep the game's own picture.
 inline constexpr int kPromptPad = 8;
 const uint8_t* promptImage(int glyph, int* style, int* size);
+// The picture of the controller's Start in the style shown now (an Xbox controller's Menu button), with its
+// side in *size; null where the style has none and Start is named in words.
+const uint8_t* promptStartImage(int* size);
 // The glyph a character of the system font stands for ('@' is A's, 0), -1 for others.
 int promptGlyphOf(int chr);
 // The port's own Xbox prompt picture of button glyph (as above), port-assets'

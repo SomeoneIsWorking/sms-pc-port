@@ -25,6 +25,6 @@ Plan 0015: the port's menus made part of the game, and Xbox buttons everywhere a
 | S008 | Crisp text at high resolution | verified: the texture pack's 8x font sheets (outline font dropped) | plan 0001, plan 0007 | G001 |
 | S009 | Auto resolution option | verified: follows the window (`SMS_GX_SCALE=auto`, menu Auto) | plan 0008 | G001 |
 | S010 | More cutscenes skippable | partial: A fast-forwards where Mario cannot move; shown on Sirena's hotel rise with its Shine landed (`tools/regress/demo_skip.py`); Shine Get, entries, lost lives and warps not yet shown | plan 0009, plan 0014 | G001 |
-| S011 | In-game bug report (Lucent) | verified: B, the form, the report folder and its replay (`tools/regress/bug_report.py`) | plan 0010 | G001 |
+| S011 | In-game feedback (Lucent) | verified: B, the window with one text area, the report folder and its replay (`tools/regress/bug_report.py`) | plans 0010, 0017 | G001 |
 | S012 | Works fully without SMS Launcher | partial: Xbox prompts and Linux player installs (`tools/install_player.py`); settings saving, HD movies, other prompts still need it | plan 0012 | G001 |
-| S013 | The port's menus look and move like the game's own | partial: OPTIONS is in the game's menu lettering, with cheats and save states in it; the quit window, bug report and notices use the game's font; waits for the user's judgement | plan 0015 | G001 |
+| S013 | The port's menus look and move like the game's own | partial: OPTIONS is in the game's menu lettering, with cheats and save states in it; the quit window (which holds the game), feedback and notices use the game's font; waits for the user's judgement | plan 0015 | G001 |

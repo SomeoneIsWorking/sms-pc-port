@@ -67,14 +67,17 @@ int GXPC_SettingsMenuIsOpen(void);
 /* The quit key: opens the "are you sure" prompt, whose Quit button exits.
  * 0 without a window (headless), where the caller exits straight away. */
 int GXPC_RequestQuit(void);
-/* The bug report's form (gx_bug_report_form.cpp), shown while platform/bugreport holds the game.
+/* Between the game's frames, while platform/misc/quit_hold.cpp holds the game under the quit prompt: presents
+ * the last frame with the prompt once and handles the input. 0 once the prompt is closed. */
+int GXPC_QuitPromptStep(void);
+/* The feedback form (gx_bug_report_form.cpp), shown while platform/bugreport holds the game.
  * Open shows it over the last frame, `where` under its title; 0 without a window. Each Step
  * presents that frame with the form once, handles the input and returns the form's state; after
  * SEND, Text gives the player's words and Done shows the outcome until the player closes it. */
 enum { GXPC_BUG_FORM_EDITING, GXPC_BUG_FORM_SEND, GXPC_BUG_FORM_CLOSED };
 int GXPC_BugReportFormOpen(const char* where);
 int GXPC_BugReportFormStep(void);
-void GXPC_BugReportFormText(char* summary, int summaryCap, char* details, int detailsCap);
+void GXPC_BugReportFormText(char* text, int cap);
 void GXPC_BugReportFormDone(int ok, const char* message);
 /* The last frame shown, full size, as a PNG at `path`; 0 if there is none or writing failed. */
 int GXPC_WriteFramePng(const char* path);
@@ -292,7 +295,7 @@ void GXPC_AutoSaveIndicator(int state);
 
 // Split-screen co-op's card (ext/coop, gx_coop_overlay.cpp): a badge in the
 // player's colour (`accent` 0xRRGGBBAA, `badge` its text), a title and up to
-// two lines, whose [WORD]s are drawn as buttons, and a bar when `progress` is
+// two lines, whose [WORD]s are the controller's Start, drawn as its button, and a bar when `progress` is
 // 0..1 (below 0 none). `view` 0 puts it near the top of the game's picture,
 // 1 of player 2's view and 2 of player 1's (side by side, or one above the
 // other when `stacked`). Set it each frame it shows; NULL fades it out. Any

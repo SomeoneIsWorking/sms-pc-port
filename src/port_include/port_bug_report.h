@@ -1,7 +1,7 @@
 #ifndef PORT_BUG_REPORT_H
 #define PORT_BUG_REPORT_H
 
-// The in-game bug report (platform/bugreport): the BUG_REPORT key (keyboard B)
+// The in-game feedback (platform/bugreport): the BUG_REPORT key (keyboard B)
 // freezes the game under a form, and Send writes a lucent::bug_report folder to
 // <data>/sms-port/bug-reports: the frame, where the game was, the settings, the
 // log's tail and, in a level, a save state that Reproduction.command loads.
