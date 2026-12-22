@@ -31,12 +31,16 @@ public:
 	enum { kSize = 448 };
 
 private:
+	// The reflected sky goes over the water already drawn, then the water again
+	// over it as a tint. The water hides what is under it by depth.
+	enum { LAYER_SKY, LAYER_WATER, LAYER_REFLECTED_SKY, LAYER_LEVEL };
+
 	struct TModel {
 		J3DModel* model;
 		J3DAnmTextureSRTKey* scroll; // its .btk
 		Vec position, rotation, scale;
 		f32 spin; // degrees a second round its z axis
-		bool followsEye;
+		int layer;
 		TModel* next;
 	};
 	struct TData {
@@ -46,12 +50,13 @@ private:
 	};
 
 	explicit TPortalScene(JKRArchive* archive);
-	TModel* addMapModel(const char* name, void (*prepare)(J3DModelData*) = 0);
+	TModel* addMapModel(const char* name, int layer, void (*prepare)(J3DModelData*) = 0);
 	void addPlacedObjects();
 	void addPlaced(const char* type, const char* name, const f32* place);
 	void addModel(J3DModel* model, const f32* place, f32 spin);
 	J3DModelData* objectData(const char* name);
 	void drawModels(const TPortalView& view, MtxPtr viewMtx, f32 seconds);
+	void drawLayer(int layer, const TPortalView& view, f32 seconds);
 
 	JKRArchive* mArchive;
 	TModel* mModels;

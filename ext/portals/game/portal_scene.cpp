@@ -17,7 +17,6 @@
 #include <ctype.h>
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
-#include <System/Application.hpp>
 #include <stdio.h>
 #include <string.h>
 
@@ -105,11 +104,26 @@ void setSunlight(MtxPtr view)
 	GXSetChanAmbColor(GX_COLOR0A0, (GXColor) { 120, 120, 120, 255 });
 }
 
-// Bianco's lake and river are blue from the sky mirrored in them, which takes
-// drawing the level again upside down; from a portal's height an even blue does.
+void setDepth(J3DModelData* data, u8 compare, u8 func, u8 update)
+{
+	const J3DZMode mode(calcZModeID(compare, func, update));
+	for (u16 i = 0; i < data->getMaterialNum(); i++)
+		data->getMaterialNodePointer(i)->getPEBlock()->setZMode(mode);
+}
+
+// The sky upside down, seen only where the water is in front of it. Mirroring
+// turns its faces round.
+void reflectSky(J3DModelData* data)
+{
+	setDepth(data, GX_TRUE, GX_GREATER, GX_FALSE);
+	for (u16 i = 0; i < data->getMaterialNum(); i++)
+		data->getMaterialNodePointer(i)->getColorBlock()->setCullMode(GX_CULL_NONE);
+}
+
+// Bianco's lake and river: blue over the mirrored sky.
 void colourWater(J3DModelData* data)
 {
-	const GXColor kWater = { 15, 98, 190, 220 };
+	const GXColor kWater = { 15, 98, 190, 140 };
 	J3DBlend cover;
 	cover.mBlendMode = GX_BM_BLEND;
 	cover.mSrcFactor = GX_BL_SRCALPHA;
@@ -117,11 +131,13 @@ void colourWater(J3DModelData* data)
 	cover.mLogicOp   = GX_LO_COPY;
 	// its own test keeps only the highlights
 	const J3DAlphaComp keepAll(calcAlphaCmpID(GX_ALWAYS, GX_AOP_AND, GX_ALWAYS));
+	const J3DZMode hides(calcZModeID(GX_TRUE, GX_LEQUAL, GX_TRUE));
 	for (u16 i = 0; i < data->getMaterialNum(); i++) {
 		if (!strstr(data->getMaterialName()->getName(i), "WaterFace"))
 			continue;
 		data->getMaterialNodePointer(i)->getPEBlock()->setBlend(cover);
 		data->getMaterialNodePointer(i)->getPEBlock()->setAlphaComp(keepAll);
+		data->getMaterialNodePointer(i)->getPEBlock()->setZMode(hides);
 		J3DTevBlock* tev = data->getMaterialNodePointer(i)->getTevBlock();
 		tev->setTevKColor(0, J3DGXColor(kWater));
 		tev->setTevKColorSel(1, GX_TEV_KCSEL_K0);
@@ -129,6 +145,8 @@ void colourWater(J3DModelData* data)
 		tev->getTevStage(1)->setTevColorAB(GX_CC_ZERO, GX_CC_ZERO);
 		tev->getTevStage(1)->setTevColorCD(GX_CC_ZERO, GX_CC_KONST);
 		tev->getTevStage(1)->setAlphaABCD(GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_KONST);
+		tev->getTevStage(1)->setTevColorOp(GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+		tev->getTevStage(1)->setTevAlphaOp(GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
 	}
 }
 
@@ -151,12 +169,13 @@ TPortalScene* TPortalScene::load(const char* level)
 	if (!data)
 		return nullptr;
 	TPortalScene* scene = new TPortalScene(new TLevelArchive(data));
-	if (!scene->addMapModel("map"))
+	if (!scene->addMapModel("map", LAYER_LEVEL))
 		return nullptr;
-	if (TModel* sky = scene->addMapModel("sky"))
-		sky->followsEye = true;
-	scene->addMapModel("sea");
-	scene->addMapModel("biancoriver", colourWater);
+	scene->addMapModel("sky", LAYER_SKY);
+	scene->addMapModel("sea", LAYER_LEVEL);
+	if (scene->addMapModel("biancoriver", LAYER_WATER, colourWater))
+		if (TModel* sky = scene->addMapModel("sky", LAYER_REFLECTED_SKY, reflectSky))
+			sky->scale.y = -1.0f;
 	scene->addPlacedObjects();
 	return scene;
 }
@@ -170,7 +189,7 @@ void TPortalScene::addModel(J3DModel* model, const f32* place, f32 spin)
 	m->rotation    = (Vec) { place[3], place[4], place[5] };
 	m->scale       = (Vec) { place[6], place[7], place[8] };
 	m->spin        = spin;
-	m->followsEye  = false;
+	m->layer       = LAYER_LEVEL;
 	m->next        = mModels;
 	mModels        = m;
 	placeModel(model, m->position, m->rotation, m->scale);
@@ -178,7 +197,7 @@ void TPortalScene::addModel(J3DModel* model, const f32* place, f32 spin)
 
 // One of the level's map/map models, with its own materials and texture
 // animation when it has them.
-TPortalScene::TModel* TPortalScene::addMapModel(const char* name, void (*prepare)(J3DModelData*))
+TPortalScene::TModel* TPortalScene::addMapModel(const char* name, int layer, void (*prepare)(J3DModelData*))
 {
 	static const f32 kHere[9] = { 0, 0, 0, 0, 0, 0, 1, 1, 1 };
 	char path[64];
@@ -208,6 +227,7 @@ TPortalScene::TModel* TPortalScene::addMapModel(const char* name, void (*prepare
 		model->lock();
 	addModel(model, kHere, 0.0f);
 	mModels->scroll = scroll;
+	mModels->layer  = layer;
 	return mModels;
 }
 
@@ -283,6 +303,33 @@ void TPortalScene::addPlacedObjects()
 	}
 }
 
+void TPortalScene::drawLayer(int layer, const TPortalView& view, f32 seconds)
+{
+	mOpaque->frameInit();
+	mTranslucent->frameInit();
+	j3dSys.setDrawBuffer(mOpaque, 0);
+	j3dSys.setDrawBuffer(mTranslucent, 1);
+	for (TModel* m = mModels; m; m = m->next) {
+		if (m->layer != layer)
+			continue;
+		if (layer == LAYER_SKY || layer == LAYER_REFLECTED_SKY) {
+			placeModel(m->model, view.eye, m->rotation, m->scale);
+		} else if (m->spin != 0.0f) {
+			Vec rotation = m->rotation;
+			rotation.z += fmodf(m->spin * seconds, 360.0f);
+			placeModel(m->model, m->position, rotation, m->scale);
+		}
+		if (m->scroll)
+			m->scroll->setFrame(fmodf(seconds * kAnimRate, (f32)m->scroll->getFrameMax()));
+		m->model->viewCalc();
+		m->model->entry();
+	}
+	j3dSys.setUnk4C(3);
+	mOpaque->draw();
+	j3dSys.setUnk4C(4);
+	mTranslucent->draw();
+}
+
 void TPortalScene::drawModels(const TPortalView& view, MtxPtr viewMtx, f32 seconds)
 {
 	Mtx keptView;
@@ -296,32 +343,11 @@ void TPortalScene::drawModels(const TPortalView& view, MtxPtr viewMtx, f32 secon
 	setSunlight(viewMtx);
 	mOpaque->setZSort();
 	mTranslucent->setZSort();
-	// the sky first, whatever its depth, then everything else
-	for (int sky = 1; sky >= 0; sky--) {
-		mOpaque->frameInit();
-		mTranslucent->frameInit();
-		j3dSys.setDrawBuffer(mOpaque, 0);
-		j3dSys.setDrawBuffer(mTranslucent, 1);
-		for (TModel* m = mModels; m; m = m->next) {
-			if (m->followsEye != (sky != 0))
-				continue;
-			if (m->followsEye) {
-				placeModel(m->model, view.eye, m->rotation, m->scale);
-			} else if (m->spin != 0.0f) {
-				Vec rotation = m->rotation;
-				rotation.z += fmodf(m->spin * seconds, 360.0f);
-				placeModel(m->model, m->position, rotation, m->scale);
-			}
-			if (m->scroll)
-				m->scroll->setFrame(fmodf(seconds * kAnimRate, (f32)m->scroll->getFrameMax()));
-			m->model->viewCalc();
-			m->model->entry();
-		}
-		j3dSys.setUnk4C(3);
-		mOpaque->draw();
-		j3dSys.setUnk4C(4);
-		mTranslucent->draw();
-	}
+	drawLayer(LAYER_SKY, view, seconds);
+	drawLayer(LAYER_WATER, view, seconds);
+	drawLayer(LAYER_REFLECTED_SKY, view, seconds);
+	drawLayer(LAYER_WATER, view, seconds);
+	drawLayer(LAYER_LEVEL, view, seconds);
 
 	j3dSys.setViewMtx(keptView);
 	j3dSys.setDrawBuffer(keptOpaque, 0);

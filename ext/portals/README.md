@@ -19,8 +19,9 @@ entry, or whose level the disc lacks, keeps the movie.
     (`GXPC_CopyAsPicture`: mipmaps, no write-back) and clears what it drew. A closed or unseen portal costs
     nothing.
 
-The picture is the frame's own height at any internal resolution. Bianco's water is an even blue: the game's
-comes from a mirrored second drawing of the level.
+The picture is the frame's own height at any internal resolution. Bianco's lake reflects the sky alone, not
+the land: the sky is drawn once more upside down, by depth only where the water is, and the water tints it. The
+game's own reflection is a mirrored second drawing of the level.
 
 ## Checking it
 

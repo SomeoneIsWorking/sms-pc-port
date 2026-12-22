@@ -9,7 +9,7 @@ cutscenes skippable.
 
 ## Current focus
 
-Plan 0012: nothing the player sees or sets needs SMS Launcher.
+Plan 0024: the fork released as its own version.
 
 ## Capability inventory
 
@@ -30,3 +30,4 @@ Plan 0012: nothing the player sees or sets needs SMS Launcher.
 | S013 | The port's menus look and move like the game's own | verified: OPTIONS, the quit window, feedback, notices, names and co-op's card in the game's lettering and font; the look taken as accepted until the user says otherwise; issue 0023 open | plan 0015 | G001 |
 | S014 | The level portals show the level in high definition | verified: Bianco, Ricco and Gelato, drawn live (`ext/portals`) | plan 0016 | G001 |
 | S015 | The plaza's Shines hum quietly and only close by | verified: about 9 dB lower beside them | issue 0022 | G001 |
+| S016 | Released as its own version, listed on RecompLauncher | missing | plan 0024 | G001, G002 |
