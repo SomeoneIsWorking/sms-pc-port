@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string>
+#include <vector>
 
 namespace mp {
 
@@ -32,6 +33,9 @@ public:
 	// For joining: a socket on any port that can reach `to` (on this computer
 	// only, when `to` is).
 	bool openFor(const Address& to, std::string& error);
+	// For asking a whole local network (localNetwork): a socket on any port
+	// that may send to broadcast addresses.
+	bool openBroadcast(std::string& error);
 	void close();
 	bool isOpen() const;
 	uint16_t localPort() const;
@@ -45,6 +49,10 @@ public:
 	// "host", "host:port", "[v6]:port", "v6": false with `error` set when it
 	// does not resolve. A missing port is `defaultPort`.
 	static bool resolve(const char* text, uint16_t defaultPort, Address& out, std::string& error);
+
+	// Where a question to everyone on the local networks goes: this computer
+	// and each interface's broadcast address, at `port`.
+	static std::vector<Address> localNetwork(uint16_t port);
 
 private:
 	intptr_t fd_ = -1;

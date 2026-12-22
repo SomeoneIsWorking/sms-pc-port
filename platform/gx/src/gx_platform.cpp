@@ -60,6 +60,7 @@
 // USB ids of the GameCube adapters the PAD layer reads itself, which SDL must
 // leave alone (platform/pad/gc_adapter.cpp); none without it.
 extern "C" __attribute__((weak)) const char* port_gc_adapter_sdl_ignore(void) { return nullptr; }
+extern "C" __attribute__((weak)) int port_multiplayer_role(void) { return 0; } // the game's: port_lan.h
 
 namespace gx {
 extern void (*g_displayCopyHook)(const void* xfb);
@@ -1483,11 +1484,7 @@ int GXPC_QuitPromptStep(void) {
 }
 
 int GXPC_MultiplayerGuest(void) {
-    static const bool guest = [] {
-        const char* e = getenv("SMS_MULTIPLAYER");
-        return e && !strcmp(e, "join");
-    }();
-    return guest;
+    return port_multiplayer_role() == 2;
 }
 
 // With SMS_NINTENDO_LAYOUT, a controller printed like Nintendo's that SDL reads

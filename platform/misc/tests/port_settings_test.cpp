@@ -50,7 +50,7 @@ const PortSetting kOptions[] = {
     ROW("resolution", PORT_SETTINGS_PAGE_GRAPHICS, 0, 4),     ROW("msaa", PORT_SETTINGS_PAGE_GRAPHICS, 1, 3),
     ROW("invertCameraX", PORT_SETTINGS_PAGE_CAMERA, 2, 2),  ROW("hudEdges", PORT_SETTINGS_PAGE_DISPLAY, 3, 2),
     ROW("brightness", PORT_SETTINGS_PAGE_DISPLAY, 4, 3),      ROW("rumbleStrength", PORT_SETTINGS_PAGE_CONTROLS, 5, 3),
-    ROW("mpCollision", PORT_SETTINGS_PAGE_GAMEPLAY, 6, 2),
+    ROW("hdrCalibration", PORT_SETTINGS_PAGE_DISPLAY, 6, 2),
 };
 const PortSetting* option(const char* id) {
     for (const PortSetting& s : kOptions)
@@ -199,9 +199,9 @@ int main() {
     // No settings.txt line: not saved, and said so.
     const std::string before = readFile(g_path);
     g_log.clear();
-    set("mpCollision", "On");
+    set("hdrCalibration", "On");
     expect("no line: file", readFile(g_path), before);
-    expect("no line: log", g_log, "[settings] mpCollision has no settings.txt line; not saved\n");
+    expect("no line: log", g_log, "[settings] hdrCalibration has no settings.txt line; not saved\n");
 
     // No settings.txt yet: made.
     g_path = base + "new.txt";

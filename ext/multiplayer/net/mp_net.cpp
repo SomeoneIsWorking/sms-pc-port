@@ -3,7 +3,7 @@
 //
 // Every packet starts "SMMP", the protocol version and its type:
 //   PROBE   nonce, padding                 anyone -> host: is this a game?
-//   INFO    nonce, players, max, open, build, name, status, protocol, mode, server   host's answer
+//   INFO    nonce, players, max, open, build, name, status, protocol, mode, server, ...   host's answer
 //   CONNECT nonce, build, name, cookie     client -> host, until answered
 //   CHALLENGE nonce, cookie                host -> client: say that again with this
 //   ACCEPT  nonce, slot, token             host -> client
@@ -16,13 +16,13 @@
 // number the sender expects, so everything before it has arrived.
 //
 // Packets come from anyone on the internet, so the host keeps its answers no
-// bigger than what was asked (a PROBE is padded to more than an INFO), gives
+// bigger than what was asked (a PROBE is padded, an INFO cut to its size), gives
 // out a slot only to a CONNECT that echoes a cookie sent to its address (a
 // forged sender address never sees the cookie), and bounds what one player can
 // make it hold or do.
 #include "mp_net.h"
+#include "mp_packet.h"
 #include "mp_socket.h"
-#include "mp_wire.h"
 
 #include <algorithm>
 #include <atomic>
@@ -42,18 +42,6 @@
 namespace mp {
 namespace {
 
-const uint32_t kMagic    = 0x504D4D53; // "SMMP"
-const uint16_t kProtocol = 2;
-enum PacketType : uint8_t {
-	PK_PROBE = 1,
-	PK_INFO,
-	PK_CONNECT,
-	PK_ACCEPT,
-	PK_REJECT,
-	PK_DATA,
-	PK_BYE,
-	PK_CHALLENGE,
-};
 enum RejectReason : uint8_t {
 	REJECT_FULL = 1,
 	REJECT_BUILD,
@@ -72,13 +60,10 @@ const int kSendIntervalMs  = 33;  // states ~30 a second
 const int kResendMs        = 150; // an unacknowledged message goes again
 const int kConnectRetryMs  = 500;
 const int kConnectGiveUpMs = 10000;
-// A PROBE is at least this long, more than any INFO, so answering one sends
-// no more than it took to ask (no use for flooding someone else).
-const size_t kProbeSize = 200;
 const int kCookieWindowMs  = 10000; // a challenge cookie lasts one or two of these
 const int kRecvPerPass     = 64;    // packets read between two looks at the clock
-const size_t kMaxUnacked   = 8192;  // messages a peer has not acknowledged; more and it is dropped
 const size_t kMaxEvents    = 2048;  // waiting for the game; more and the sender is dropped
+const size_t kMaxUnacked   = 8192;  // messages a peer has not acknowledged; more and it is dropped
 const uint32_t kEarlyWindow = 256;  // out-of-order messages kept ahead of the next one
 
 typedef std::chrono::steady_clock Clock;
@@ -184,6 +169,7 @@ struct Session {
 	uint32_t connectNonce = 0, connectStarted = 0, connectLastTry = 0;
 	uint64_t connectCookie = 0; // client: the host's challenge, echoed in CONNECT
 	uint8_t cookieKey[16]  = {}; // host: the secret behind its cookies
+	uint32_t hostId        = 0;  // host: a number of its own, told to those who look for games
 	Peer peers[MP_MAX_PLAYERS]; // host: by slot (0 unused); client: [0] is the host
 	int hostMaxPlayers = 0;     // client: the most players the host takes (from its ACCEPT)
 	PlayerSlot players[MP_MAX_PLAYERS];
@@ -215,13 +201,6 @@ void copyName(char (&dst)[MP_NAME_LEN], const char* src)
 	size_t n = strnlen(src, MP_NAME_LEN - 1);
 	memmove(dst, src, n);
 	dst[n] = 0;
-}
-
-void header(Writer& w, PacketType type)
-{
-	w.u32(kMagic);
-	w.u16(kProtocol);
-	w.u8(type);
 }
 
 void pushEvent(Session& s, MpEventType type, int slot, uint8_t kind = 0, const void* data = nullptr,
@@ -624,7 +603,7 @@ struct InfoRoom {
 // A PROBE's answer.
 void writeInfo(const Session& s, Writer& w, uint32_t nonce, uint16_t version, const InfoRoom& room)
 {
-	int count      = 0;
+	int count = 0;
 	for (const PlayerSlot& pl : s.players)
 		count += pl.present;
 	// a server is not a player: the launcher shows the players, of the most it takes
@@ -648,6 +627,8 @@ void writeInfo(const Session& s, Writer& w, uint32_t nonce, uint16_t version, co
 	w.str(s.cfg.minVersion, 31);
 	w.str(s.cfg.minLauncher, 31);
 	w.u16(s.minApi);
+	// and which host this is, to one that hears it at several addresses (mp_browse.h)
+	w.u32(s.hostId);
 }
 
 void hostPacket(Session& s, const uint8_t* buf, int n, const Address& from, uint32_t now)
@@ -665,7 +646,7 @@ void hostPacket(Session& s, const uint8_t* buf, int n, const Address& from, uint
 	if (type == PK_PROBE) {
 		if ((size_t)n < kProbeSize)
 			return; // too short to be worth an answer (see kProbeSize)
-		uint32_t nonce = r.u32();
+		const uint32_t nonce = r.u32();
 		InfoRoom room;
 		writeInfo(s, w, nonce, version, room);
 		// no more than was asked: the status gives way, then the name and the mode
@@ -1046,20 +1027,22 @@ using namespace mp;
 extern "C" int mp_config_from_env(MpConfig* cfg, const char* build)
 {
 	memset(cfg, 0, sizeof *cfg);
-	cfg->timeout = 10.0f;
-	cfg->port    = MP_DEFAULT_PORT;
-	snprintf(cfg->build, sizeof cfg->build, "%s", build ? build : "");
 	const char* mode = getenv("SMS_MULTIPLAYER");
 	if (!mode || !*mode || !strcmp(mode, "0") || !strcmp(mode, "off"))
 		return 0;
-	if (!strcmp(mode, "host"))
-		cfg->role = MP_ROLE_HOST;
-	else if (!strcmp(mode, "join"))
-		cfg->role = MP_ROLE_CLIENT;
-	else {
-		snprintf(cfg->address, sizeof cfg->address, "SMS_MULTIPLAYER must be host or join, not %s", mode);
-		return -1;
-	}
+	if (!strcmp(mode, "host") || !strcmp(mode, "join"))
+		return mp_config_for(cfg, build, !strcmp(mode, "host") ? MP_ROLE_HOST : MP_ROLE_CLIENT, getenv("SMS_MULTIPLAYER_ADDRESS"));
+	snprintf(cfg->address, sizeof cfg->address, "SMS_MULTIPLAYER must be host or join, not %s", mode);
+	return -1;
+}
+
+extern "C" int mp_config_for(MpConfig* cfg, const char* build, MpRole role, const char* address)
+{
+	memset(cfg, 0, sizeof *cfg);
+	cfg->timeout = 10.0f;
+	cfg->port    = MP_DEFAULT_PORT;
+	snprintf(cfg->build, sizeof cfg->build, "%s", build ? build : "");
+	cfg->role = role;
 	if (const char* port = getenv("SMS_MULTIPLAYER_PORT")) {
 		long v = strtol(port, nullptr, 10);
 		if (v < 1 || v > 65535) {
@@ -1069,12 +1052,11 @@ extern "C" int mp_config_from_env(MpConfig* cfg, const char* build)
 		cfg->port = (uint16_t)v;
 	}
 	if (cfg->role == MP_ROLE_CLIENT) {
-		const char* addr = getenv("SMS_MULTIPLAYER_ADDRESS");
-		if (!addr || !*addr) {
+		if (!address || !*address) {
 			snprintf(cfg->address, sizeof cfg->address, "SMS_MULTIPLAYER_ADDRESS is needed to join");
 			return -1;
 		}
-		snprintf(cfg->address, sizeof cfg->address, "%s", addr);
+		snprintf(cfg->address, sizeof cfg->address, "%s", address);
 	}
 	const char* name = getenv("SMS_MULTIPLAYER_NAME");
 	snprintf(cfg->name, sizeof cfg->name, "%s",
@@ -1210,6 +1192,7 @@ extern "C" int mp_start(const MpConfig* cfg)
 			const uint32_t v = seed();
 			memcpy(s->cookieKey + i, &v, 4);
 		}
+		s->hostId = seed() | 1;
 		s->localSlot          = 0;
 		s->link               = MP_LINK_CONNECTED;
 		s->players[0].present = true;

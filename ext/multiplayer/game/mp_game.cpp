@@ -21,6 +21,8 @@
 #include "port_ext.h"
 #include "port_framerate.h"
 #include "port_character.h"
+#include "port_coop.h"
+#include "port_lan.h"
 #include "port_warp.h"
 
 #include <Enemy/BossPakkun.hpp>
@@ -104,6 +106,10 @@ const int kMaxItems = 2048;
 int noticeFrames() { return 5 * (port_active_frame_rate > 0 ? port_active_frame_rate : 30); }
 
 int s_role = -1; // MPG_ROLE_*, -1 before the first frame
+// A session begun from the menu (port_lan.h): this game was being played
+// alone, on the player's own file, and goes back to that after.
+bool s_fromMenu;
+bool s_waiting; // ...and still is: the host's stage has yet to start again, or a client has yet to go to the host's
 bool s_playing, s_wasPlaying;
 bool s_arrivedNow; // this frame is the first of play in a stage just loaded
 int32_t s_flags[kMaxFlags];
@@ -132,10 +138,16 @@ bool s_restarting;    // host: everyone is out, the stage is starting again
 bool s_missReload;    // this stage again after a lost life (or a game over): no new session
 char s_notice[256];
 int s_noticeFrames, s_statusFrames;
+bool s_told; // something of ours is on the screen, or may be
 // Client: we got a Shine and left for the plaza ahead of the host, who is
 // still in the stage (saving): wait for the host there, not back in the stage.
 int s_shineHoldFrames;
 int s_shineHoldArea = -1, s_shineHoldEpisode = -1;
+// Client: its own way out, which everyone takes (leadTrip)
+int s_leadCode = -1;           // a way out this game took, to ask the host to take (setNextStage's code)
+int s_leadArea = -1, s_leadEpisode = -1; // where this game leads
+int s_leadFrames;              // frames left to wait there for the host (0: not leading)
+bool s_leadArrived;
 // The Shine Get together (syncShineGets)
 bool s_inWinDemo;    // our player was in the Shine Get last frame
 bool s_winRemote;    // ...because another player's Shine was played here
@@ -146,7 +158,7 @@ int s_shineGetFrames; // a Shine Get played here lately: the flag-only exit stay
 int s_titleFrames; // a client's frames on the title screen
 TMarDirector* s_readyDir; // the director whose stage stageSetup saw set up
 
-bool enabled() { return s_role > MPG_ROLE_OFF; }
+bool enabled() { return s_role > MPG_ROLE_OFF && !s_waiting; }
 
 TMarDirector* director()
 {
@@ -1210,7 +1222,7 @@ char s_leftWhy[128];
 
 void guestCardNotice()
 {
-	if (gpApplication.mCurrArea.getStage() != 15 || !mpg_link_over())
+	if (s_fromMenu || gpApplication.mCurrArea.getStage() != 15 || !mpg_link_over())
 		return;
 	char text[sizeof s_notice];
 	snprintf(text, sizeof text, "%s%s%s", s_leftWhy, s_leftWhy[0] ? " " : "", kGuestCard);
@@ -1229,7 +1241,7 @@ void guestCardNotice()
 // title as ever (guestCardNotice says why).
 bool joinCovered()
 {
-	if (s_role != MPG_ROLE_CLIENT || mpg_link_over() || s_leftWhy[0])
+	if (s_role != MPG_ROLE_CLIENT || s_fromMenu || mpg_link_over() || s_leftWhy[0])
 		return false;
 	const int state = gpApplication.mAppState;
 	if (state == TApplication::APP_STATE_BOOT || state == TApplication::APP_STATE_NLOGO
@@ -4609,6 +4621,115 @@ void dressSelf()
 	}
 }
 
+// The stage's objects are gone from here on (or this session's hold on them):
+// nothing of theirs is touched again. The lists of a new stage's are made once
+// it plays, and the game moves its objects before that, in its opening.
+void forgetStage()
+{
+	s_managerCount = 0;
+	s_sharedCount  = 0;
+	s_aloneCount   = 0;
+	memset(s_shared, 0, sizeof s_shared);
+	s_graffitiCount = 0;
+	s_switchCount = 0;
+	s_gatesFound  = false;
+	memset(s_gates, 0, sizeof s_gates);
+	s_myHeld      = nullptr;
+	for (int slot = 0; slot < MPG_MAX_PLAYERS; slot++)
+		if (s_holders[slot])
+			s_holders[slot]->mHeldObject = nullptr;
+	MpMirrorForget();
+}
+
+// ------------------------------------------- a session begun from the menu
+
+// Out of a session, with nothing of it left: before another, or on our own again.
+void forgetSession()
+{
+	if (TMario* m = s_spectating && inStage() ? gpMarioOriginal : nullptr) {
+		m->offFlag(MARIO_FLAG_IS_PERFORMING);
+		m->offHitFlag(HIT_FLAG_NO_COLLISION);
+	}
+	forgetStage();
+	memset(s_puppets, 0, sizeof s_puppets); // (they stay in the stage, unseen: nobody has a pose)
+	mpg_undress_all();
+	s_self            = nullptr;
+	s_readyDir        = nullptr;
+	s_spectating      = false;
+	s_restarting      = false;
+	s_missReload      = false;
+	s_allOutTrip      = false;
+	s_allOutLives     = false;
+	s_arrivedHere     = false;
+	s_shineHoldFrames = 0;
+	s_shineHoldArea   = -1;
+	s_hostShineFrames = 0;
+	s_leadFrames      = 0;
+	s_leadCode        = -1;
+	s_leadArea        = -1;
+	s_leaveFrames     = -1;
+	s_travelWait      = 0;
+	s_titleFrames     = 0;
+	s_statusFrames    = 0;
+	s_lastCoins       = -1;
+	s_leftWhy[0]      = 0;
+	MpServerCover(false);
+}
+
+void setRole(int role)
+{
+	forgetSession();
+	s_role     = role;
+	s_fromMenu = s_waiting = role != MPG_ROLE_OFF;
+	port_coop_set_online(role != MPG_ROLE_OFF);
+}
+
+// While this game is still on its own: into the session, once nothing here
+// would be cut short. The host starts its stage again, with everyone's
+// characters in it; a client takes the host's flags and goes to its stage.
+void enterSession(TMarDirector* dir)
+{
+	if (!dir || gpApplication.mCurrArea.getStage() == 15 || dir->mState != TMarDirector::STATE_UNK4
+	    || dir->checkFlag(TMarDirector::DIRECTOR_FLAG_STAGE_TRANSITION_PENDING))
+		return;
+	int area    = gpApplication.mCurrArea.getStage();
+	int episode = gpApplication.mCurrArea.getScenario();
+	if (s_role == MPG_ROLE_CLIENT && (!mpg_flags_ready() || !hostTarget(&area, &episode) || episode == 0xFF))
+		return; // not let in yet, or the host is between stages
+	if (closeTalkFirst(dir, "a multiplayer game begins") || cutsceneFirst(dir, "a multiplayer game begins"))
+		return;
+	s_waiting = false;
+	if (s_role == MPG_ROLE_CLIENT) {
+		syncFlags();
+		char text[128];
+		snprintf(text, sizeof text, "Joining the host in %s", worldName(area));
+		showNotice(text);
+	}
+	TFlagManager::getInstance()->setFlag(0x40003, episode);
+	dir->setNextStage((u16)(((area + 1) << 8) | episode), nullptr);
+	fprintf(stderr, "[multiplayer] into the session: area %d, episode %d\n", area, episode);
+}
+
+// Whether a client from the menu is out of the session for good: never let
+// in, lost before it left its own stage, or back at the title, where the
+// player's own file is chosen again.
+bool sessionOver(TMarDirector* dir)
+{
+	if (s_role != MPG_ROLE_CLIENT)
+		return false;
+	return s_waiting ? mpg_link_over() != 0 : dir && gpApplication.mCurrArea.getStage() == 15;
+}
+
+// The progress in play is the host's: this player's own file keeps its own.
+int saveHeld(int kind)
+{
+	(void)kind;
+	if (s_role != MPG_ROLE_CLIENT || !s_fromMenu || s_waiting)
+		return 0;
+	showNotice("Not saved: this is the host's game. Your own save is as you left it.");
+	return 1;
+}
+
 void frame()
 {
 	if (s_role < 0) {
@@ -4616,9 +4737,34 @@ void frame()
 		if (s_role == MPG_ROLE_CLIENT)
 			port_skip_intro = 1; // joinCovered
 	}
-	if (!enabled())
+	int changed;
+	if (mpg_take_change(&changed))
+		setRole(changed);
+	if (s_role == MPG_ROLE_OFF) {
+		if (s_told)
+			updateText();
+		s_told = s_notice[0] != 0;
 		return;
+	}
+	s_told = true;
+	if (s_fromMenu && sessionOver(director())) {
+		mpg_stop();
+		setRole(MPG_ROLE_OFF);
+		return;
+	}
 	s_clock++;
+	if (s_waiting) {
+		MpgGame g;
+		memset(&g, 0, sizeof g);
+		g.alone   = 1;
+		g.area    = gpApplication.mCurrArea.getStage();
+		g.frameMs = 1000.0f / (port_active_frame_rate > 0 ? port_active_frame_rate : 30);
+		g.loads   = (unsigned)s_stageNumber;
+		mpg_frame(&g);
+		enterSession(director());
+		updateText();
+		return;
+	}
 	dressSelf();
 	// who we play as (the launcher's characters), for the others to draw us
 	// as; Mario when this game can't switch (a code mod's own characters)
@@ -4640,6 +4786,7 @@ void frame()
 	TMarDirector* dir = director();
 	const int area    = gpApplication.mCurrArea.getStage();
 	MpgGame g;
+	g.alone   = 0;
 	g.playing = playing();
 	g.area    = area;
 	g.episode = gpApplication.mCurrArea.getScenario();
@@ -4795,22 +4942,7 @@ void stageSetup()
 	s_readyDir = gpMarDirector;
 	s_arrivedHere = false;
 	s_stageNumber++;
-	// the last stage's objects are gone from here on: nothing of theirs is
-	// touched again (the lists of this stage's are made once it plays, and
-	// the game moves its objects before that, in its opening)
-	s_managerCount = 0;
-	s_sharedCount  = 0;
-	s_aloneCount   = 0;
-	memset(s_shared, 0, sizeof s_shared);
-	s_graffitiCount = 0;
-	s_switchCount = 0;
-	s_gatesFound  = false;
-	memset(s_gates, 0, sizeof s_gates);
-	s_myHeld      = nullptr;
-	for (int slot = 0; slot < MPG_MAX_PLAYERS; slot++)
-		if (s_holders[slot])
-			s_holders[slot]->mHeldObject = nullptr;
-	MpMirrorForget();
+	forgetStage();
 	if (gpApplication.mCurrArea.getStage() == 15 || !gpStrategy)
 		return;
 	if (getenv("SMS_MULTIPLAYER_DEBUG"))
@@ -5012,11 +5144,6 @@ void afterMovement()
 // movie the way plays is known: TMarDirector::fireStreamingMovie sets it
 // after setNextStage); meanwhile this game does not go back to the host's
 // stage, and waits a while where it went for the others to come.
-int s_leadCode = -1;           // a way out this game took, to ask the host to take (setNextStage's code)
-int s_leadArea = -1, s_leadEpisode = -1; // where this game leads
-int s_leadFrames;              // frames left to wait there for the host (0: not leading)
-bool s_leadArrived;
-
 int allowNextStage(unsigned code, void* actor)
 {
 	int area, episode;
@@ -5295,7 +5422,7 @@ void itemTaken(void* item, void*)
 		}
 }
 
-int allowSaveStates() { return !enabled(); }
+int allowSaveStates() { return s_role <= MPG_ROLE_OFF; }
 
 // The camera shaken by the server (MPG_CMD_SHAKE).
 void cameraHook(void*, float* eye, float* at, float*)
@@ -5330,6 +5457,7 @@ struct Register {
 		s_extension.sound        = soundHook;
 		s_extension.stageLoading = stageLoading;
 		s_extension.fluddRefill  = MpPvpRefill;
+		s_extension.saveHeld     = saveHeld;
 		port_ext_register(&s_extension);
 	}
 } s_register;

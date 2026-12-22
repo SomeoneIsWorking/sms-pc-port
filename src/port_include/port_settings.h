@@ -36,6 +36,7 @@ enum {
 	PORT_SETTINGS_PAGE_CONTROLS,
 	PORT_SETTINGS_PAGE_GAMEPLAY,
 	PORT_SETTINGS_PAGE_HUD,
+	PORT_SETTINGS_PAGE_MULTIPLAYER, // its rows for games come first (port_lan.h)
 	PORT_SETTINGS_PAGE_CHEATS, // not saved: they last until the game closes
 	PORT_SETTINGS_PAGE_COUNT
 };
@@ -66,7 +67,7 @@ const PortSetting* port_audio_settings(int* count);
 const PortSetting* port_runtime_settings(int* count);
 const PortSetting* port_hud_settings(int* count);      // the HUD page (port_hud_settings.cpp)
 const PortSetting* port_cheat_settings(int* count);    // the Cheats page (platform/misc/port_cheats.cpp)
-const PortSetting* mp_port_settings(int* count);       // the multiplayer host's (ext/multiplayer/sync/mp_settings.cpp)
+const PortSetting* mp_port_settings(int* count);       // the Multiplayer page (ext/multiplayer/sync/mp_settings.cpp)
 const PortSetting* port_character_settings(int* count); // the character (platform/misc/port_character.cpp)
 const PortSetting* port_card_settings(int* count);      // the memory card (platform/card/card_options.cpp)
 const PortSetting* autosave_port_settings(int* count);  // auto save (ext/autosave/game/autosave_game.cpp)
@@ -84,7 +85,7 @@ const PortSetting* port_settings_option(int page, int index);
 // (port_settings_file_path): the line for its variable is replaced (by its settings.txt name or its
 // SMS_* one; later lines for it go) or one is added, and comments and other lines stay as they were.
 // The value names are what is saved, so a name the launcher or settings.txt does not know is not, and
-// options settings.txt has no line for (the graphics preset, player collision, HDR calibration) are not.
+// options settings.txt has no line for (the graphics preset, HDR calibration) are not.
 int port_settings_set(const PortSetting* option, int value);
 // Writes one variable's line into settings.txt, as the menu's changes are.
 void port_settings_save_line(const char* env, const char* value);

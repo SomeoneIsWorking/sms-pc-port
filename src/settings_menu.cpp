@@ -1,7 +1,8 @@
 // Port: OPTIONS in the pause menu, drawn by the game (see port_settings.h for
 // what it changes). First the pages (Graphics, Display, Sound, ...) and the save
 // state list, then on a page its options. Up and down choose, left and right (or A) change an option
-// or open a page, B goes back a level and, from the pages, to the pause menu.
+// or open a page, B goes back a level and, from the pages, to the pause menu. The Multiplayer
+// page has rows of its own above its options (port_lan.h): games to host, join and leave.
 // The changes show at once, behind the menu; X holds the menu aside.
 //
 // Its words are in the lettering of the pause menu's own (port_menu_letters.h),
@@ -22,6 +23,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "port_lan.h"
 #include "port_menu_draw.h"
 #include "port_savestate_menu.h"
 #include "port_settings.h"
@@ -29,6 +31,8 @@
 
 // The GX layer's: the settings menu has the mouse (mouse look lets go of it) while it is open.
 extern "C" void GXPC_SettingsMenuOpen(int open);
+
+void PauseMenuCloseForStateLoad(); // the pause menu, as Continue closes it (zzzz-savestate-02)
 
 namespace {
 
@@ -84,27 +88,46 @@ void arrive(int from)
 	sTicks     = 0;
 }
 
-const PortSetting* optionAt(int row) { return port_settings_option(sPage, row); }
+int sGameRows; // the Multiplayer page's own rows, above its options
 
-// The option the selection is on, so that it stays on it when rows above it come or go.
+bool onGames() { return sPage == PORT_SETTINGS_PAGE_MULTIPLAYER; }
+
+const PortSetting* optionAt(int row) { return row < sGameRows ? NULL : port_settings_option(sPage, row - sGameRows); }
+
+// The row the selection is on, so that it stays on it when rows above it come or go.
 const PortSetting* sCurrent;
-void remember() { sCurrent = onPages() ? NULL : optionAt(sSelected); }
+unsigned sCurrentGame;
+void remember()
+{
+	PortLanRow row;
+	sCurrent     = onPages() ? NULL : optionAt(sSelected);
+	sCurrentGame = sSelected < sGameRows && port_lan_row(sSelected, &row) ? row.id : 0;
+}
+
+bool isCurrent(int row)
+{
+	PortLanRow game;
+	if (row >= sGameRows)
+		return sCurrent && optionAt(row) == sCurrent;
+	return sCurrentGame && port_lan_row(row, &game) && game.id == sCurrentGame;
+}
 
 // The rows change with the settings (an option shows only while it applies): count them again,
 // keeping the selection on the option it was on when rows above it come or go.
 void recount()
 {
-	const PortSetting* selected = onPages() ? NULL : sCurrent;
+	sGameRows = onGames() ? port_lan_rows() : 0;
 	if (onPages()) {
 		sPageCount = 0;
 		for (int page = 0; page < PORT_SETTINGS_PAGE_COUNT; page++)
-			if (port_settings_page_available(page))
+			// Multiplayer has its rows for games even when none of its options apply
+			if (page == PORT_SETTINGS_PAGE_MULTIPLAYER || port_settings_page_available(page))
 				sPages[sPageCount++] = page;
 		sRowCount = sPageCount + 1;
 	} else {
-		sRowCount = port_settings_count(sPage);
-		for (int row = 0; selected && row < sRowCount; row++)
-			if (optionAt(row) == selected) {
+		sRowCount = sGameRows + port_settings_count(sPage);
+		for (int row = 0; row < sRowCount; row++)
+			if (isCurrent(row)) {
 				sSelected = row;
 				break;
 			}
@@ -146,15 +169,18 @@ void openPage(int row)
 	sPage         = sPages[row];
 	sSelected     = 0;
 	sCurrent      = NULL;
+	sCurrentGame  = 0;
 	sFirst        = 0.0f;
 	sNote[0]      = 0;
 	arrive(1);
+	port_lan_open(onGames());
 	recount();
 	sound(MSD_SE_SY_DECIDE);
 }
 
 void backToPages()
 {
+	port_lan_open(0);
 	sPage     = -1;
 	sSelected = sSelectedPage;
 	sNote[0]  = 0;
@@ -162,6 +188,18 @@ void backToPages()
 	recount();
 	sFirst = (f32)listTarget();
 	sound(MSD_SE_SY_2D_OUT);
+}
+
+// A row of the Multiplayer page was chosen: what it starts happens in the game, so the menus close.
+void pickGame()
+{
+	if (port_lan_pick(sSelected, sNote, sizeof sNote)) {
+		sound(MSD_SE_SY_DECIDE);
+		SettingsMenuClose();
+		PauseMenuCloseForStateLoad();
+	} else {
+		sound(sNote[0] ? MSD_SE_SY_CANCEL_COMMON : MSD_SE_SY_CURSOR);
+	}
 }
 
 // Steps the selected option's value; with wrap, past the last one is the first.
@@ -227,13 +265,21 @@ void drawRow(int index, f32 y, u8 alpha)
 		lettering(onStates(index) ? "Save States" : port_settings_page_name(sPages[index]), x, y, cap, colour, LEFT, alpha);
 		return;
 	}
+	const f32 centre = kValueX + (x - kRowX);
+	PortLanRow game;
+	if (index < sGameRows) {
+		if (port_lan_row(index, &game)) {
+			lettering(game.name, x, y, cap, colour, LEFT, alpha, kLabelW);
+			lettering(game.value, centre, y, at.cap, kValue, CENTRE, alpha, kValueW);
+		}
+		return;
+	}
 	const PortSetting* option = optionAt(index);
 	if (!option)
 		return;
 	lettering(option->name, x, y, cap, colour, LEFT, alpha, kLabelW);
 	const int count  = option->count();
 	const int value  = option->get();
-	const f32 centre = kValueX + (x - kRowX);
 	const f32 pop    = selected ? 1.0f + 0.3f * (1.0f - ease(sValueTicks / 24.0f)) : 1.0f;
 	lettering(option->valueName(value), centre, y, at.cap * pop, kValue, CENTRE, alpha, kValueW);
 	if (selected && value > 0)
@@ -259,7 +305,8 @@ void drawFooter(f32 width, f32 height, u8 alpha)
 {
 	// what the choice does, or what went wrong
 	const PortSetting* option = onPages() ? nullptr : optionAt(sSelected);
-	const char* hint = !onPages() ? (option ? option->hint : "") : onStates(sSelected) ? "Go back to a moment you saved." : port_settings_page_hint(sPages[sSelected]);
+	PortLanRow game;
+	const char* hint = sSelected < sGameRows ? (port_lan_row(sSelected, &game) ? game.hint : "") : !onPages() ? (option ? option->hint : "") : onStates(sSelected) ? "Go back to a moment you saved." : port_settings_page_hint(sPages[sSelected]);
 	const f32 top    = footer(width, height, sNote[0] ? sNote : hint, sNote[0] ? kNoteColour : kWhite, alpha);
 	if (sPage == PORT_SETTINGS_PAGE_GRAPHICS || sPage == PORT_SETTINGS_PAGE_DISPLAY) {
 		char described[96];
@@ -267,7 +314,7 @@ void drawFooter(f32 width, f32 height, u8 alpha)
 		text(described, width / 2, top + 29.0f, 11.5f, kDim, CENTRE, alpha);
 	}
 	f32 x = kRowX;
-	x += legend("@", onPages() ? "OPEN" : "CHANGE", x, height, alpha) + 34.0f;
+	x += legend("@", onPages() ? "OPEN" : sSelected < sGameRows ? "CHOOSE" : "CHANGE", x, height, alpha) + 34.0f;
 	if (!onPages())
 		x += legend("+", "HOLD TO PREVIEW", x, height, alpha) + 34.0f;
 	legend("#", "BACK", x, height, alpha);
@@ -301,8 +348,10 @@ void SettingsMenuOpen()
 
 void SettingsMenuClose()
 {
-	if (sOpen)
+	if (sOpen) {
 		GXPC_SettingsMenuOpen(0);
+		port_lan_open(0);
+	}
 	sOpen = false;
 }
 
@@ -314,7 +363,7 @@ void SettingsMenuMove(TMarioGamePad* pad)
 	++sPageTicks;
 	++sValueTicks;
 	if (!onPages())
-		recount(); // an option can come or go meanwhile (HDR as the window moves, a monitor plugged in)
+		recount(); // a row can come or go meanwhile (HDR as the window moves, a monitor plugged in, a game found)
 	sPreview = (pad->getButton() & JUTGamePad::X) != 0;
 	if (sPreview)
 		return;
@@ -333,9 +382,13 @@ void SettingsMenuMove(TMarioGamePad* pad)
 	} else if (pad->checkFrameMeaning(0x20)) {
 		if (onPages())
 			openPage(sSelected);
+		else if (sSelected < sGameRows)
+			pickGame();
 		else
 			change(1, true);
 	}
+	if (!sOpen)
+		return;
 	if (pad->checkFrameMeaning(0x40)) {
 		if (onPages()) {
 			sound(MSD_SE_SY_2D_OUT);

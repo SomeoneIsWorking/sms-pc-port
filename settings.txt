@@ -234,3 +234,11 @@ frame_rate = 60
 # Save states (README.md, Save states); default: savestates beside save_dir
 # save_state_dir = /path/to/save/states/folder
 # disc_image = /path/to/GMSE01.iso
+
+# Multiplayer: the name others see (letters, digits and spaces), and when
+# hosting the most players (2 to 8, you included) and whether players bump
+# into each other. OPTIONS, Multiplayer changes these, hosts a game and finds
+# the ones on your network.
+# multiplayer_name = Pianta
+# multiplayer_max_players = 8
+# multiplayer_collision = off

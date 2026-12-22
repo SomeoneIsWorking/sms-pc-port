@@ -14,6 +14,8 @@ Direction: `decomp-patches` call `src/`; `src/` calls `platform/` through `src/p
 | `src/settings_menu.cpp` | OPTIONS: pages, rows, motion | `SettingsMenuOpen` |
 | `src/savestate_menu.cpp` | the save state list | `port_savestate_menu.h` |
 | `platform/misc/port_settings.cpp` | the options' pages, presets and saving | `port_settings_*` |
+| `ext/multiplayer/net/mp_browse.*` | finding the games on the local network | `mp::Browser` |
+| `ext/multiplayer/sync/mp_lan.*`, `mp_settings.cpp` | the Multiplayer page: its rows for games, its options | `port_lan.h` |
 | `platform/misc/port_cheats.cpp` | the cheats and their page of OPTIONS | `port_cheat_settings` |
 | `platform/gx/src/gx_settings*.cpp`, `platform/pad`, `platform/audio` | each module's own options | its `PortSetting` table |
 | `platform/gx/src/gx_window_art.cpp` | drawing for windows over the picture (quit, feedback, notices, names, co-op's card): panel, the game's font, lettering, buttons | `gx::WindowArt` |

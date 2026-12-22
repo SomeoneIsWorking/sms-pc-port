@@ -178,12 +178,19 @@ typedef struct MpgGame {
 	int world;        // SMS_getShineStage(area), for the host's status line
 	int paused;
 	float frameMs;    // how long this frame is in game time (1000 / the frame rate)
+	int alone;        // a session began from the menu, and this game is not in it yet: still on
+	                  // the player's own, waiting for the stage to start again, or for the host
 	unsigned loads;   // stages loaded so far (the same one again included): playing again
 	                  // after a pause, a save prompt or the map is not arriving
 } MpgGame;
 
 // Reads SMS_MULTIPLAYER*; starts hosting or joining. MPG_ROLE_*.
 int mpg_start(void);
+// A session begun or ended from the menu (port_lan.h): 1 once, with the role
+// now, for the game to go into it or out of it.
+int mpg_take_change(int* role);
+// Out of the session, with no more to say: this game is on its own again.
+void mpg_stop(void);
 // Test tools: the game build to claim (before mpg_start), for joining a game
 // built from another commit.
 void mpg_set_build(const char* build);

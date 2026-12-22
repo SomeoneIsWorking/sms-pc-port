@@ -9,16 +9,21 @@
 // order with a third of all packets dropped; a client that leaves is gone at
 // once, one that dies after the timeout; a probe gets the host's answer.
 // Messages as big as allowed get through beside full-size states and world
-// snapshots; a CONNECT that does not echo the host's cookie gets no slot.
+// snapshots; a CONNECT that does not echo the host's cookie gets no slot; a
+// player who never acknowledges is dropped, and numbers no game sends are not read.
 #include "mp_net.h"
+#include "../mp_browse.h"
 #include "../mp_socket.h"
 #include "../mp_wire.h"
 
 #include <chrono>
+#include <functional>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
@@ -305,20 +310,134 @@ static void probe()
 	fprintf(stderr, "[probe] a short probe and a CONNECT without the cookie get nothing more\n");
 }
 
-static pid_t spawn(int (*fn)(int, bool), int index, bool linger)
+// An INFO is never longer than the PROBE it answers, whatever the host is called: the status gives way.
+static void infoNoLongerThanAsked()
 {
-	pid_t pid = fork();
-	if (pid == 0)
-		_exit(fn(index, linger));
-	return pid;
+	g_port++;
+	MpConfig h = config(MP_ROLE_HOST, "a name as long as it can", "012345678901234567890123456789012345678901234567890123456789012");
+	h.port     = (uint16_t)g_port;
+	snprintf(h.version, sizeof h.version, "%s", "2026.12.22.1.2026.12.22.1.2026.");
+	snprintf(h.minVersion, sizeof h.minVersion, "%s", h.version);
+	snprintf(h.minLauncher, sizeof h.minLauncher, "%s", h.version);
+	CHECK(mp_start(&h) == 0);
+	const std::string status(63, 's');
+	mp_set_host_status(status.c_str());
+	mp::Address to, from;
+	std::string err;
+	CHECK(mp::Socket::resolve(("127.0.0.1:" + std::to_string(g_port)).c_str(), 1, to, err));
+	mp::Socket s;
+	CHECK(s.openFor(to, err));
+	for (size_t asked : {200, 320}) {
+		uint8_t buf[512] = {};
+		mp::Writer w(buf, sizeof buf);
+		w.u32(0x504D4D53);
+		w.u16(2);
+		w.u8(1);
+		w.u32(1);
+		CHECK(s.send(buf, asked, to) && s.wait(1000));
+		const int n = s.recv(buf, sizeof buf, from);
+		CHECK(n > 0 && (size_t)n <= asked);
+		mp::Reader r(buf, (size_t)n);
+		r.skip(14);
+		char text[64];
+		r.str(text, sizeof text); // build
+		r.str(text, sizeof text); // name
+		r.str(text, sizeof text);
+		CHECK(r.ok && (asked == 320 ? status == text : strlen(text) < status.size()));
+		r.u16();
+		r.str(text, sizeof text); // mode
+		r.u8();
+		r.str(text, sizeof text);
+		CHECK(r.ok && !strcmp(text, h.version));
+	}
+	mp_stop();
+	fprintf(stderr, "[probe] an answer is never longer than the question\n");
 }
 
-static pid_t spawnRefused(const char* build, const char* expect)
+static double pollFor(mp::Browser& b, double seconds, const std::function<bool()>& done)
 {
-	pid_t pid = fork();
-	if (pid == 0)
-		_exit(refused(build, expect));
-	return pid;
+	const double start = now();
+	while (now() - start < seconds && !done()) {
+		b.poll(mp_clock_ms());
+		sleepMs(10);
+	}
+	return done() ? now() - start : -1.0;
+}
+
+// A game on the network is found by itself, once however many addresses it answers at, joined at the
+// address it was found at, and gone from the list after it closes.
+static void browseTests()
+{
+	g_port++;
+	mp::Browser b;
+	std::string err;
+	CHECK(b.open((uint16_t)g_port, mp_clock_ms(), err));
+	CHECK(pollFor(b, 0.3, [&] { return !b.games().empty(); }) < 0);
+	MpConfig h = config(MP_ROLE_HOST, "Pianta");
+	h.port     = (uint16_t)g_port;
+	CHECK(mp_start(&h) == 0);
+	mp_set_host_status("Bianco\nHills");
+	const double took = pollFor(b, 3, [&] { return !b.games().empty(); });
+	CHECK(took >= 0);
+	pollFor(b, 1.5, [] { return false; });
+	CHECK(b.games().size() == 1);
+	const mp::FoundGame g = b.games()[0];
+	CHECK(g.name == "Pianta" && g.status == "Bianco Hills" && g.build == kBuild && g.open && g.hostId);
+	CHECK(g.players == 1 && g.maxPlayers == MP_MAX_PLAYERS && g.protocol == 2);
+	mp_stop();
+	const double gone = pollFor(b, 6, [&] { return b.games().empty(); });
+	CHECK(gone > 0);
+	fprintf(stderr, "[browse] found at %s after %.1f s, gone %.1f s after it closed\n", g.address.text().c_str(), took, gone);
+
+	// answers nobody asked for, and broken ones, list nothing
+	mp::Socket liar;
+	CHECK(liar.open(0, err, true));
+	mp::Address to;
+	b.close();
+	CHECK(b.open(liar.localPort(), mp_clock_ms(), err));
+	uint8_t asked[512];
+	CHECK(liar.wait(1000) && liar.recv(asked, sizeof asked, to) >= 200);
+	uint8_t answer[512];
+	const auto reply = [&](uint32_t nonceOff, int players, size_t cut) {
+		mp::Reader r(asked, sizeof asked);
+		r.skip(7);
+		mp::Writer w(answer, sizeof answer);
+		w.u32(0x504D4D53);
+		w.u16(2);
+		w.u8(2);
+		w.u32(r.u32() + nonceOff);
+		w.u8((uint8_t)players);
+		w.u8(4);
+		w.u8(1);
+		w.str("b", 63);
+		w.str("Liar", 23);
+		w.str("", 63);
+		w.u16(2);
+		w.str("", 15);
+		w.u8(0);
+		CHECK(liar.send(answer, w.len - cut, to));
+		pollFor(b, 0.05, [] { return false; });
+		return b.games().size();
+	};
+	CHECK(reply(1, 1, 0) == 0);
+	CHECK(reply(0, 9, 0) == 0);
+	CHECK(reply(0, 1, 3) == 0);
+	CHECK(reply(0, 1, 0) == 1); // an older host's: no more than this
+	fprintf(stderr, "[browse] wrong, broken and unasked answers are not listed\n");
+}
+
+// Runs this program again as one of the players (`role`, main): a child that
+// only forked would have the host's session without its thread.
+static pid_t spawn(const char* role, const char* a = "", const char* b = "")
+{
+	char port[16];
+	snprintf(port, sizeof port, "%d", g_port);
+	pid_t child = fork();
+	if (child == 0) {
+		execl("/proc/self/exe", "mp_net_test", role, port, a, b, (char*)nullptr);
+		_exit(127);
+	}
+	return child;
 }
 
 static bool exitedOk(pid_t pid)
@@ -369,10 +488,152 @@ void versionTests()
 	fprintf(stderr, "[versions] ok\n");
 }
 
-int main()
+// What a packet may hold that no game sends.
+static void readerTests()
+{
+	uint8_t buf[64];
+	const float bad[] = {INFINITY, -INFINITY, NAN, 1e30f, -1e7f};
+	for (float v : bad) {
+		mp::Writer w(buf, sizeof buf);
+		w.f32(v);
+		mp::Reader r(buf, w.len);
+		CHECK(r.f32() == 0.0f && !r.ok);
+		mp::Reader held(buf, w.len);
+		const float h = held.f32Held();
+		CHECK(mp::sane(h) || h == mp::kSaneMost || h == -mp::kSaneMost);
+		CHECK(held.ok == (v == v));
+	}
+	mp::Writer w(buf, sizeof buf);
+	w.str("a\nb\x1b[2Jc", 40);
+	char line[24];
+	mp::Reader r(buf, w.len);
+	r.line(line, sizeof line);
+	CHECK(r.ok && !strcmp(line, "a b [2Jc"));
+	fprintf(stderr, "[reader] ok\n");
+}
+
+// A player who joins by hand, keeps talking and never says a message arrived:
+// dropped, not kept in memory for as long as it likes.
+static void neverAcknowledges()
+{
+	mp::Address to, from;
+	std::string err;
+	char addr[64];
+	snprintf(addr, sizeof addr, "127.0.0.1:%d", g_port);
+	CHECK(mp::Socket::resolve(addr, 1, to, err));
+	mp::Socket s;
+	CHECK(s.openFor(to, err));
+	uint8_t buf[1500];
+	uint64_t cookie = 0;
+	uint32_t token  = 0;
+	for (int step = 0; step < 2; step++) {
+		mp::Writer w(buf, sizeof buf);
+		w.u32(0x504D4D53);
+		w.u16(2);
+		w.u8(3); // CONNECT
+		w.u32(99);
+		w.str(kBuild, 63);
+		w.str("mute", 23);
+		w.u64(cookie);
+		w.u8(0);
+		w.u32(0);
+		CHECK(s.send(buf, w.len, to));
+		CHECK(s.wait(1000));
+		const int n = s.recv(buf, sizeof buf, from);
+		mp::Reader r(buf, (size_t)n);
+		r.u32();
+		r.u16();
+		const int type = r.u8();
+		CHECK(r.u32() == 99);
+		if (type == 8) {
+			cookie = r.u64();
+		} else {
+			CHECK(type == 4); // ACCEPT
+			r.u8();
+			token = r.u32();
+		}
+	}
+	CHECK(token != 0);
+	for (int i = 0; i < 9000; i++)
+		CHECK(mp_send(-1, 8, &i, sizeof i) == 0);
+	bool left = false;
+	for (int i = 0; i < 100 && !left; i++) {
+		mp::Writer w(buf, sizeof buf);
+		w.u32(0x504D4D53);
+		w.u16(2);
+		w.u8(6); // DATA
+		w.u32(token);
+		w.u32(1); // nothing has arrived
+		w.u32(i);
+		w.u32(0);
+		w.u8(0);
+		w.u32(0);
+		w.u16(0);
+		w.u8(0);
+		CHECK(s.send(buf, w.len, to));
+		left = pump(0.02, [](MpEvent* ev) { return ev && ev->type == MP_EV_PLAYER_LEFT; });
+	}
+	CHECK(left && mp_players() == 1);
+	fprintf(stderr, "[host] a player who never acknowledged was dropped\n");
+}
+
+static int leaver()
+{
+	MpConfig c = config(MP_ROLE_CLIENT, "leaver");
+	CHECK(mp_start(&c) == 0);
+	CHECK(pump(5, [](MpEvent*) { return mp_link() == MP_LINK_CONNECTED; }));
+	mp_leave("Left on purpose.");
+	CHECK(mp_link() == MP_LINK_FAILED);
+	CHECK(pump(1, [](MpEvent* ev) { return ev && ev->type == MP_EV_FAILED; }));
+	char why[256];
+	mp_link_message(why, sizeof why);
+	CHECK(!strcmp(why, "Left on purpose."));
+	sleepMs(500);
+	mp_stop(); // no second goodbye after the first
+	return 0;
+}
+
+static int stayer()
+{
+	MpConfig c = config(MP_ROLE_CLIENT, "stayer");
+	CHECK(mp_start(&c) == 0);
+	CHECK(pump(5, [](MpEvent*) { return mp_link() == MP_LINK_CONNECTED; }));
+	CHECK(mp_send(0, 7, "", 0) == 0); // ready
+	double start = now();
+	CHECK(pump(5, [](MpEvent* ev) { return ev && ev->type == MP_EV_FAILED; }));
+	char why[256];
+	mp_link_message(why, sizeof why);
+	fprintf(stderr, "[stayer] after %.2f s: %s\n", now() - start, why);
+	CHECK(strstr(why, "closed") && now() - start < 1.5); // the timeout is 2 s
+	return 0;
+}
+
+static int lonely()
+{
+	MpConfig c = config(MP_ROLE_CLIENT, "lonely");
+	CHECK(mp_start(&c) == 0);
+	CHECK(pump(15, [](MpEvent*) { return mp_link() == MP_LINK_FAILED; }));
+	char msg[256];
+	mp_link_message(msg, sizeof msg);
+	fprintf(stderr, "[lonely] %s\n", msg);
+	CHECK(strstr(msg, "No game answered"));
+	return 0;
+}
+
+int main(int argc, char** argv)
 {
 	alarm(180); // a failed check in a child must not leave the host waiting forever
+	if (argc == 5) {
+		const std::string role = argv[1];
+		g_port                 = atoi(argv[2]);
+		if (role == "client")
+			return client(atoi(argv[3]), !strcmp(argv[4], "linger"));
+		if (role == "refused")
+			return refused(argv[3], argv[4]);
+		return role == "leaver" ? leaver() : role == "stayer" ? stayer() : role == "lonely" ? lonely() : 1;
+	}
 	versionTests();
+	readerTests();
 	srand((unsigned)time(nullptr) ^ (unsigned)getpid());
 	g_port = 30000 + rand() % 20000;
 	g_onEvent = hostEvent;
@@ -384,14 +645,14 @@ int main()
 	mp_set_host_status("Delfino Plaza");
 	// a host still choosing its file takes nobody yet
 	mp_set_accepting(0);
-	CHECK(exitedOk(spawnRefused(kBuild, "choosing a save file")));
+	CHECK(exitedOk(spawn("refused", kBuild, "choosing a save file")));
 	mp_set_accepting(1);
 	probe();
 
 	pid_t kids[3];
-	kids[0] = spawn(client, 1, false);
-	kids[1] = spawn(client, 2, false);
-	kids[2] = spawn(client, 3, true); // killed later, to time out
+	kids[0] = spawn("client", "1");
+	kids[1] = spawn("client", "2");
+	kids[2] = spawn("client", "3", "linger"); // killed later, to time out
 
 	// a world snapshot as big as allowed, beside three players' full states
 	static char world[MP_MAX_WORLD];
@@ -402,8 +663,8 @@ int main()
 	CHECK(pump(10, [](MpEvent*) { return mp_players() == 0xF; }));
 	fprintf(stderr, "[host] 3 clients joined\n");
 	// the fifth player and a different build are refused
-	CHECK(exitedOk(spawnRefused(kBuild, "full")));
-	CHECK(exitedOk(spawnRefused("other-build", "different version")));
+	CHECK(exitedOk(spawn("refused", kBuild, "full")));
+	CHECK(exitedOk(spawn("refused", "other-build", "different version")));
 
 	// relay states and take every client's messages in order
 	State mine = {0, 0, {}};
@@ -483,21 +744,8 @@ int main()
 	h.dropRate = 0;
 	h.port     = (uint16_t)g_port;
 	CHECK(mp_start(&h) == 0);
-	pid_t leaver = fork();
-	if (leaver == 0) {
-		MpConfig c = config(MP_ROLE_CLIENT, "leaver");
-		CHECK(mp_start(&c) == 0);
-		CHECK(pump(5, [](MpEvent*) { return mp_link() == MP_LINK_CONNECTED; }));
-		mp_leave("Left on purpose.");
-		CHECK(mp_link() == MP_LINK_FAILED);
-		CHECK(pump(1, [](MpEvent* ev) { return ev && ev->type == MP_EV_FAILED; }));
-		char why[256];
-		mp_link_message(why, sizeof why);
-		CHECK(!strcmp(why, "Left on purpose."));
-		sleepMs(500);
-		mp_stop(); // no second goodbye after the first
-		_exit(0);
-	}
+	neverAcknowledges();
+	pid_t leaver = spawn("leaver");
 	double joinedAt = 0;
 	CHECK(pump(5, [&](MpEvent* ev) {
 		if (ev && ev->type == MP_EV_PLAYER_JOINED)
@@ -507,36 +755,13 @@ int main()
 	fprintf(stderr, "[host] a client that left was gone %.2f s after joining\n", now() - joinedAt);
 	CHECK(joinedAt > 0 && now() - joinedAt < 1.0);
 	CHECK(exitedOk(leaver));
-	pid_t stayer = fork();
-	if (stayer == 0) {
-		MpConfig c = config(MP_ROLE_CLIENT, "stayer");
-		CHECK(mp_start(&c) == 0);
-		CHECK(pump(5, [](MpEvent*) { return mp_link() == MP_LINK_CONNECTED; }));
-		CHECK(mp_send(0, 7, "", 0) == 0); // ready
-		double start = now();
-		CHECK(pump(5, [](MpEvent* ev) { return ev && ev->type == MP_EV_FAILED; }));
-		char why[256];
-		mp_link_message(why, sizeof why);
-		fprintf(stderr, "[stayer] after %.2f s: %s\n", now() - start, why);
-		CHECK(strstr(why, "closed") && now() - start < 1.5); // the timeout is 2 s
-		_exit(0);
-	}
+	pid_t stayer = spawn("stayer");
 	CHECK(pump(5, [](MpEvent* ev) { return ev && ev->type == MP_EV_MESSAGE && ev->kind == 7; }));
 	mp_stop();
 	CHECK(exitedOk(stayer));
 
 	// a client with nobody to join gives up with a message
-	pid_t pid = fork();
-	if (pid == 0) {
-		MpConfig c = config(MP_ROLE_CLIENT, "lonely");
-		CHECK(mp_start(&c) == 0);
-		CHECK(pump(15, [](MpEvent*) { return mp_link() == MP_LINK_FAILED; }));
-		char msg[256];
-		mp_link_message(msg, sizeof msg);
-		fprintf(stderr, "[lonely] %s\n", msg);
-		CHECK(strstr(msg, "No game answered"));
-		_exit(0);
-	}
+	pid_t pid = spawn("lonely");
 	CHECK(exitedOk(pid));
 	// bad settings are reported, not guessed at
 	setenv("SMS_MULTIPLAYER", "join", 1);
@@ -551,6 +776,8 @@ int main()
 	fprintf(stderr, "[config] %s\n", msg);
 	CHECK(strstr(msg, "port"));
 	mp_stop();
+	infoNoLongerThanAsked();
+	browseTests();
 	fprintf(stderr, "PASS\n");
 	return 0;
 }

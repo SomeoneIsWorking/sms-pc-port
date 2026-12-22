@@ -30,5 +30,7 @@ Plan 0024: the fork released as its own version.
 | S013 | The port's menus look and move like the game's own | verified: OPTIONS, the quit window, feedback, notices, names and co-op's card in the game's lettering and font; the look taken as accepted until the user says otherwise; issue 0023 open | plan 0015 | G001 |
 | S014 | The level portals show the level in high definition | verified: Bianco, Ricco and Gelato, drawn live (`ext/portals`) | plan 0016 | G001 |
 | S015 | The plaza's Shines hum quietly and only close by | verified: about 9 dB lower beside them | issue 0022 | G001 |
-| S016 | Released as its own version, listed on RecompLauncher | partial: 1.0.0 is out for Linux and Windows (checked under Wine); no macOS or Android package, as neither can be built and checked from the release machine; not listed yet | plan 0024 | G001, G002 |
+| S016 | Released as its own version, listed on RecompLauncher | partial: 1.0.1 is out for Linux and Windows (checked under Wine); no macOS or Android package, as neither can be built and checked from the release machine; not listed yet | plan 0024 | G001, G002 |
 | S017 | The HUD sits at the screen's sides in widescreen | verified: the default (`widescreen_hud = edges`) | plan 0025 | G001 |
+| S018 | Online play holds up whatever another player's game sends | verified: `mp_net_test`, `mp_flags_test` | issue 0027 | G001 |
+| S019 | Games on the local network are found by themselves | verified: hosted from the menu, found, joined and played by a second copy, on one computer; not tried between two | plan 0026 | G001 |

@@ -226,6 +226,7 @@ extern "C" void port_ext_shine_collected(int shine, int total)
 
 extern "C" int port_ext_save_prompt(int kind)
 {
+	EACH(saveHeld) if (s_ext[i]->saveHeld(kind)) return 1;
 	EACH(savePrompt) if (s_ext[i]->savePrompt(kind)) return 1;
 	return 0;
 }

@@ -106,6 +106,9 @@ typedef struct MpConfig {
 // multiplayer is not asked for, -1 when it is but the settings are wrong
 // (cfg->address then holds why).
 int mp_config_from_env(MpConfig* cfg, const char* build);
+// The same for a role chosen in the game (the Multiplayer page): the rest of the
+// settings as they are. `address`: the host to join, or NULL to host.
+int mp_config_for(MpConfig* cfg, const char* build, MpRole role, const char* address);
 
 // Starts hosting or joining. Returns 0, or -1 when the socket could not be
 // opened (mp_link_message says why).

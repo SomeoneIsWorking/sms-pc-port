@@ -39,6 +39,7 @@ Added by this version to the port it is made from:
 - **Level portals in high definition**: Bianco Hills, Ricco Harbor and Gelato Beach are drawn live inside their portals.
 - **The HUD at the screen's sides** in widescreen, where the first version keeps it in the middle.
 - **Quieter Shines in Delfino Plaza**, heard only close by.
+- **Local network games in the menu**: OPTIONS, Multiplayer hosts a game, or lists the ones on your network to join. There is no address to type, and the joining player's own save is left alone.
 - **Feedback**: B freezes the game and writes a report with a picture and a state to replay it from.
 - **Dolphin's `.rvz` images** are read as they are.
 

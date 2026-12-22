@@ -9,6 +9,7 @@
 // archive as each stage loads Mario (patch zzzzzz-character-01) and swaps it
 // in place for CHARACTER_NEXT (zzzzzz-character-03).
 #include "port_character.h"
+#include "port_lan.h"
 #include "port_paths.h"
 #include "port_platform.h"
 #include "port_settings.h"
@@ -216,17 +217,13 @@ void port_character_select(int index)
 }
 
 // Switching (F4, the settings menu's Character) is for one player alone: not in an online game
-// (SMS_MULTIPLAYER host or join), whose players see each other as Mario, nor while a second player
+// (port_multiplayer_role), whose players see each other as Mario, nor while a second player
 // plays split-screen co-op, whose player 2 is made from the same archive as the first (one that
 // joins later waits for the next area: ext/coop).
 int port_coop_player2(void);
 int port_character_switching(void)
 {
-	static const int alone = [] {
-		const char* mode = getenv("SMS_MULTIPLAYER");
-		return !mode || !*mode || !strcmp(mode, "0") || !strcmp(mode, "off");
-	}();
-	return alone && !port_coop_player2();
+	return !port_multiplayer_role() && !port_coop_player2();
 }
 
 void port_character_set_available(int available) { g_available = available != 0; }

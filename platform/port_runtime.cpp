@@ -890,6 +890,9 @@ static const struct {
 	{ "auto_save", "SMS_AUTO_SAVE" },   // save by itself after Shines and blue coins, no prompt (ext/autosave), on by default
 	{ "card_prompts", "SMS_CARD_PROMPTS" }, // ask before making the save file, say "File created." (off by default)
 	{ "instant_saves", "SMS_INSTANT_SAVES" }, // Saved as soon as the card is written, no fixed wait (on by default)
+	{ "multiplayer_name", "SMS_MULTIPLAYER_NAME" }, // what the other players know you by
+	{ "multiplayer_max_players", "SMS_MULTIPLAYER_MAX_PLAYERS" }, // hosting: 2 to 8
+	{ "multiplayer_collision", "SMS_MULTIPLAYER_COLLISION" }, // hosting: players bump into each other, off by default
 	{ "radar", "SMS_RADAR" },           // the radar: the stage around Mario with its Shines and blue coins, off by default
 	{ "radar_zoom", "SMS_RADAR_ZOOM" }, // world units from the radar's centre to its edge (2500, 25 m)
 	{ "radar_size", "SMS_RADAR_SIZE" }, // the radar's size, percent

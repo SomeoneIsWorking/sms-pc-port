@@ -23,7 +23,7 @@ extern "C" void port_log(const char* fmt, ...);
 namespace {
 
 const char* const kPageNames[PORT_SETTINGS_PAGE_COUNT] = {"Graphics", "Display", "Sound", "Camera",
-                                                              "Controls", "Gameplay", "HUD", "Cheats"};
+                                                              "Controls", "Gameplay", "HUD", "Multiplayer", "Cheats"};
 const char* const kPageHints[PORT_SETTINGS_PAGE_COUNT] = {
     "How sharp and detailed the picture is.",
     "The window, the screen's shape, colours and frame rate.",
@@ -32,6 +32,7 @@ const char* const kPageHints[PORT_SETTINGS_PAGE_COUNT] = {
     "The triggers, the sticks, rumble and the buttons shown.",
     "Saving, cutscenes and who you play as.",
     "What is shown over the picture, and where.",
+    "Play with others on your network: host a game, or join one found here.",
     "They last until the game closes. No achievements are earned with one on."};
 
 // ------------------------------------------------------------------ presets
@@ -214,7 +215,7 @@ const char* const kSwitches[] = {"mpCollision", "fxaa", "heatHaze", "textures", 
 // Whole numbers, as shown; Off is 0.
 const char* const kNumbers[] = {"sharpen", "brightness", "frameRate", "hdrPaperWhite", "hdrPeak", "hdrContrast", "hdrSaturation",
                                 "hdrHighlights", "volume", "musicVolume", "sfxVolume", "cameraSpeed", "mouseSensitivity",
-                                "softTrigger", "stickDeadzone", "rumbleStrength", "fluddTrigger"};
+                                "softTrigger", "stickDeadzone", "rumbleStrength", "fluddTrigger", "mpMaxPlayers"};
 // 2x and so on as the number; Native is 1 and Off 0.
 const char* const kTimes[] = {"resolution", "msaa", "anisotropic"};
 
@@ -261,6 +262,7 @@ std::string launcherValue(const PortSetting* s, int index, const char* text) {
         snprintf(out, sizeof out, "%d", n);
         return out;
     }
+    if (!strcmp(id, "mpName")) return "\"" + std::string(text) + "\"";  // letters and spaces only
     if (!strcmp(id, "exclusiveResolution")) {  // Desktop, or "2560 x 1440"
         int w = 0, h = 0;
         if (!strcmp(text, "Desktop")) return "\"desktop\"";
@@ -379,6 +381,8 @@ const FileKey kFileKeys[] = {
     {"invertFluddAimY", "SMS_FLUDD_AIM_INVERT_Y"}, {"freeCamera", "SMS_FREE_CAMERA"}, {"cstickOrbit", "SMS_CSTICK_ORBIT"},
     {"cameraSpeed", "SMS_CAMERA_SPEED"}, {"mouseCamera", "SMS_MOUSE_CAMERA"}, {"closeCameraMouse", "SMS_CLOSE_CAMERA_MOUSE"},
     {"mouseSensitivity", "SMS_MOUSE_SENSITIVITY"}, {"rawMouse", "SMS_MOUSE_RAW"},
+    {"mpName", "SMS_MULTIPLAYER_NAME"}, {"mpMaxPlayers", "SMS_MULTIPLAYER_MAX_PLAYERS"},
+    {"mpCollision", "SMS_MULTIPLAYER_COLLISION"},
 };
 // Off and On, which the launcher does not save: as off and on.
 const FileKey kFileSwitches[] = {
@@ -386,7 +390,7 @@ const FileKey kFileSwitches[] = {
 };
 // Options settings.txt has no line for: the preset's own settings are saved one by one, and the others
 // are only the launcher's.
-const char* const kNoLine[] = {"graphicsPreset", "mpCollision", "hdrCalibration"};
+const char* const kNoLine[] = {"graphicsPreset", "hdrCalibration"};
 
 // The option `id`'s value now, as its text; "" when it is not on this machine.
 std::string shownNow(const char* id) {

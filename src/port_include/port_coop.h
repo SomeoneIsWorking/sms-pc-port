@@ -57,6 +57,8 @@ typedef struct PortCoopStatus {
 
 int port_coop_enabled(void);
 int port_coop_player2(void);
+// An online game begins or ends from the menu: no second player joins here during it.
+void port_coop_set_online(int online);
 // The game's state: 0 the menus (title, file select: every controller plays
 // as controller 1), 1 a stage that cannot take a player now (loading, a
 // cutscene, paused), 2 a stage being played; `built` whether this stage has

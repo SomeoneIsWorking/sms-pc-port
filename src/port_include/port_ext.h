@@ -113,6 +113,10 @@ typedef struct PortExtension {
 	// left to the prompt). Return 1 to leave the prompt out (the
 	// extension saved, or the game need not); the game goes on as after a save.
 	int (*savePrompt)(int kind);
+	// Asked before any extension's savePrompt: 1 when the game's progress is
+	// not this player's to save, so neither the prompt nor another extension
+	// writes it to the card.
+	int (*saveHeld)(int kind);
 	// TMarDirector::moveStage is about to leave for gpApplication.mNextArea,
 	// which the hook may change: every extension's chooseNextStage runs
 	// before any extension's moveStage, so those see where the game goes.

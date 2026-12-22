@@ -5,6 +5,8 @@
 #include "../net/mp_net.h"
 #include "../net/mp_wire.h"
 #include "mp_flags.h"
+#include "mp_session.h"
+#include "port_lan.h"
 
 #include <algorithm>
 #include <ctype.h>
@@ -1458,7 +1460,7 @@ void events()
 			// we were in the host's game: there is none to be in now, so the
 			// game goes back to the title (mpg_host_left)
 			if (g.role == MPG_ROLE_CLIENT && g.hadSlot) {
-				notice(std::string(msg) + " Heading back to the title.");
+				notice(std::string(msg) + (g.game.alone ? "" : " Heading back to the title."));
 				g.leftWhy  = msg;
 				g.hostLeft = true;
 				break;
@@ -1884,25 +1886,26 @@ extern "C" void mpg_player_version(int slot, char* version, int size, int* api)
 		*api = a;
 }
 
-extern "C" int mpg_start(void)
+namespace {
+
+// What the menu asked for, until the game takes it up (mpg_take_change).
+struct Ask {
+	bool pending = false;
+	MpConfig cfg{}; // role MP_ROLE_OFF: to stop
+	std::string host;
+} g_ask;
+
+bool collisionAsked()
 {
-	std::lock_guard<std::mutex> hold(g_lock);
-	g_started = true;
-	MpConfig cfg;
-	int want = mp_config_from_env(&cfg, g_build.c_str());
-	if (!cfg.version[0]) // the launcher says which; else the build's own
-		snprintf(cfg.version, sizeof cfg.version, "%s", SMS_GAME_VERSION);
-	cfg.api = MP_LOCAL_API;
-	if (want == 0)
-		return g.role = MPG_ROLE_OFF;
-	if (want < 0) {
-		notice(std::string("Multiplayer is off: ") + cfg.address);
-		return g.role = MPG_ROLE_OFF;
-	}
+	const char* collide = getenv("SMS_MULTIPLAYER_COLLISION");
+	return collide && (!strcmp(collide, "1") || !strcmp(collide, "on") || !strcmp(collide, "true"));
+}
+
+// Hosts or joins as `cfg` says; `host` is the name of a game picked from the menu ("" otherwise).
+void begin(const MpConfig& cfg, bool fromMenu, const std::string& host)
+{
 	g.role = cfg.role == MP_ROLE_HOST ? MPG_ROLE_HOST : MPG_ROLE_CLIENT;
 	g.cfg  = cfg;
-	if (const char* look = getenv("SMS_MULTIPLAYER_LOOK"))
-		g.myLook = cleanLook(look, strlen(look));
 	if (g.role == MPG_ROLE_HOST)
 		setLook(0, g.myLook);
 	// closing the game says goodbye (exit() runs this), so the others do not
@@ -1912,36 +1915,121 @@ extern "C" int mpg_start(void)
 		stopAtExit = true;
 		atexit(mp_stop);
 	}
-	if (mp_start(&cfg) != 0) {
+	const bool started = mp_start(&cfg) == 0;
+	if (!started || (g.role == MPG_ROLE_CLIENT && !fromMenu)) {
 		char msg[256];
 		mp_link_message(msg, sizeof msg);
 		notice(std::string("Multiplayer: ") + msg);
+		return;
+	}
+	if (g.role == MPG_ROLE_CLIENT) {
+		notice("Joining " + host + "...");
+		return;
+	}
+	if (fromMenu)
+		notice("Hosting. Players on your network find this game in OPTIONS, Multiplayer.");
+	else if (!roomCode().empty())
+		notice("Hosting room " + roomCode() + ". Friends join with this code, and come to the level you are in.");
+	else
+		notice("Hosting on port " + std::to_string(cfg.port) + ". Players who join come to the level you are in.");
+	mp_set_host_status(fromMenu ? "" : "the title screen");
+	if (g.collisionSetting)
+		notice("Players collide with each other (the host's Player Collision setting).");
+	mp_set_host_mode("", g_dedicated);
+	if (g_dedicated)
+		notice("Running as a server: the first player to join plays Mario.");
+	mp_set_accepting(0); // until the host has chosen a file and is in a stage
+}
+
+// No session, as at the start; what is this player's own stays.
+void forgetSession()
+{
+	Controller fresh;
+	fresh.myLook            = g.myLook;
+	fresh.myCharacter       = g.myCharacter;
+	fresh.collisionSetting  = g.collisionSetting;
+	fresh.looksVersion      = g.looksVersion + 1;
+	fresh.charactersVersion = g.charactersVersion + 1;
+	fresh.notices           = g.notices;
+	g                       = std::move(fresh);
+	g_dedicated             = false;
+}
+
+} // namespace
+
+bool mp::sessionConfig(MpConfig* cfg, MpRole role, const char* address)
+{
+	const int read = mp_config_for(cfg, g_build.c_str(), role, address);
+	if (!cfg->version[0]) // the launcher says which; else the build's own
+		snprintf(cfg->version, sizeof cfg->version, "%s", SMS_GAME_VERSION);
+	cfg->api = MP_LOCAL_API;
+	return read > 0;
+}
+
+void mp::askSession(const MpConfig& cfg, const std::string& host)
+{
+	std::lock_guard<std::mutex> hold(g_lock);
+	g_ask.pending = true;
+	g_ask.cfg     = cfg;
+	g_ask.host    = host;
+}
+
+extern "C" int mpg_take_change(int* role)
+{
+	std::lock_guard<std::mutex> hold(g_lock);
+	if (!g_ask.pending)
+		return 0;
+	g_ask.pending = false;
+	mp_stop();
+	const bool was = g.role != MPG_ROLE_OFF;
+	forgetSession();
+	if (g_ask.cfg.role != MP_ROLE_OFF) {
+		begin(g_ask.cfg, true, g_ask.host);
+		if (mp_link() == MP_LINK_FAILED) { // the port is taken, no network
+			mp_stop();
+			g.role = MPG_ROLE_OFF;
+		}
+	} else if (was) {
+		notice("Playing alone again.");
+	}
+	*role = g.role;
+	return 1;
+}
+
+extern "C" void mpg_stop(void)
+{
+	std::lock_guard<std::mutex> hold(g_lock);
+	mp_stop();
+	forgetSession();
+}
+
+extern "C" int port_multiplayer_role(void)
+{
+	if (g_started)
 		return g.role;
-	}
-	if (g.role == MPG_ROLE_HOST) {
-		if (!roomCode().empty())
-			notice("Hosting room " + roomCode() + ". Friends join with this code, and come to the level you are in.");
-		else
-			notice("Hosting on port " + std::to_string(cfg.port) + ". Players who join come to the level you are in.");
-		mp_set_host_status("the title screen");
-		// a server rather than a player (a server mod runs the game: a
-		// dedicated server's mods)
-		const char* dedicated = getenv("SMS_MULTIPLAYER_DEDICATED");
-		g_dedicated           = dedicated && !strcmp(dedicated, "1");
-		// players collide (the settings menu changes it as the game goes on)
-		const char* collide = getenv("SMS_MULTIPLAYER_COLLISION");
-		g.collisionSetting  = collide && (!strcmp(collide, "1") || !strcmp(collide, "on") || !strcmp(collide, "true"));
-		if (g.collisionSetting)
-			notice("Players collide with each other (the host's Player Collision setting).");
-		mp_set_host_mode("", g_dedicated);
-		if (g_dedicated)
-			notice("Running as a server: the first player to join plays Mario.");
-		mp_set_accepting(0); // until the host has chosen a file and is in a stage
-	} else {
-		char msg[256];
-		mp_link_message(msg, sizeof msg);
-		notice(std::string("Multiplayer: ") + msg);
-	}
+	MpConfig cfg; // before the first frame: as it will be
+	return mp_config_from_env(&cfg, "") > 0 ? (int)cfg.role : (int)MPG_ROLE_OFF;
+}
+
+extern "C" int mpg_start(void)
+{
+	std::lock_guard<std::mutex> hold(g_lock);
+	g_started = true;
+	if (const char* look = getenv("SMS_MULTIPLAYER_LOOK"))
+		g.myLook = cleanLook(look, strlen(look));
+	g.collisionSetting = collisionAsked(); // (the settings menu changes it as the game goes on)
+	MpConfig cfg;
+	const int want = mp_config_from_env(&cfg, g_build.c_str());
+	if (want < 0)
+		notice(std::string("Multiplayer is off: ") + cfg.address);
+	if (want <= 0)
+		return g.role = MPG_ROLE_OFF;
+	const std::string address = cfg.address;
+	mp::sessionConfig(&cfg, cfg.role, address.c_str());
+	// a server rather than a player (a server mod runs the game: a dedicated server's mods)
+	const char* dedicated = getenv("SMS_MULTIPLAYER_DEDICATED");
+	g_dedicated           = cfg.role == MP_ROLE_HOST && dedicated && !strcmp(dedicated, "1");
+	begin(cfg, false, "");
 	return g.role;
 }
 
@@ -2092,7 +2180,7 @@ extern "C" int mpg_collision_setting(void) { return g.collisionSetting; }
 
 extern "C" int mpg_set_collision_setting(int on)
 {
-	if (g.role != MPG_ROLE_HOST)
+	if (g.role == MPG_ROLE_CLIENT)
 		return 0;
 	std::lock_guard<std::mutex> hold(g_lock);
 	setCollision(on != 0, g.collisionMod);

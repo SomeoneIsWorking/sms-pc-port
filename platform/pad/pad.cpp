@@ -329,6 +329,7 @@ Ctl g_ctl[kMaxCtl];
 u32 g_reads;   // PADRead calls so far
 u32 g_keySeen; // the PADRead at the keyboard's or mouse's last use
 bool g_coop;   // split-screen co-op (below): on unless SMS_COOP=0
+bool g_coopWanted; // and as it is when no online game is played
 
 Ctl* ctl_of(s32 which, bool make)
 {
@@ -792,6 +793,7 @@ void init()
 	if (const char* mp = getenv("SMS_MULTIPLAYER"))
 		if (*mp && strcmp(mp, "0") != 0 && strcmp(mp, "off") != 0)
 			g_coop = false;
+	g_coopWanted = g_coop;
 	if (g_backgroundInput)
 		port_log("[pad] input stays on while the window is in the background\n");
 	if (const char* e = getenv("SMS_SOFT_TRIGGER"))
@@ -1821,6 +1823,7 @@ double hold_of(s32 id, double t)
 
 // What ext/coop asks of the controllers (port_coop.h).
 extern "C" int port_coop_enabled(void) { return g_coop; }
+extern "C" void port_coop_set_online(int online) { g_coop = g_coopWanted && !online; }
 extern "C" int port_coop_player2(void) { return g_p2 != kNoCtl; }
 extern "C" void port_coop_set_mode(int mode, int built)
 {

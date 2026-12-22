@@ -35,8 +35,15 @@ The host must let the others reach that port: forward it on their router (UDP, 2
 
 ## Starting it
 
+**From the game** (OPTIONS, **Multiplayer**, in the pause menu): **Host a Game** opens the game being played to others, and the games hosted on the local network are listed by themselves, each with its level and players, to join with A. Nothing is typed. The page also has the player's name (one of a few to choose from; `multiplayer_name` in settings.txt takes any), the most players and Player Collision.
+
+- Hosting starts the level again, as the others' characters are made while a level loads. Stop Hosting plays on alone, in the same level.
+- A joining player plays on in their own level until the host lets them in, then goes to the host's. From there on the progress in play is the host's, so nothing is saved: Auto Save, the prompts and the pause menu's Save say so instead. Leave the Game, Save & Quit, or the host leaving goes back to the title, where the player's own file is as it was before.
+- Not while a second player plays in split screen here, and none can join while a game is on.
+- A game is listed while it answers (gone about three seconds after it stops). One that cannot be joined (full, another version, a host not in a level yet) says why. Both computers need to be on the same network, and the host's firewall must let the game be reached (Windows asks the first time); a guest network or a Wi-Fi that keeps its devices apart hides games.
+
 SMS Launcher has a **Multiplayer** button beside Settings: **Host Game** starts the game hosting, **Join** first checks that a game answers at the address and port, then starts the game to join it.
-Without the launcher, these variables do the same:
+For a game over the internet without the launcher, these variables (or their settings.txt lines) do the same:
 
 | Variable | Effect |
 | --- | --- |
@@ -47,7 +54,7 @@ Without the launcher, these variables do the same:
 | `SMS_MULTIPLAYER_TIMEOUT=s` | seconds of silence before a player counts as gone (default 10) |
 | `SMS_MULTIPLAYER_STATUS=0` | no player list in the corner (the notices still show) |
 | `SMS_MULTIPLAYER_NAMES=0` | no names over the other players |
-| `SMS_MULTIPLAYER_COLLISION=1` | host: players collide with each other (the settings menu's **Player Collision**, on the Gameplay page while hosting, changes it as the game goes on) |
+| `SMS_MULTIPLAYER_COLLISION=1` | host: players collide with each other (**Player Collision** in OPTIONS, Multiplayer changes it as the game goes on) |
 | `SMS_MULTIPLAYER_LOOK=hat=2fa846;shirt=2fa846` | this player's colours, by Customize Mario's region names (the launcher sets it) |
 | `SMS_MARIO_PAINT=dir` | Mario's pictures and their colour regions, for painting the others in their colours (the launcher's `bakePaint` makes it): `paint.txt` and a `.paint` file per texture, described in [`sync/mp_look.cpp`](sync/mp_look.cpp) |
 
@@ -126,11 +133,16 @@ The extension has three parts, kept apart so the networking can be tested, and r
 
 **Packets.** Every packet starts `SMMP`, the protocol version and a type: `PROBE`/`INFO` (the launcher's check), `CONNECT`/`CHALLENGE`/`ACCEPT`/`REJECT` (joining), `DATA` about 30 times a second both ways (the newest player states, and every reliable message the other side has not acknowledged, resent every 150 ms until it is), and `BYE` (sent three times as a game leaves or closes, so the others need not wait for the timeout). Reliable messages that do not fit beside the states and the world snapshot go in packets of their own, so a big one (the whole save, for a player joining a well-played file) never waits.
 
+**Finding games.** While the Multiplayer page is open, [`mp_browse.h`](net/mp_browse.h) sends a `PROBE` about once a second to this computer and to the broadcast address of every network interface, and lists the `INFO`s that answer it. Each host has a number of its own (`hostId`, the end of an `INFO`), so one heard at two addresses is listed once; an older host is known by its address. An answer is as untrusted as any packet: it must carry the question's number, at most 16 games are kept, and only plain letters reach the menu. [`mp_lan.cpp`](sync/mp_lan.cpp) makes the page's rows of them (`port_lan.h`) and asks the controller for a session, which the game takes up at its next frame (`mpg_take_change`, `setRole` in `mp_game.cpp`).
+
 **Packets from strangers.** The host's port is open to the internet, so:
-- a `PROBE` shorter than 200 bytes gets no answer, and an `INFO` is always shorter, so nobody can use the host to send someone else more than they sent;
+- a `PROBE` shorter than 200 bytes gets no answer, and an `INFO` is never longer than the `PROBE` it answers (its texts are cut), so nobody can use the host to send someone else more than they sent;
 - a slot goes only to a `CONNECT` that echoes the cookie the host sent to its address in a `CHALLENGE` (a keyed hash of the address, the player's number and the time), so a packet with a forged sender address cannot take a slot, kick a player or make the host send to someone else;
-- the network thread reads at most 64 packets a pass, without the lock the game thread needs, so a flood does not hold up the host's frames; a player whose messages the game cannot keep up with, or who sends far ahead of what has arrived, is dropped or ignored;
-- every value a player reports into the shared save stays within what the game can hold (coins and best coins 0 to 999, red coins 0 to 99, lives -1 to 99), so a changed game cannot write huge numbers into the host's save. It can still claim Shines it did not get: the host trusts its friends' games.
+- the network thread reads at most 64 packets a pass, without the lock the game thread needs, so a flood does not hold up the host's frames; a player whose messages the game cannot keep up with, who acknowledges nothing (8192 messages waiting), or who sends far ahead of what has arrived, is dropped or ignored;
+- every value a player reports into the shared save stays within what the game can hold (coins and best coins 0 to 999, red coins 0 to 99, lives -1 to 99), so a changed game cannot write huge numbers into the host's save. A joining game holds what the host sends it to the same bounds. A changed game can still claim Shines it did not get: the host trusts its friends' games.
+
+**What the others send** is checked where it is read, before the game uses it: numbers against [`mp_sane.h`](mp_sane.h), an index against what it names here, a stage against the disc (`port_warp_on_disc`), text against its line. What a peer can make the game hold is bounded. Nothing received names a file, a script or a command.
+
 A client sends the host its own state; the host sends each client everyone else's.
 
 **The save.** The host's flags are the truth. Each frame a client reports what changed in its own game since the last frame; the host merges that into its game and sends everyone the new values. How a flag merges depends on what it is: a Shine, blue coin, nozzle or story flag, once anyone has it, everyone has it; coins and red coins add everyone's pickups, but a client's own reset (losing a life) is not passed on; lives add up gains and losses; a world's best coin count keeps the highest. Until the host answers, a client keeps its own pickups on top of the host's values, so a coin never visibly comes and goes. The Shine and blue coin totals are counted from their flags.

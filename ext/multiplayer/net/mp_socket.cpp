@@ -15,6 +15,8 @@ static void closeSocket(sock_t s) { closesocket(s); }
 #else
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <sys/select.h>
@@ -200,6 +202,81 @@ bool Socket::openFor(const Address& to, std::string& error)
 	fd_     = (intptr_t)s;
 	family_ = family;
 	return true;
+}
+
+bool Socket::openBroadcast(std::string& error)
+{
+	close();
+	if (!socketsInit()) {
+		error = "Networking could not start";
+		return false;
+	}
+	sock_t s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	int on   = 1;
+	if (s == MP_BAD_SOCKET || !nonBlocking(s)
+	    || setsockopt(s, SOL_SOCKET, SO_BROADCAST, (const char*)&on, sizeof on) != 0) {
+		error = errorText("Opening a network socket");
+		if (s != MP_BAD_SOCKET) {
+			closeSocket(s);
+		}
+		return false;
+	}
+	fd_     = (intptr_t)s;
+	family_ = AF_INET;
+	return true;
+}
+
+static Address ipv4(uint32_t networkOrder, uint16_t port)
+{
+	sockaddr_in a;
+	memset(&a, 0, sizeof a);
+	a.sin_family      = AF_INET;
+	a.sin_addr.s_addr = networkOrder;
+	a.sin_port        = htons(port);
+	Address out;
+	memset(out.storage, 0, sizeof out.storage);
+	memcpy(out.storage, &a, sizeof a);
+	out.length = sizeof a;
+	return out;
+}
+
+std::vector<Address> Socket::localNetwork(uint16_t port)
+{
+	std::vector<Address> out = {ipv4(htonl(INADDR_LOOPBACK), port)};
+	const auto add           = [&out, port](uint32_t address, uint32_t mask) {
+        if (mask != 0xFFFFFFFF && mask != 0) {
+            out.push_back(ipv4(address | ~mask, port));
+        }
+	};
+#ifdef _WIN32
+	// 255.255.255.255 leaves by one interface only here: each is asked by its own
+	sock_t s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	INTERFACE_INFO list[32];
+	DWORD bytes = 0;
+	if (s != MP_BAD_SOCKET
+	    && WSAIoctl(s, SIO_GET_INTERFACE_LIST, nullptr, 0, list, sizeof list, &bytes, nullptr, nullptr) == 0) {
+		for (DWORD i = 0; i < bytes / sizeof list[0]; i++) {
+			if ((list[i].iiFlags & IFF_UP) && (list[i].iiFlags & IFF_BROADCAST) && !(list[i].iiFlags & IFF_LOOPBACK)) {
+				add(list[i].iiAddress.AddressIn.sin_addr.s_addr, list[i].iiNetmask.AddressIn.sin_addr.s_addr);
+			}
+		}
+	}
+	if (s != MP_BAD_SOCKET) {
+		closeSocket(s);
+	}
+#else
+	ifaddrs* list = nullptr;
+	if (getifaddrs(&list) == 0) {
+		for (const ifaddrs* i = list; i; i = i->ifa_next) {
+			if (i->ifa_addr && i->ifa_netmask && i->ifa_addr->sa_family == AF_INET && (i->ifa_flags & IFF_UP)
+			    && (i->ifa_flags & IFF_BROADCAST) && !(i->ifa_flags & IFF_LOOPBACK)) {
+				add(((const sockaddr_in*)i->ifa_addr)->sin_addr.s_addr, ((const sockaddr_in*)i->ifa_netmask)->sin_addr.s_addr);
+			}
+		}
+		freeifaddrs(list);
+	}
+#endif
+	return out;
 }
 
 uint16_t Socket::localPort() const
