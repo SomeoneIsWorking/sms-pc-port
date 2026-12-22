@@ -4,6 +4,8 @@
 
 #include <Player/MarioAccess.hpp>
 #include <Player/MarioStatus.hpp>
+#include <GC2D/ScrnFader.hpp>
+#include <System/Application.hpp>
 #include <System/MarDirector.hpp>
 #include <System/MarioGamePad.hpp>
 
@@ -69,6 +71,13 @@ bool skippable(const TMarDirector& d) {
     }
 }
 
+// A fade that is still to start waits by drawn frames (TSMSFader::updateRequest), not by ticks:
+// after a lost life it would hold the skip up for its two seconds.
+void hastenFade() {
+    TSMSFader& fader = *gpApplication.getFader();
+    fader.mWipeRequest.unk8 -= (kTicksPerFrame - 1) / fader.mRate;
+}
+
 class FastForward {
 public:
     int frameTicks(TMarDirector& d) {
@@ -80,7 +89,11 @@ public:
             port_log("[skip] fast-forward from director state %d, mode %d, Mario status 0x%x\n", d.mState, d.unk124,
                      SMS_GetMarioStatus());
         }
-        return m_on ? kTicksPerFrame : 1;
+        if (!m_on) {
+            return 1;
+        }
+        hastenFade();
+        return kTicksPerFrame;
     }
 
     bool carryOn(TMarDirector& d) {

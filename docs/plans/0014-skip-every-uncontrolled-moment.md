@@ -69,3 +69,8 @@ prompt; the pause menu; a movie; a stage change), and after a cap on ticks.
   collectable (state 0x11, collision on); `--negative` runs both at the game's 4 ticks a frame
   and the Shine lands the same. Still to show in the game: Shine Get, a stage entry, a lost life,
   a warp pipe.
+- 2026-12-22: shown in the game, in drawn frames at 60 a second. Shine Get to play in the plaza, its entry skipped
+  too: 375 with A, 1329 without. A portal's entry: the rest of Mario's jump at once. A lost life: the skip was held
+  up by the closing wipe's 2.2 s wait, which `TSMSFader` counts in drawn frames; `hastenFade` now runs it with the
+  ticks, and the plaza loads 1.6 s after the press instead of 3.9 s. `demo_skip.py` passes. Still to show: a warp
+  pipe.
