@@ -1,7 +1,7 @@
 ---
 id: 0016
 title: The picture inside the level portals in high definition
-status: planned
+status: in-progress
 created: 2026-12-22
 ---
 
@@ -10,3 +10,14 @@ created: 2026-12-22
 Asked for 2026-12-22 (Fedora), with a frame from a video of the Bianco Hills portal: the view of the level
 inside a painted portal looks very low quality, perhaps a small movie. The user would like it sharp, maybe
 drawn from the level's own geometry.
+
+## What the game does
+
+- Every portal plays one looping movie, `data/ex128x144_q0.thp` (`MarDirectorLoadResource.cpp`): 300 frames of
+  128x144, three strips of 128x48, one each for Bianco Hills, Ricco Harbor and Gelato Beach. A portal shows 128x48
+  pixels.
+- `TModelGate::perform` binds the movie's Y, U and V planes as the gate model's first three textures.
+- The HD movie pack makes the strips 384x144. The texture pack has 4x frames of the same movie, but the portal
+  looks the same with the pack on.
+- The movie is a camera flight over the levels' own maps and skies, which are on the disc
+  (`data/scene/<level>0.szs`: `map/map/map.bmd`, `sky.bmd`, `sea.bmd`).
