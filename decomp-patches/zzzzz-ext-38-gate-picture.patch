@@ -1,0 +1,21 @@
+Reason: a level portal whose picture an extension draws (ext/portals) keeps it instead of the shared movie
+--- a/src/MoveBG/ModelGate.cpp
++++ b/src/MoveBG/ModelGate.cpp
+@@ -46,6 +46,7 @@
+ // every other frame at 60 (the director counts one unk5C per tick, two a
+ // frame). The animation frame is still set on every pass.
+ #include "port_framerate.h"
++#include "port_ext.h"
+ static inline bool ModelGatePortCalcStep()
+ {
+ 	return port_native_frame_step(gpMarDirector->unk5C);
+@@ -398,6 +399,9 @@
+ 
+ 	if (cue & CUE_DRAW) {
+ 		// Point the gate's three YUV textures at the current movie frame.
++#ifdef TARGET_PC
++		if (!port_ext_gate_picture(this, graphics->mViewMtx))
++#endif
+ 		if (ActivePlayer.open && ActivePlayer.dispTextureSet) {
+ 			THPTextureSet* set = ActivePlayer.dispTextureSet;
+ 			J3DTexture* tex    = unk78->getModel()->getModelData()->getTexture();

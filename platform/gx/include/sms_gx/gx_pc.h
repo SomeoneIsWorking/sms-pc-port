@@ -101,6 +101,10 @@ void GXPC_SetWidescreen(float widthOver43);
 /* With widescreen, draw the following 2D stretched across the whole frame
  * (the game's faders call it around their drawing); 0 goes back. */
 void GXPC_SetStretch2D(int on);
+
+// The next GXCopyTex is a picture only drawing reads: it gets mipmaps, so it
+// stays smooth when drawn small, and is not written back to its memory.
+void GXPC_CopyAsPicture(void);
 // Split-screen co-op (ext/coop): while on, everything drawn lands in the part
 // of the frame at x, y (its left and top edges) sized w, h, all as shares of
 // the frame's width and height, as if that part were the whole frame:

@@ -318,6 +318,7 @@ void textureInvalidateRange(const void* p, uint32_t size);
 void textureShutdown();
 unsigned efbCopyLookup(const void* addr, int* w, int* h);
 void efbCopyRegister(const void* addr, unsigned tex, int w, int h, uint32_t fmt);
+void efbCopyMakeMipmaps(const void* addr);
 void efbCopySetBytes(const void* addr, uint32_t bytes);
 void textureCpuWrote(const void* p, uint32_t size);
 uint32_t copyLayout(uint32_t copyFmt, bool z);

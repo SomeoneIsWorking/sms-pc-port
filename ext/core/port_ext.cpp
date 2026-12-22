@@ -441,7 +441,14 @@ extern "C" void port_ext_scene_loaded(void)
 
 extern "C" int port_ext_draw_stage(void* director, void* graphics)
 {
+	EACH(beforeDrawStage) s_ext[i]->beforeDrawStage(director, graphics);
 	EACH(drawStage) if (s_ext[i]->drawStage(director, graphics)) return 1;
+	return 0;
+}
+
+extern "C" int port_ext_gate_picture(void* gate, const float (*view)[4])
+{
+	EACH(gatePicture) if (s_ext[i]->gatePicture(gate, view)) return 1;
 	return 0;
 }
 

@@ -120,6 +120,7 @@ static void scissorColumns(int& left, int& sw, const XMap& m) {
         sw = r - l;
     }
 }
+static bool s_copyAsPicture = false;  // GXPC_CopyAsPicture
 static bool s_stretch2D = false;  // GXPC_SetStretch2D: the game's faders
 static bool s_wide2D = false;     // GXPC_SetWide2D: 2D the game laid out past the 4:3 edges (the map)
 // SMS_WIDESCREEN_HUD=edges: while the game draws its gameplay HUD
@@ -3098,7 +3099,9 @@ static void copyEfb(uint32_t ctrl) {
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         glBindVertexArray(s_vao);
         s_stats.efbCopies++;
-        writeBackCopy(dest, tex, ow, oh, tw, th, map, copyLayout(fmt, zcopy));
+        if (s_copyAsPicture) efbCopyMakeMipmaps(dest);
+        else writeBackCopy(dest, tex, ow, oh, tw, th, map, copyLayout(fmt, zcopy));
+        s_copyAsPicture = false;
     }
     if (clear) {
         // The clear also takes the columns a scissor of the copied rectangle
@@ -3571,6 +3574,8 @@ void GXPC_SetSplitView(int on, float x, float y, float w, float h) {
     s_split.sx = w > 0.0f ? w : 1.0f;
     s_split.sy = h > 0.0f ? h : 1.0f;
 }
+
+void GXPC_CopyAsPicture(void) { s_copyAsPicture = true; }
 
 void GXPC_SetStretch2D(int on) {
     if (s_efbW == EFB_W || s_stretch2D == (on != 0)) return;

@@ -18,6 +18,7 @@ Direction: `decomp-patches` call `src/`; `src/` calls `platform/` through `src/p
 | `platform/gx/src/gx_settings*.cpp`, `platform/pad`, `platform/audio` | each module's own options | its `PortSetting` table |
 | `platform/gx/src/gx_window_art.cpp` | drawing for windows over the picture (quit, feedback, notices, names, co-op's card): panel, the game's font, lettering, buttons | `gx::WindowArt` |
 | `platform/misc/quit_hold.cpp`, `platform/bugreport` | holding the game under the quit prompt; feedback and its folder | `port_quit_hold`, `port_bug_report_run`; presents `gx::heldPresent` |
+| `ext/portals/game` | the levels seen through the plaza's portals: loading a level's scenery, drawing it to a texture | `TPortalScene`; hooks `beforeDrawStage`, `gatePicture` |
 | `platform/gx/src/gx_overlay.cpp`, `gx_warp_menu.cpp` | developer tools: performance panel, warp list; uploading panels | `developerTools`, `drawOverlayPanel` |
 
 The rest of `platform/` is listed in `docs/DEVELOPMENT.md`.

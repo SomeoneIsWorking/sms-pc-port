@@ -254,6 +254,7 @@ struct CopyEntry {
     int w, h;
     uint32_t fmt;
     uint32_t bytes;  // size of the destination in RAM (0 if not written back)
+    int topLevel;    // its smallest mipmap (0 without)
 };
 static std::unordered_map<const void*, CopyEntry> s_copies;
 
@@ -308,7 +309,16 @@ void efbCopyRegister(const void* addr, unsigned tex, int w, int h, uint32_t fmt)
         glcForgetTexture(it->second.tex);
         glDeleteTextures(1, &it->second.tex);
     }
-    s_copies[addr] = CopyEntry{tex, w, h, fmt, 0};
+    s_copies[addr] = CopyEntry{tex, w, h, fmt, 0, 0};
+}
+
+// GXPC_CopyAsPicture; the caller binds the copy's texture again.
+void efbCopyMakeMipmaps(const void* addr) {
+    CopyEntry& c = s_copies.at(addr);
+    while ((c.w >> (c.topLevel + 1)) > 0 || (c.h >> (c.topLevel + 1)) > 0) c.topLevel++;
+    glBindTexture(GL_TEXTURE_2D, c.tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, c.topLevel);
+    glGenerateMipmap(GL_TEXTURE_2D);
 }
 
 void efbCopySetBytes(const void* addr, uint32_t bytes) {
@@ -677,7 +687,7 @@ unsigned bindTextureMap(int map, float* outW, float* outH) {
     int cw, ch;
     if (GLuint ct = efbCopyLookup(ptr, &cw, &ch)) {
         glcBindTexture(map, ct);
-        glcBindSampler(map, samplerFor(mode0, 0, 1));
+        glcBindSampler(map, samplerFor(mode0, 0, 1, s_copies[ptr].topLevel));
         return ct;
     }
     if (!ptr) {

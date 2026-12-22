@@ -1,7 +1,7 @@
 ---
 id: 0016
 title: The picture inside the level portals in high definition
-status: in-progress
+status: done
 created: 2026-12-22
 ---
 
@@ -21,3 +21,14 @@ drawn from the level's own geometry.
   looks the same with the pack on.
 - The movie is a camera flight over the levels' own maps and skies, which are on the disc
   (`data/scene/<level>0.szs`: `map/map/map.bmd`, `sky.bmd`, `sea.bmd`).
+
+## Design
+
+The portals show the levels themselves, drawn live from their own geometry (`ext/portals/README.md`), on flights
+that follow the movie's: round Bianco's windmill, past Ricco's ship, over Gelato's beach.
+
+## Progress
+
+- 2026-12-22: built. Shown in the plaza at all three portals: 4:3 and widescreen, split-screen co-op, the HD
+  texture pack, a save state saved and loaded, OpenGL and Vulkan, and the jump into Bianco. An open portal in view adds
+  6% to the plaza's instructions; with none, the draw count is the old one. Loading adds under 0.2 s.

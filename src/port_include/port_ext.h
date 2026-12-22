@@ -312,6 +312,14 @@ typedef struct PortExtension {
 	// bank's single-byte letters, no escapes), or null for the game's own.
 	// The first that names one wins.
 	const char* (*episodeName)(int shineStage, int episode);
+	// A stage is about to be drawn, by the game or by an extension's drawStage:
+	// the frame is still empty. What is drawn here is copied to a texture and
+	// cleared (GXCopyTex with clear), as the game does for its goop.
+	void (*beforeDrawStage)(void* director, void* graphics);
+	// A level portal (a TModelGate) is about to be drawn into the view with this
+	// matrix (an Mtx): 1 when the extension draws its picture, which leaves the
+	// gate's textures alone instead of binding the movie's.
+	int (*gatePicture)(void* gate, const float (*view)[4]);
 } PortExtension;
 
 // shineTouch's answers
@@ -480,6 +488,7 @@ void port_ext_map_event(void* event);
 int port_ext_object_stomp(void* object, void* mario);
 void port_ext_scene_loaded(void);
 int port_ext_draw_stage(void* director, void* graphics);
+int port_ext_gate_picture(void* gate, const float (*view)[4]);
 // TApplication's APP_STATE_GAMEPLAY, before its opening movie check:
 // `afterMovie` 1 on the pass that follows the stage's opening movie (the same
 // load: chooseStageLoad and stageLoading are not asked again).

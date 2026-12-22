@@ -28,3 +28,4 @@ Plan 0015: the port's menus made part of the game, and Xbox buttons everywhere a
 | S011 | In-game feedback (Lucent) | verified: B, the window with one text area, the report folder and its replay (`tools/regress/bug_report.py`) | plans 0010, 0017 | G001 |
 | S012 | Works fully without SMS Launcher | partial: Xbox prompts and Linux player installs (`tools/install_player.py`); settings saving, HD movies, other prompts still need it | plan 0012 | G001 |
 | S013 | The port's menus look and move like the game's own | partial: OPTIONS is in the game's menu lettering, with cheats and save states in it; the quit window (which holds the game), feedback and notices use the game's font; waits for the user's judgement | plan 0015 | G001 |
+| S014 | The level portals show the level in high definition | verified: Bianco, Ricco and Gelato, drawn live (`ext/portals`) | plan 0016 | G001 |
