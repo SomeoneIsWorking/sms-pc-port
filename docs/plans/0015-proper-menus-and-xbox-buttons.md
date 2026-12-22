@@ -81,7 +81,7 @@ Menus the port adds:
   `tools/regress/bug_report.py` passes.
 - 2026-12-22, part 5 done: the performance panel, its row in OPTIONS and the warp list need
   `developer_tools = on` (or `overlay = on`).
-- The first hour's list is open.
+- The first hour's list is done (0018 to 0021).
 
 ## Done when
 
@@ -90,4 +90,4 @@ user accepts them.
 - 2026-12-22, first hour: 0018 (game ran behind the quit window) and 0019 (co-op card said START) fixed;
   0020 (blue box in a state's picture) is the game's own hint balloon. 0021 (the pause menu's
   words touched) fixed. Seen and in order: logos, title, file select, a new game, the airstrip, the plaza, its map,
-  Bianco's entry.
+  Bianco's entry, a Shine and its save, a lost life. Game over was not reached. The plan waits for the user's judgement.
