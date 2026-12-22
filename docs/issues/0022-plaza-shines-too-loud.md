@@ -10,9 +10,10 @@ updated: 2026-12-22
 ---
 
 Reported by the user on 2026-12-22 (this Fedora desktop, the installed copy). Two complaints in one: the
-volume, and being called to Shines out of reach.
+volume, and being called to Shines out of reach. The user added the same day that this is the original
+game's sound: a wish for a quieter plaza, not a port defect.
 
-Expected: a Shine's hum is heard near it, falling off with distance as on the GameCube.
+Expected: a Shine's hum in the plaza is quiet, and heard only near it.
 
 Cause: the game's own mix, not the port's. `MSHandle::calcVolume` gives a Shine's hum (`MSD_SE_SHINE_EXIST`)
 full volume within 1200 units of the camera and fades it out at 3600, and nothing in between muffles it. The

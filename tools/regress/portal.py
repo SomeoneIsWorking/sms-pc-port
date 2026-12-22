@@ -1,14 +1,25 @@
 # Run under gdb with SMS_SKIP_MOVIES=1, SMS_WARP=1,5,0 and GATE_AP input.
-# Check that cutscenes skip, the portal placeholder keeps its authored I4 tile, and
-# successive decoded frames bind all three movie planes at their own sizes.
+# Check that cutscenes skip, that Bianco's portal is given its live picture
+# (ext/portals), and that the gate's texture stays that picture while the
+# portal's movie plays.
 import gdb
 
-state = {'gate': None, 'placeholder': False, 'skipped': False, 'frames': set()}
+GX_TF_RGB565 = 4
+FRAMES = 30
+
+state = {'gate': None, 'skipped': False, 'pointer': None, 'frames': 0}
 
 
 def fail(message):
     print('portal: error: ' + message, flush=True)
     return True
+
+
+def function_frame():
+    frame = gdb.newest_frame()
+    while frame.type() == gdb.INLINE_FRAME:
+        frame = frame.older()
+    return frame
 
 
 class Load(gdb.Breakpoint):
@@ -39,53 +50,38 @@ class Play(gdb.Breakpoint):
     def stop(self):
         player = gdb.parse_and_eval('ActivePlayer')
         if int(player['open']) and int(player['state']) in (1, 4):
-            Played(gdb.newest_frame(), internal=True)
+            Played(function_frame(), internal=True)
         return False
 
 
-class Bound(gdb.FinishBreakpoint):
+class Drawn(gdb.FinishBreakpoint):
     def stop(self):
         gate = gdb.parse_and_eval('(TModelGate*)%d' % state['gate'])
-        resources = gate['unk78']['mModel']['mModelData']['unkAC']['mResources']
-        player = gdb.parse_and_eval('ActivePlayer')
-        frame = player['dispTextureSet'].dereference()
-        width, height = int(player['videoInfo']['xSize']), int(player['videoInfo']['ySize'])
-        for i, plane in enumerate(('ytexture', 'utexture', 'vtexture')):
-            res = resources[i]
-            expected = (width, height) if i == 0 else (width >> 1, height >> 1)
-            if (int(res['width']), int(res['height'])) != expected or int(res['format']) != 1:
-                return fail('incorrect size or format for ' + plane)
-            pointer = (int(res.address) + int(res['imageDataOffset'])) & 0xffffffff
-            if pointer != int(frame[plane]):
-                return fail('incorrect pointer for ' + plane)
-        state['frames'].add(int(frame['frameNumber']))
-        if len(state['frames']) >= 3:
-            if not state['placeholder'] or not state['skipped']:
-                return fail('missing placeholder or skipped cutscene check')
-            print('portal: PASS: cutscenes skipped, safe placeholder, three animated '
-                  'Y/U/V frames bound (%dx%d)' % (width, height), flush=True)
-            return True
-        return False
+        picture = gate['unk78']['mModel']['mModelData']['unkAC']['mResources'][0]
+        size = int(gdb.parse_and_eval('(int)TPortalScene::kSize'))
+        shown = (int(picture['format']), int(picture['width']), int(picture['height']))
+        if shown != (GX_TF_RGB565, size, size):
+            return fail('the gate shows a texture of format %d, %dx%d' % shown)
+        pointer = (int(picture.address) + int(picture['imageDataOffset'])) & 0xffffffff
+        if state['pointer'] not in (None, pointer):
+            return fail('the picture was replaced')
+        state['pointer'] = pointer
+        if not int(gdb.parse_and_eval('ActivePlayer.dispTextureSet')):
+            return False
+        state['frames'] += 1
+        if state['frames'] < FRAMES:
+            return False
+        if not state['skipped']:
+            return fail('no cutscene was skipped')
+        print('portal: PASS: cutscenes skipped, live picture (%dx%d) kept over %d frames of the movie'
+              % (size, size, FRAMES), flush=True)
+        return True
 
 
 class Perform(gdb.Breakpoint):
     def stop(self):
-        if state['gate'] != int(gdb.parse_and_eval('this')):
-            return False
-        if not int(gdb.parse_and_eval('cue')) & 8:
-            return False
-        if not int(gdb.parse_and_eval('ActivePlayer.dispTextureSet')):
-            gate = gdb.parse_and_eval('this')
-            resources = gate['unk78']['mModel']['mModelData']['unkAC']['mResources']
-            for i in range(3):
-                res = resources[i]
-                w, h = int(res['width']), int(res['height'])
-                if (int(res['format']), w, h) != (0, 8, 8):
-                    print('portal: placeholder %d: fmt=%d %dx%d' % (i, int(res['format']), w, h), flush=True)
-                    return fail('placeholder expanded before a frame was decoded')
-            state['placeholder'] = True
-            return False
-        Bound(gdb.newest_frame(), internal=True)
+        if state['gate'] == int(gdb.parse_and_eval('this')) and int(gdb.parse_and_eval('cue')) & 8:
+            Drawn(function_frame(), internal=True)
         return False
 
 

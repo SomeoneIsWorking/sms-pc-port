@@ -1,7 +1,7 @@
 ---
 id: 0014
 title: Skip every moment Mario cannot be controlled
-status: in-progress
+status: done
 created: 2026-12-15
 ---
 
@@ -74,3 +74,6 @@ prompt; the pause menu; a movie; a stage change), and after a cap on ticks.
   up by the closing wipe's 2.2 s wait, which `TSMSFader` counts in drawn frames; `hastenFade` now runs it with the
   ticks, and the plaza loads 1.6 s after the press instead of 3.9 s. `demo_skip.py` passes. Still to show: a warp
   pipe.
+- 2026-12-22: a warp pipe (the plaza's, to stage 8) has no script of Mario's: touching it plays a camera shot of 120
+  drawn frames, then the stage is left. A ends the shot in the next frame, and the arrival skips as any stage's entry.
+  Every moment in the list above is shown.
