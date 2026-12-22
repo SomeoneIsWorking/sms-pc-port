@@ -88,4 +88,6 @@ Menus the port adds:
 Frames from the running game show the new menus and the Xbox buttons in every kind of place listed, and the
 user accepts them.
 - 2026-12-22, first hour: 0018 (game ran behind the quit window) and 0019 (co-op card said START) fixed;
-  0020 (blue box in a state's picture) is the game's own hint balloon.
+  0020 (blue box in a state's picture) is the game's own hint balloon. 0021 (the pause menu's
+  words touched) fixed. Seen and in order: logos, title, file select, a new game, the airstrip, the plaza, its map,
+  Bianco's entry.
