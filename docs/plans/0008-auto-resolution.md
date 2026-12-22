@@ -38,4 +38,4 @@ mode uses, without the upscaler).
 - 2026-12-15 (Fedora desktop, KDE at 250%): the user asked that a scaled desktop not hand the game a
   lower resolution. A 960x720 window drew at 960x720 (scale 1.5) because sdl2-compat 2.32.74 sets
   `SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1` at `SDL_Init`; gx_platform.cpp `openWindow` now sets it to 0 at
-  override priority, and the same window draws at 2400x1800 (scale 3.75). Fullscreen: 3840x2160, 4.50.
+  override priority (the window was small, not stretched: 0024), and the same window draws at 2400x1800 (scale 3.75). Fullscreen: 3840x2160, 4.50.

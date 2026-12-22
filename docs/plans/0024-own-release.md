@@ -33,3 +33,6 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
   version's own code, and places in this fork's files that their callers guard. None was changed for it.
 - 2026-12-22: [1.0.0](https://github.com/SomeoneIsWorking/sms-pc-port/releases/tag/v1.0.0) is out. Left: the listing, and the two pull requests.
 - macOS and Android have no package: neither can be built and checked from the machine releases are made on.
+- 2026-12-23: 1.0.1 is out. No new pull request yet: the scaled Wayland window was tried on upstream's main and left
+  out, as its window there is sharp and only opens small (a 960x720 probe window in a headless KWin at 250% draws
+  960x720 without the hint, 2400x1800 with it). The other fixes here belong to this version's own menus.
