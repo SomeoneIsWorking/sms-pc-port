@@ -36,3 +36,6 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
 - 2026-12-23: 1.0.1 is out. No new pull request yet: the scaled Wayland window was tried on upstream's main and left
   out, as its window there is sharp and only opens small (a 960x720 probe window in a headless KWin at 250% draws
   960x720 without the hint, 2400x1800 with it). The other fixes here belong to this version's own menus.
+- Next pull request to send (the user wants them sent): reading `.rvz` disc images (`e88c317`), alone, with captures.
+  It waits until upstream answers the email or one of #432 to #434.
+- Before the next release: one whole package build and check, since `recomplauncher.json` moved to the root after 1.0.1.
