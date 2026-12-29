@@ -206,7 +206,7 @@ const char* const kSwitches[] = {"mpCollision", "fxaa", "heatHaze", "textures", 
                                  "closeCameraMouse", "cstickOrbit", "gyroAim", "gyroAimInvertY", "rawMouse", "invertFluddAimY"};
 // Whole numbers, as shown; Off is 0.
 const char* const kNumbers[] = {"sharpen", "brightness", "frameRate", "hdrPaperWhite", "hdrPeak",
-                                "volume", "musicVolume", "sfxVolume", "cameraSpeed", "mouseSensitivity", "gyroAimSpeed",
+                                "volume", "musicVolume", "sfxVolume", "cameraSpeed", "mouseSensitivity", "gyroAimSensitivity",
                                 "stickDeadzone", "rumbleStrength", "fluddTrigger", "mpMaxPlayers"};
 // 2x and so on as the number; Native is 1 and Off 0.
 const char* const kTimes[] = {"resolution", "msaa", "anisotropic"};
@@ -372,7 +372,7 @@ const FileKey kFileKeys[] = {
     {"invertFluddAimY", "SMS_FLUDD_AIM_INVERT_Y"}, {"freeCamera", "SMS_FREE_CAMERA"}, {"cstickOrbit", "SMS_CSTICK_ORBIT"},
     {"cameraSpeed", "SMS_CAMERA_SPEED"}, {"mouseCamera", "SMS_MOUSE_CAMERA"}, {"closeCameraMouse", "SMS_CLOSE_CAMERA_MOUSE"},
     {"mouseSensitivity", "SMS_MOUSE_SENSITIVITY"}, {"rawMouse", "SMS_MOUSE_RAW"},
-    {"gyroAim", "SMS_GYRO_AIM"}, {"gyroAimWhen", "SMS_GYRO_AIM_WHEN"}, {"gyroAimSpeed", "SMS_GYRO_AIM_SPEED"},
+    {"gyroAim", "SMS_GYRO_AIM"}, {"gyroAimWhen", "SMS_GYRO_AIM_WHEN"}, {"gyroAimSensitivity", "SMS_GYRO_AIM_SENSITIVITY"},
     {"gyroAimInvertY", "SMS_GYRO_AIM_INVERT_Y"},
     {"mpName", "SMS_MULTIPLAYER_NAME"}, {"mpMaxPlayers", "SMS_MULTIPLAYER_MAX_PLAYERS"},
     {"mpCollision", "SMS_MULTIPLAYER_COLLISION"},

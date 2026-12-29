@@ -219,11 +219,11 @@ frame_rate = 60
 # cstick_orbit = off
 # Gyro aim: turning a controller that has a gyro aims FLUDD, along with the
 # stick: aiming (default) works in the close-up view and while spraying, always
-# turns the camera too. The speed is in percent; at 100 the aim turns as far as
+# turns the camera too. Sensitivity is in percent; at 100 the aim turns as far as
 # the controller does.
 # gyro_aim = on
 # gyro_aim_when = aiming
-# gyro_aim_speed = 100
+# gyro_aim_sensitivity = 100
 # gyro_aim_invert_y = off
 
 # Keep reading the keyboard and controllers while another window has focus

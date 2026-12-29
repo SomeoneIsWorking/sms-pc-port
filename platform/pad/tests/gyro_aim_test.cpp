@@ -267,10 +267,10 @@ int main()
 		Hand pad(g_nextId++, 200.0, 80.0);
 		play({ &pad }, 0.5, 60.0);
 		pad.turn = V{ 20.0, 0.0, 0.0 };
-		setOption("gyroAimSpeed", "200");
+		setOption("gyroAimSensitivity", "200");
 		setOption("gyroAimInvertY", "On");
 		near("inverted, twice as fast", play({ &pad }, 1.0, 60.0).up, -40.0, 1.0);
-		setOption("gyroAimSpeed", "100");
+		setOption("gyroAimSensitivity", "100");
 		setOption("gyroAimInvertY", "Off");
 		setOption("gyroAim", "Off");
 		near("off", play({ &pad }, 1.0, 60.0).up, 0.0, 0.0);

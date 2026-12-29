@@ -346,8 +346,8 @@ Turning a controller that has a gyro (DualSense, DualShock 4, Switch Pro, or a h
 | Option (**Camera** page) | `settings.txt` | Effect |
 | --- | --- | --- |
 | **Gyro Aim** | `gyro_aim = on` | on (default) or off |
-| **Gyro Works** | `gyro_aim_when = aiming` | `aiming` (default), or `always`, where the gyro turns the camera too while nothing is aimed |
-| **Gyro Speed** | `gyro_aim_speed = 100` | percent; at 100 the aim turns as far as the controller does |
+| **Gyro Activation** | `gyro_aim_when = aiming` | `aiming` (default), or `always`, where the gyro turns the camera too while nothing is aimed |
+| **Gyro Sensitivity** | `gyro_aim_sensitivity = 100` | percent; at 100 the aim turns as far as the controller does |
 | **Invert Gyro Y** | `gyro_aim_invert_y = off` | on, tilting the controller up aims down |
 
 The gyro's error at rest is learned whenever the controller lies still, so the aim does not drift. In split screen it aims for the first player only.

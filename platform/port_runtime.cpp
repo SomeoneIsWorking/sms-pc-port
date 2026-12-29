@@ -932,7 +932,7 @@ static const struct {
 	{ "raw_mouse", "SMS_MOUSE_RAW" },                 // raw mouse input; off follows the system's pointer speed
 	{ "gyro_aim", "SMS_GYRO_AIM" },                   // the controller's gyro aims FLUDD: on (default), off
 	{ "gyro_aim_when", "SMS_GYRO_AIM_WHEN" },         // aiming (default), always
-	{ "gyro_aim_speed", "SMS_GYRO_AIM_SPEED" },       // percent, 100 = as far as the controller turns
+	{ "gyro_aim_sensitivity", "SMS_GYRO_AIM_SENSITIVITY" },       // percent, 100 = as far as the controller turns
 	{ "gyro_aim_invert_y", "SMS_GYRO_AIM_INVERT_Y" },
 	{ "cstick_orbit", "SMS_CSTICK_ORBIT" },           // C-stick up/down tilts the camera around Mario
 	{ "background_input", "SMS_BACKGROUND_INPUT" },   // keep input while another window has focus

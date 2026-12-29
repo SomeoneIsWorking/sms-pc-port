@@ -596,7 +596,7 @@ void parse_bindings(const char* text, const char* source)
 }
 
 // Gyro aim (gyro_aim.h): SMS_GYRO_AIM=0 off, SMS_GYRO_AIM_WHEN=aiming or always,
-// SMS_GYRO_AIM_SPEED percent, SMS_GYRO_AIM_INVERT_Y.
+// SMS_GYRO_AIM_SENSITIVITY percent, SMS_GYRO_AIM_INVERT_Y.
 pad::GyroAim g_gyro;
 u32 g_gyroTaken; // the PADRead at the game's last take
 
@@ -612,7 +612,7 @@ void init_gyro()
 {
 	if (const char* e = getenv("SMS_GYRO_AIM_WHEN"))
 		g_gyro.always = strcasecmp(e, "always") == 0;
-	if (const char* e = getenv("SMS_GYRO_AIM_SPEED"))
+	if (const char* e = getenv("SMS_GYRO_AIM_SENSITIVITY"))
 		if (*e)
 			g_gyro.speed = std::min(std::max(atoi(e), 10), 500);
 	g_gyro.invertY = env_on("SMS_GYRO_AIM_INVERT_Y");
@@ -2330,22 +2330,22 @@ int gyro_when_get() { init(); return g_gyro.always; }
 int gyro_when_set(int v) { g_gyro.always = v != 0; return 1; }
 int gyro_invert_get() { init(); return g_gyro.invertY; }
 int gyro_invert_set(int v) { g_gyro.invertY = v != 0; return 1; }
-PortValueList g_gyroSpeedList;
-const PortValueList& gyro_speed_list()
+PortValueList g_gyroSensitivityList;
+const PortValueList& gyro_sensitivity_list()
 {
 	static const int steps[] = { 25, 50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400 };
-	if (!g_gyroSpeedList.built) {
+	if (!g_gyroSensitivityList.built) {
 		init();
-		g_gyroSpeedList.build(steps, (int)(sizeof steps / sizeof steps[0]), g_gyro.speed);
+		g_gyroSensitivityList.build(steps, (int)(sizeof steps / sizeof steps[0]), g_gyro.speed);
 	}
-	return g_gyroSpeedList;
+	return g_gyroSensitivityList;
 }
-int gyro_speed_count() { return gyro_speed_list().n; }
-const char* gyro_speed_name(int i) { return percent_name(gyro_speed_list(), i); }
-int gyro_speed_get() { return gyro_speed_list().indexOf(g_gyro.speed); }
-int gyro_speed_set(int i)
+int gyro_sensitivity_count() { return gyro_sensitivity_list().n; }
+const char* gyro_sensitivity_name(int i) { return percent_name(gyro_sensitivity_list(), i); }
+int gyro_sensitivity_get() { return gyro_sensitivity_list().indexOf(g_gyro.speed); }
+int gyro_sensitivity_set(int i)
 {
-	const PortValueList& l = gyro_speed_list();
+	const PortValueList& l = gyro_sensitivity_list();
 	if (i < 0 || i >= l.n)
 		return 0;
 	g_gyro.speed = l.v[i];
@@ -2409,14 +2409,14 @@ const PortSetting kPadSettings[] = {
 	  "How fast mouse look turns the camera, when mouse look is on. 100 is normal.", 0, NULL, mouse_sens_count,
 	  mouse_sens_name, mouse_sens_get, mouse_sens_set },
 	{ "gyroAim", PORT_SETTINGS_PAGE_CAMERA, 90, "Gyro Aim",
-	  "Turn the controller to aim FLUDD, along with the stick. For controllers with a gyro.", 0, NULL, off_on_count,
+	  "Turning the controller aims FLUDD, along with the stick. For controllers with a gyro.", 0, NULL, off_on_count,
 	  off_on_name, gyro_get, gyro_set },
-	{ "gyroAimWhen", PORT_SETTINGS_PAGE_CAMERA, 91, "Gyro Works",
-	  "While Aiming is in the close-up view and as you spray. Always turns the camera too.", 0, NULL, off_on_count,
+	{ "gyroAimWhen", PORT_SETTINGS_PAGE_CAMERA, 91, "Gyro Activation",
+	  "While Aiming works in the close-up view and as Mario sprays. Always turns the camera too.", 0, NULL, off_on_count,
 	  gyro_when_name, gyro_when_get, gyro_when_set },
-	{ "gyroAimSpeed", PORT_SETTINGS_PAGE_CAMERA, 92, "Gyro Speed",
-	  "At 100 the aim turns as far as you turn the controller.", 0, NULL, gyro_speed_count, gyro_speed_name,
-	  gyro_speed_get, gyro_speed_set },
+	{ "gyroAimSensitivity", PORT_SETTINGS_PAGE_CAMERA, 92, "Gyro Sensitivity",
+	  "At 100 the aim turns as far as the controller does.", 0, NULL, gyro_sensitivity_count, gyro_sensitivity_name,
+	  gyro_sensitivity_get, gyro_sensitivity_set },
 	{ "gyroAimInvertY", PORT_SETTINGS_PAGE_CAMERA, 93, "Invert Gyro Y",
 	  "On, tilting the controller up aims down.", 0, NULL, off_on_count, off_on_name, gyro_invert_get,
 	  gyro_invert_set },
