@@ -1,16 +1,18 @@
 ---
 id: 0030
-title: A few labels are chatty
+title: Some texts address the player
 status: open
-symptom: '"Your" is stuck onto a thing where its plain name would do'
+symptom: Some labels, help lines and messages say you or your where the thing's name would do
 state_items: [S021]
 tags: [text, menu]
 created: 2026-12-29
 updated: 2026-12-29
 ---
 
-The user dislikes labels that talk to the reader, a "your" put onto the name of a thing (2026-12-29, Fedora desktop).
-The word itself is not banned: ordinary sentences such as the quit prompt's stay as they are.
+The user finds "you" and "your" in labels, help lines and messages excessive (2026-12-29, Fedora desktop): the text names
+the thing. Questions games usually ask, such as the quit prompt's, stay.
 
-- Left: "Your Name" on the Multiplayer page (`ext/multiplayer/sync/mp_settings.cpp`), and the disc image's help lines
-  in `recomplauncher.json`.
+- Done: the gyro options.
+- Left, each with the next change to that text: help lines in `platform/pad/pad.cpp`, `platform/misc/port_settings.cpp`,
+  `port_character.cpp` and `gx_settings_extra.cpp`; the Multiplayer page and its notices (`ext/multiplayer`); the disc
+  window (`setup/`) and `recomplauncher.json`.
