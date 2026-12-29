@@ -9,10 +9,6 @@ extern "C" {
 extern int port_frame_rate;
 extern int port_active_frame_rate;
 extern int port_high_fps_active;
-// 2 when the retrace clock runs at 119.88 Hz, else 1. Fixed at start from the frame rate then
-// (platform/port_runtime.cpp): the clock cannot be re-timed while the game runs, so the settings
-// menu may change port_frame_rate for the next area without moving it.
-extern int port_vi_multiplier;
 // Frames the episode select has run (TSelectDir::direct, framerate-46).
 extern unsigned int port_select_frame;
 }
@@ -25,9 +21,11 @@ static inline int port_parse_frame_rate(const char* value)
     return 60;
 }
 
+// Retraces the game's counter takes for each native field (59.94 Hz), at every frame rate:
+// a frame at 120 fps is one retrace (platform/vi).
 static inline int port_vi_retrace_multiplier()
 {
-    return port_vi_multiplier;
+    return 2;
 }
 
 static inline int port_native_frame_divisor()
@@ -46,6 +44,14 @@ static inline float port_frame_scale()
 static inline float port_native_animation_rate(float rate)
 {
     return rate * port_frame_scale();
+}
+
+// A per-frame step chosen at frame_rate (0: it is per movement tick), at the rate in force now.
+static inline float port_rate_now(float rate, int frame_rate)
+{
+    if (frame_rate == 0 || frame_rate == port_active_frame_rate)
+        return rate;
+    return rate * frame_rate / port_active_frame_rate;
 }
 
 // Movement stays at 120 ticks/s. Keep the existing 60 fps phase, and step

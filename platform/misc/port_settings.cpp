@@ -30,9 +30,9 @@ const char* const kPageHints[PORT_SETTINGS_PAGE_COUNT] = {
     "How loud the game, its music and its sounds are.",
     "How the camera and FLUDD's aim turn, with the stick, the mouse or the gyro.",
     "The triggers, the sticks, rumble and the buttons shown.",
-    "Saving, cutscenes and who you play as.",
+    "Saving, cutscenes and the character.",
     "What is shown over the picture, and where.",
-    "Play with others on your network: host a game, or join one found here.",
+    "Play on the local network: host a game, or join one found here.",
     "They last until the game closes. No achievements are earned with one on."};
 
 // ------------------------------------------------------------------ presets
@@ -126,7 +126,7 @@ int presetSet(int value) {
 
 const PortSetting kPreset = {
     "graphicsPreset", PORT_SETTINGS_PAGE_GRAPHICS, 5, "Graphics Preset",
-    "Sets smoothing, filtering and effects together. Custom is your own mix.", 0, presetAvailable, presetCount,
+    "Sets smoothing, filtering and effects together. Custom is any other mix.", presetAvailable, presetCount,
     presetName, presetGet, presetSet};
 
 void build() {

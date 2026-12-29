@@ -203,9 +203,9 @@ static void scan() {
     const char* look = getenv("SMS_MARIO_LOOK");
     if (look && *look) dirs.push_back(look);
     const char* e = getenv("SMS_TEXTURE_PACKS");
-    if (e && strcmp(e, "0") == 0) {
-        // Packs off: only Mario's look, if there is one.
-    } else if (e && *e) {
+    // Off at the start: the packs are indexed all the same, for the settings menu to turn on.
+    s_off = e && strcmp(e, "0") == 0;
+    if (e && *e && !s_off) {
         std::string all = e, cur;
         for (char c : all + ";") {
             if (c == ';' || (c == ':' && !(cur.size() == 1 && isalpha(uint8_t(cur[0]))))) {
@@ -245,7 +245,7 @@ static void scan() {
     if (!s_index.empty()) {
         queryFormats();
         startWorker();
-        if (preloadMode() == 2) requestPack();
+        if (preloadMode() == 2 && !s_off) requestPack();
         s_state = 1;
     }
 }
@@ -624,7 +624,7 @@ static void prefetchTimg(const uint8_t* data, size_t size, size_t off) {
     bool mipmapped = t[0x14] >= 2 && t[0x17] != 0;
     std::string name = hiresName(t + image, fmt, w, h, mipmapped, palette, paletteBytes, true);
     if (name.empty()) name = hiresName(t + image, fmt, w, h, !mipmapped, palette, paletteBytes, true);
-    if (name.empty()) return;
+    if (name.empty() || (s_off && !hiresIsLook(name))) return;
     std::vector<float> coverage;  // for completeChain, which uses it for mipmapped replacements
     std::vector<uint8_t> rgba;
     size_t at = off + image;
@@ -645,7 +645,8 @@ static void prefetchTimg(const uint8_t* data, size_t size, size_t off) {
 
 void hiresPrefetchResource(const void* ptr, uint32_t size, const char* name) {
     // Never scan directories or query GL on a resource-loading thread.
-    if (s_state != 1 || s_off || !preloading() || !ptr || size < 0x20) return;
+    if (s_state != 1 || !preloading() || !ptr || size < 0x20) return;
+    if (s_off && s_index.size() == s_packFiles) return;  // off, and no look of Mario's either
     const uint8_t* data = static_cast<const uint8_t*>(ptr);
     bool model = !memcmp(data, "J3D2", 4), particle = !memcmp(data, "JEFFjpa1", 8);
     if (!model && !particle) {
@@ -1591,7 +1592,7 @@ static void touchFresh() {
 }
 
 void hiresPreload() {
-    if (s_state != 1 || s_off || !preloading()) return;
+    if (s_state != 1 || !preloading()) return;
     const auto start = std::chrono::steady_clock::now();
     uint32_t before = s_uploaded;
     uploadPending(true);
@@ -1695,8 +1696,7 @@ void hiresShutdown() {
 
 uint32_t hiresUploadedCount() { return s_uploaded; }
 
-// The settings menu (gx_settings_extra.cpp). Active is whether the pack's replacements are shown;
-// the pack is found at the start (a game started with textures off has none: hiresEnabled is false).
+// The settings menu (gx_settings_extra.cpp). Active is whether the pack's replacements are shown.
 bool hiresActive() { return !s_off; }
 
 // The packs are indexed and on (never starts the scan, which needs the GL thread).
@@ -1728,7 +1728,11 @@ bool hiresImage(const uint8_t* data, uint32_t fmt, uint32_t w, uint32_t h, std::
     return true;
 }
 bool hiresHasPack() { return hiresEnabled() && s_packFiles > 0; }
-void hiresSetActive(bool on) { s_off = !on; }
+void hiresSetActive(bool on) {
+    if (on != s_off) return;
+    s_off = !on;
+    if (on && s_state == 1 && preloadMode() == 2) requestPack();
+}
 
 HiresStats hiresStats() {
     std::lock_guard<std::mutex> lk(s_mu);
@@ -1743,6 +1747,8 @@ HiresStats hiresStats() {
 }
 
 }  // namespace gx
+
+extern "C" int GXPC_TexturePacksOn(void) { return gx::hiresActive(); }
 
 // For game code (gx_pc.h): whether the packs (on) replace a texture, without reading the replacement.
 extern "C" int GXPC_TexturePackHas(const void* data, unsigned fmt, unsigned w, unsigned h) {

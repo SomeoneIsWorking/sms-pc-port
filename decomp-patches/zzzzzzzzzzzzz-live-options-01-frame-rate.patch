@@ -1,0 +1,567 @@
+Reason: port: the settings menu's Frame Rate takes effect while a stage runs: an animation remembers the frame rate its speed was set for and follows a change of it, one stepped on movement ticks keeps its speed (setTickRate), and the lengths counted in frames and kept (NPC blends, water splashes) are converted
+--- a/include/M3DUtil/MotionBlendCtrl.hpp
++++ b/include/M3DUtil/MotionBlendCtrl.hpp
+@@ -24,6 +24,9 @@
+ 	/* 0x0 */ u8 unk0;
+ 	/* 0x4 */ f32 unk4;
+ 	/* 0x8 */ M3UMtxCalcSIAnmBlendQuat* unk8;
++#ifdef TARGET_PC
++	int mStepFps; // the frame rate unk4 is a step for; 0 when it is no step
++#endif
+ };
+ 
+ #endif
+--- a/include/NPC/NpcInbetween.hpp
++++ b/include/NPC/NpcInbetween.hpp
+@@ -2,6 +2,9 @@
+ #define NPC_INBETWEEN_HPP
+ 
+ #include <JSystem/JGeometry/JGVec3.hpp>
++#ifdef TARGET_PC
++#include "port_framerate.h"
++#endif
+ 
+ class MActor;
+ 
+@@ -15,9 +18,26 @@
+ 	    , mCurrentPos(0.0f, 0.0f, 0.0f)
+ 	    , mMotionBlendTimer(0)
+ 	    , mForcedBlendRatio(0.0f)
++#ifdef TARGET_PC
++	    , mCountsFps(port_active_frame_rate)
++#endif
+ 	{
+ 	}
+ 
++#ifdef TARGET_PC
++	/// The lengths are in displayed frames, and follow the frame rate.
++	void followFrameRate()
++	{
++		if (mCountsFps == port_active_frame_rate)
++			return;
++		mPosInbetweenFrame = mPosInbetweenFrame * port_active_frame_rate / mCountsFps;
++		mMotionBlendFrame  = mMotionBlendFrame * port_active_frame_rate / mCountsFps;
++		mPosInbetweenTimer = mPosInbetweenTimer * port_active_frame_rate / mCountsFps;
++		mMotionBlendTimer  = mMotionBlendTimer * port_active_frame_rate / mCountsFps;
++		mCountsFps         = port_active_frame_rate;
++	}
++#endif
++
+ 	void execMotionBlend(MActor* mactor);
+ 	void execPosInbetween(JGeometry::TVec3<f32>* cur_pos);
+ 
+@@ -58,6 +78,9 @@
+ 	/* 0x18 */ JGeometry::TVec3<f32> mCurrentPos;
+ 	/* 0x24 */ int mMotionBlendTimer;
+ 	/* 0x28 */ f32 mForcedBlendRatio;
++#ifdef TARGET_PC
++	int mCountsFps;
++#endif
+ };
+ 
+ #endif
+--- a/libs/JSystem/include/JSystem/J3D/J3DGraphAnimator/J3DAnimation.hpp
++++ b/libs/JSystem/include/JSystem/J3D/J3DGraphAnimator/J3DAnimation.hpp
+@@ -15,6 +15,10 @@
+  * @brief Animation frame controller with configurable playback modes.
+  * Supports once, loop, and ping-pong modes, with optional loop points.
+  */
++#ifdef TARGET_PC
++#include "port_framerate.h"
++#endif
++
+ class J3DFrameCtrl {
+ public:
+ 	/// Playback modes.
+@@ -58,8 +62,24 @@
+ 	s16 getEnd() const { return mEnd; }
+ 	void setEnd(s16 end) { mEnd = end; }
+ 
++#ifdef TARGET_PC
++	f32 getRate() const { return port_rate_now(mRate, mRateFps); }
++	/// A rate per displayed frame: it follows a change of the frame rate.
++	void setRate(f32 rate)
++	{
++		mRate    = rate;
++		mRateFps = port_active_frame_rate;
++	}
++	/// A rate per 1/120 s movement tick, the same at every frame rate.
++	void setTickRate(f32 rate)
++	{
++		mRate    = rate;
++		mRateFps = 0;
++	}
++#else
+ 	f32 getRate() const { return mRate; }
+ 	void setRate(f32 rate) { mRate = rate; }
++#endif
+ 
+ 	s16 getLoop() const { return mLoop; }
+ 	void setLoop(s16 loop) { mLoop = loop; }
+@@ -71,6 +91,9 @@
+ 	{
+ 		mFrame = mStart;
+ 		mRate  = 1.0f;
++#ifdef TARGET_PC
++		mRateFps = 0;
++#endif
+ 	}
+ 
+ 	/// Test state flags, e.g. `checkState(STATE_COMPLETED_ONCE)`.
+@@ -87,6 +110,9 @@
+ 	/* 0xA */ s16 mLoop;   ///< Loop point for loop modes (inclusive).
+ 	/* 0xC */ f32 mRate;   ///< Frame advance per update (positive or negative).
+ 	/* 0x10 */ f32 mFrame; ///< Current frame (can be fractional).
++#ifdef TARGET_PC
++	u8 mRateFps; ///< The frame rate mRate is for; 0 when it is per tick.
++#endif
+ };
+ 
+ struct J3DAnmKeyTableBase {
+--- a/libs/JSystem/src/J3D/J3DGraphAnimator/J3DAnimation.cpp
++++ b/libs/JSystem/src/J3D/J3DGraphAnimator/J3DAnimation.cpp
+@@ -13,12 +13,19 @@
+ 	mLoop      = 0;
+ 	mRate      = 1.0;
+ 	mFrame     = 0.0;
++#ifdef TARGET_PC
++	mRateFps = 0;
++#endif
+ }
+ 
+ BOOL J3DFrameCtrl::checkPass(f32 pass_frame)
+ {
+ 	f32 cur_frame  = mFrame;
++#ifdef TARGET_PC
++	f32 next_frame = cur_frame + getRate();
++#else
+ 	f32 next_frame = cur_frame + mRate;
++#endif
+ 
+ 	switch (mAttribute) {
+ 	case ATTR_ONCE:
+@@ -142,6 +149,10 @@
+ void J3DFrameCtrl::update()
+ {
+ 	mState = 0;
++#ifdef TARGET_PC
++	if (mRateFps != 0)
++		setRate(getRate());
++#endif
+ 	mFrame += mRate;
+ 	switch (mAttribute) {
+ 	case ATTR_ONCE:
+--- a/src/Enemy/bosseel.cpp
++++ b/src/Enemy/bosseel.cpp
+@@ -2277,7 +2277,7 @@
+ #ifdef TARGET_PC
+ 	getMActor()
+ 	    ->getFrameCtrl(ANM_TYPE_BCK)
+-	    ->setRate(0.25f * BossEelPortTickAnmRate());
++	    ->setTickRate(0.25f * BossEelPortTickAnmRate());
+ #else
+ 	getMActor()
+ 	    ->getFrameCtrl(ANM_TYPE_BCK)
+--- a/src/Enemy/fruitsboat.cpp
++++ b/src/Enemy/fruitsboat.cpp
+@@ -96,7 +96,7 @@
+ 			TFruitsBoatParams* params = getSaveParams();
+ 			f32 speed                 = params->mSLBckMoveSpeed.value;
+ #ifdef TARGET_PC
+-			mBckTrackCtrl->setRate(speed * FruitsBoatPortTickAnmRate());
++			mBckTrackCtrl->setTickRate(speed * FruitsBoatPortTickAnmRate());
+ #else
+ 			mBckTrackCtrl->setRate(speed * SMSGetAnmFrameRate());
+ #endif
+--- a/src/Enemy/koopajr.cpp
++++ b/src/Enemy/koopajr.cpp
+@@ -1,3 +1,6 @@
++#ifdef TARGET_PC
++#include "port_framerate.h"
++#endif
+ #include <Enemy/KoopaJr.hpp>
+ #include <Enemy/Koopa.hpp>
+ #include <Enemy/BathtubKiller.hpp>
+@@ -789,7 +792,11 @@
+ 	mSpine->reset();
+ 	mTimers[KOOPAJR_SUBMARINE_TIMER_KILLER] = 0;
+ 	setAnimationIndex(0);
++#ifdef TARGET_PC
++	mAnmRate = getMActor()->getFrameCtrl(0)->getRate() / port_frame_scale(); // at 30 fps
++#else
+ 	mAnmRate     = getMActor()->getFrameCtrl(0)->getRate();
++#endif
+ 	mKillerIndex = 0;
+ 	mKillerNum   = 0;
+ 	for (int i = 0; i < 8; ++i)
+@@ -1378,7 +1385,11 @@
+ 	TKoopaJrSubmarine* submarine = (TKoopaJrSubmarine*)spine->getBody();
+ 	if (spine->getTime() == 0) {
+ 		J3DFrameCtrl* ctrl = submarine->getMActor()->getFrameCtrl(0);
++#ifdef TARGET_PC
++		ctrl->setRate(port_native_animation_rate(submarine->mAnmRate));
++#else
+ 		ctrl->setRate(submarine->mAnmRate);
++#endif
+ 	}
+ 	if (submarine->getMActor()->isCurAnmAlreadyEnd(0))
+ 		return true;
+@@ -1391,7 +1402,11 @@
+ 	if (submarine->getKillerIndex() == submarine->getKillerNum()
+ 	    && submarine->mTimers[KOOPAJR_SUBMARINE_TIMER_KILLER] <= 0) {
+ 		J3DFrameCtrl* ctrl = submarine->getMActor()->getFrameCtrl(0);
++#ifdef TARGET_PC
++		ctrl->setRate(port_native_animation_rate(submarine->mAnmRate));
++#else
+ 		ctrl->setRate(submarine->mAnmRate);
++#endif
+ 		return true;
+ 	}
+ 	return false;
+--- a/src/M3DUtil/MotionBlendCtrl.cpp
++++ b/src/M3DUtil/MotionBlendCtrl.cpp
+@@ -2,6 +2,9 @@
+ #include <JSystem/J3D/J3DGraphAnimator/J3DAnimation.hpp>
+ #include <M3DUtil/M3UJoint.hpp>
+ #include <Camera/cameralib.hpp>
++#ifdef TARGET_PC
++#include "port_framerate.h"
++#endif
+ 
+ TMotionBlendCtrl::TMotionBlendCtrl(bool param_1, int param_2)
+ {
+@@ -12,6 +15,9 @@
+ 		unk4 = 1.0f / CLBPalFrame(param_2);
+ 
+ 	unk8 = new M3UMtxCalcSIAnmBlendQuat(param_1);
++#ifdef TARGET_PC
++	mStepFps = param_2 > 0 ? port_active_frame_rate : 0;
++#endif
+ }
+ 
+ TMotionBlendCtrl::TMotionBlendCtrl(bool param_1)
+@@ -19,6 +25,9 @@
+ 	unk0 = 0;
+ 	unk4 = 0.0f;
+ 	unk8 = new M3UMtxCalcSIAnmBlendQuat(param_1);
++#ifdef TARGET_PC
++	mStepFps = 0;
++#endif
+ }
+ 
+ void TMotionBlendCtrl::execSimpleMotionBlend()
+@@ -26,6 +35,13 @@
+ 	if (!(unk0 & 1))
+ 		return;
+ 
++#ifdef TARGET_PC
++	if (mStepFps != 0) {
++		unk4     = port_rate_now(unk4, mStepFps);
++		mStepFps = port_active_frame_rate;
++	}
++#endif
++
+ 	f32 fVar1;
+ 	if (unk8->mMotionBlendRatio - unk4 <= 0.0f) {
+ 		fVar1 = 0.0f;
+--- a/src/MoveBG/MapObjBase.cpp
++++ b/src/MoveBG/MapObjBase.cpp
+@@ -396,7 +396,7 @@
+ 		// The data's accessor: its receiver binding and forced load are the
+ 		// 8 bytes of frame a binder used to stand in for (c-k15).
+ #ifdef TARGET_PC
+-		mMapObjData->getMoveFrameCtrl()->setRate(MapObjBasePortTickAnmRate());
++		mMapObjData->getMoveFrameCtrl()->setTickRate(MapObjBasePortTickAnmRate());
+ #else
+ 		mMapObjData->getMoveFrameCtrl()->setRate(SMSGetAnmFrameRate());
+ #endif
+--- a/src/MoveBG/MapObjInit.cpp
++++ b/src/MoveBG/MapObjInit.cpp
+@@ -11084,7 +11084,7 @@
+ 		move->unk8 = new J3DFrameCtrl(move->unk4->getFrameMax());
+ 		move->unk8->setAttribute(J3DFrameCtrl::ATTR_LOOP);
+ #ifdef TARGET_PC
+-		move->unk8->setRate(MapObjInitPortTickAnmRate());
++		move->unk8->setTickRate(MapObjInitPortTickAnmRate());
+ #else
+ 		move->unk8->setRate(SMSGetAnmFrameRate());
+ #endif
+--- a/src/MoveBG/MapObjPinna.cpp
++++ b/src/MoveBG/MapObjPinna.cpp
+@@ -1153,7 +1153,7 @@
+ 	               mPosition.z, mRotation.x, mRotation.y, mRotation.z);
+ 
+ #ifdef TARGET_PC
+-	mRail->getFrameCtrl(0)->setRate(PinnaCoasterPortTickAnmRate() / 4.0f);
++	mRail->getFrameCtrl(0)->setTickRate(PinnaCoasterPortTickAnmRate() / 4.0f);
+ #else
+ 	mRail->getFrameCtrl(0)->setRate(SMSGetAnmFrameRate() / 4.0f);
+ #endif
+--- a/src/NPC/NpcInbetween.cpp
++++ b/src/NPC/NpcInbetween.cpp
+@@ -16,6 +16,9 @@
+ 
+ void TNpcInbetween::execPosInbetween(JGeometry::TVec3<f32>* cur_pos)
+ {
++#ifdef TARGET_PC
++	followFrameRate();
++#endif
+ 	mCurrentPos.set(*cur_pos);
+ 	if (mPosInbetweenTimer >= 2) {
+ 		mPosInbetweenTimer -= 1;
+@@ -30,6 +33,9 @@
+ 
+ void TNpcInbetween::execMotionBlend(MActor* mactor)
+ {
++#ifdef TARGET_PC
++	followFrameRate();
++#endif
+ 	f32 ratio = 0.0f;
+ 	if (isForcedBlendRatio()) {
+ 		mMotionBlendTimer = 0;
+--- a/src/Player/MarioAutodemo.cpp
++++ b/src/Player/MarioAutodemo.cpp
+@@ -377,13 +377,13 @@
+ 
+ 	if (mPinaRail != nullptr) {
+ 		mPinaRail->setBckFromIndex(0);
+-		mPinaRail->getFrameCtrl(ANM_TYPE_BCK)->setRate(0.5f);
++		mPinaRail->getFrameCtrl(ANM_TYPE_BCK)->setTickRate(0.5f);
+ 		mPinaRail->getFrameCtrl(ANM_TYPE_BCK)->setFrame(0.0f);
+ 	}
+ 
+ 	if (mKoopaRail != nullptr) {
+ 		mKoopaRail->setBckFromIndex(0);
+-		mKoopaRail->getFrameCtrl(ANM_TYPE_BCK)->setRate(0.5f);
++		mKoopaRail->getFrameCtrl(ANM_TYPE_BCK)->setTickRate(0.5f);
+ 		mKoopaRail->getFrameCtrl(ANM_TYPE_BCK)->setFrame(0.0f);
+ 	}
+ 
+--- a/src/Player/MarioDraw.cpp
++++ b/src/Player/MarioDraw.cpp
+@@ -1245,8 +1245,8 @@
+ #endif
+ 		}
+ 	}
+-	getMotionFrameCtrl().setRate(rate * 0.5f);
+-	getM3UModel()->getFrameCtrl(2).setRate(rate * 0.5f);
++	getMotionFrameCtrl().setTickRate(rate * 0.5f);
++	getM3UModel()->getFrameCtrl(2).setTickRate(rate * 0.5f);
+ 	return getCurrentFrame(0);
+ }
+ 
+@@ -1268,11 +1268,11 @@
+ 		// Maybe a reset FrameCtrl or something
+ 		J3DFrameCtrl* frameCtrl       = getM3UModel()->unkC;
+ 		J3DFrameCtrl& motionFrameCtrl = frameCtrl[0];
+-		motionFrameCtrl.setRate(rate * -0.5f);
++		motionFrameCtrl.setTickRate(rate * -0.5f);
+ 		motionFrameCtrl.setFrame(motionFrameCtrl.getEnd() - 0.1f);
+ 
+ 		J3DFrameCtrl& otherFrameCtrl = frameCtrl[2];
+-		otherFrameCtrl.setRate(rate * -0.5f);
++		otherFrameCtrl.setTickRate(rate * -0.5f);
+ 		otherFrameCtrl.setFrame(otherFrameCtrl.getEnd() - 0.1f);
+ 	}
+ 	return getCurrentFrame(0);
+@@ -1585,7 +1585,7 @@
+ 			        0, 1),
+ 			    0);
+ 
+-			mPinaRail->getFrameCtrl(ANM_TYPE_BCK)->setRate(0.5f);
++			mPinaRail->getFrameCtrl(ANM_TYPE_BCK)->setTickRate(0.5f);
+ 
+ 			Mtx pinnaMtx;
+ 			MTXIdentity(pinnaMtx);
+@@ -1610,7 +1610,7 @@
+ 			        0, 1),
+ 			    0);
+ 
+-			mKoopaRail->getFrameCtrl(ANM_TYPE_BCK)->setRate(0.5f);
++			mKoopaRail->getFrameCtrl(ANM_TYPE_BCK)->setTickRate(0.5f);
+ 
+ 			Mtx koopaMtx;
+ 			MTXIdentity(koopaMtx);
+@@ -2243,8 +2243,8 @@
+ 	mModel->unk24[1].unk3   = 1;
+ 	mModel->changeMtxCalcSIAnmBQAnmTransform(1, 0, 0x4a);
+ 	frameCtrl.setFrame(frameCtrl.getStart());
+-	frameCtrl.setRate(1.0f);
+-	frameCtrl.setRate(0.5f);
++	frameCtrl.setTickRate(1.0f);
++	frameCtrl.setTickRate(0.5f);
+ 	mUpperState = UPPER_STATE_FIXED_ANIMATION;
+ }
+ 
+@@ -2304,12 +2304,12 @@
+ 			    = mGamePad->mCompSPos[3] * mUpperBodyParams.mPumpAnmSpeed.get();
+ 			if (mWaterGun->mCurrentWater <= 0) {
+ 				if (frameCtrl.getRate() >= 0.0f) {
+-					frameCtrl.setRate(mPumpAnmRate);
++					frameCtrl.setTickRate(mPumpAnmRate);
+ 					if (frameCtrl.checkPass(8.0f)) {
+ 						startSoundActor(MSD_SE_PO_POMPING1);
+ 					}
+ 				} else {
+-					frameCtrl.setRate(-mPumpAnmRate);
++					frameCtrl.setTickRate(-mPumpAnmRate);
+ 					if (frameCtrl.checkPass(13.0f)) {
+ 						startSoundActor(MSD_SE_PO_POMPING2);
+ 					}
+@@ -2373,11 +2373,11 @@
+ 			yoshiActor->initNormalMotionBlend();
+ 			yoshiActor->setMotionBlendRatioForBck(unk414.z);
+ 			yoshiActor->getFrameCtrl(ANM_TYPE_BCK)
+-			    ->setRate(getMotionFrameCtrl().getRate());
++			    ->setTickRate(getMotionFrameCtrl().getRate());
+ 		} else {
+ 			yoshiActor->initNormalMotionBlend();
+ 			yoshiActor->setMotionBlendRatioForBck(0.0f);
+-			yoshiActor->getFrameCtrl(ANM_TYPE_BCK)->setRate(0.5f);
++			yoshiActor->getFrameCtrl(ANM_TYPE_BCK)->setTickRate(0.5f);
+ 		}
+ 	}
+ 
+--- a/src/Player/MarioReceiveMsg.cpp
++++ b/src/Player/MarioReceiveMsg.cpp
+@@ -100,7 +100,7 @@
+ 			break;
+ 		}
+ 		mSurfGesso->setBck("surfgeso_run1");
+-		mSurfGesso->getFrameCtrl(ANM_TYPE_BCK)->setRate(0.5f);
++		mSurfGesso->getFrameCtrl(ANM_TYPE_BCK)->setTickRate(0.5f);
+ #ifdef TARGET_PC
+ 		// extensions hear of it (port_ext.h)
+ 		port_ext_player_mount(this, PORT_MOUNT_BLOOPER, 1, param_1);
+--- a/src/Player/SplashManager.cpp
++++ b/src/Player/SplashManager.cpp
+@@ -79,6 +79,19 @@
+ 
+ void TSplashManager::move()
+ {
++#ifdef TARGET_PC
++	// the frame rate changed: the splashes in the air keep their time and speed
++	if (unk648 != 16 * port_native_frame_divisor()) {
++		const f32 step = (f32)unk648 / (16 * port_native_frame_divisor());
++		unk638 *= step * step;
++		for (JSULink<TWaterSplash>* link = unk118.getFirst(); link;
++		     link                        = link->getNext()) {
++			link->getObject()->unkC *= step;
++			link->getObject()->unk10 = (u8)(link->getObject()->unk10 / step);
++		}
++		unk648 = 16 * port_native_frame_divisor();
++	}
++#endif
+ 	if (unk10 & 2) {
+ 		for (JSULink<TWaterSplash>* link = unk118.getFirst(); link;) {
+ 			TWaterSplash* splash = link->getObject();
+--- a/src/Player/Yoshi.cpp
++++ b/src/Player/Yoshi.cpp
+@@ -203,9 +203,9 @@
+ 	                         (J3DAnmTransform*)unk50);
+ 
+ 	unk5C.setFrame(unk5C.getStart());
+-	unk5C.setRate(1.0f);
++	unk5C.setTickRate(1.0f);
+ 	unk5C.setAttribute(0);
+-	unk5C.setRate(0.5f);
++	unk5C.setTickRate(0.5f);
+ 
+ 	mTongue = new TYoshiTongue;
+ 	mTongue->init(this);
+@@ -250,8 +250,8 @@
+ 	unkFC.zero();
+ 	unk108.zero();
+ 	unk114 = 80.0f;
+-	mActor->getFrameCtrl(ANM_TYPE_BCK)->setRate(0.5f);
+-	mActor->getFrameCtrl(ANM_TYPE_BTP)->setRate(0.5f);
++	mActor->getFrameCtrl(ANM_TYPE_BCK)->setTickRate(0.5f);
++	mActor->getFrameCtrl(ANM_TYPE_BTP)->setTickRate(0.5f);
+ 
+ 	mActor->getModel()->setBaseTRMtx(
+ 	    mMario->getM3UModel()->getModel()->getBaseTRMtx());
+@@ -344,7 +344,7 @@
+ 	if (mBtpIndex != btpId) {
+ 		mActor->setBtpFromIndex(btpId);
+ 		J3DFrameCtrl* frameCtrl = mActor->getFrameCtrl(ANM_TYPE_BTP);
+-		frameCtrl->setRate(0.5f);
++		frameCtrl->setTickRate(0.5f);
+ 		mBtpIndex = btpId;
+ 	}
+ }
+@@ -753,7 +753,7 @@
+ 		mActor->setMotionBlendRatioForBck(0.0f);
+ 	}
+ 
+-	YoshiGetBckCtrl(this)->setRate(nextFrame);
++	YoshiGetBckCtrl(this)->setTickRate(nextFrame);
+ }
+ 
+ void TYoshi::thinkUpper()
+@@ -769,7 +769,7 @@
+ 	    || mMario->mWaterGun->isEmitting()) {
+ 		if (joint->getMtxCalc() != unk54) {
+ 			unk5C.setFrame(unk5C.getStart());
+-			unk5C.setRate(1.0f);
++			unk5C.setTickRate(1.0f);
+ 			unk5C.setEnd(unk4C->getFrameMax());
+ 			unk5C.setFrame(0.0f);
+ 			joint->setMtxCalc(unk54);
+@@ -780,7 +780,7 @@
+ 	} else {
+ 		if (joint->getMtxCalc() == unk54) {
+ 			unk5C.setFrame(unk5C.getStart());
+-			unk5C.setRate(1.0f);
++			unk5C.setTickRate(1.0f);
+ 			unk5C.setEnd(unk50->getFrameMax());
+ 			unk5C.setFrame(0.0f);
+ 			joint->setMtxCalc(unk58);
+--- a/src/System/Application.cpp
++++ b/src/System/Application.cpp
+@@ -139,16 +139,17 @@
+ 	}
+ }
+ 
++// The director in force is one that plays at port_frame_rate.
++static bool sGameplayFrameRate;
+ static void portSetGameplayFrameRate(TApplication* app, bool gameplay)
+ {
+-	int was             = port_active_frame_rate;
++	sGameplayFrameRate     = gameplay;
+ 	port_active_frame_rate = gameplay ? port_frame_rate : 30;
+ 	port_high_fps_active = port_active_frame_rate > 30;
+ 	app->mDisplay->unk4C = port_vi_retrace_multiplier() * 60 / port_active_frame_rate;
+ 	// the root fader outlives directors; it was made with the boot-time rate
+ 	app->mFader->mRate = SMSGetVSyncTimesPerSec();
+-	if (port_active_frame_rate != was)
+-		portSetPadRepeat(app);
++	portSetPadRepeat(app);
+ }
+ 
+ // BetterSunshineEngine replaces proc with its own loop
+@@ -1148,6 +1149,17 @@
+ 	}
+ 	port_savestate_notify(text);
+ }
++
++// Once a frame: what the options changed in the menus, taken while the stage
++// goes on.
++static void ApplicationOptionsFrame(TApplication* app)
++{
++	// the second test: a save state brings back the display of its own rate
++	if (sGameplayFrameRate
++	    && (port_active_frame_rate != port_frame_rate
++	        || app->mDisplay->unk4C != port_vi_retrace_multiplier() * 60 / port_frame_rate))
++		portSetGameplayFrameRate(app, true);
++}
+ #endif
+ 
+ void TApplication::proc()
+@@ -2053,6 +2065,7 @@
+ 		}
+ 
+ #ifdef TARGET_PC
++		ApplicationOptionsFrame(this);
+ 		ApplicationPresenceFrame(this);
+ 		ApplicationWarpFrame(this);
+ 		ApplicationCharacterFrame(this);

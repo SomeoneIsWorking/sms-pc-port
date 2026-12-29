@@ -1,0 +1,13 @@
+Reason: port: a character chosen in the settings menu takes Mario's place as soon as play resumes, as CHARACTER_NEXT does
+--- a/src/System/Application.cpp
++++ b/src/System/Application.cpp
+@@ -1093,6 +1093,9 @@
+ 	const bool taken   = ApplicationCharacterTaken();
+ 	port_character_set_available(!taken);
+ 	const bool pressed = port_character_take_press() != 0;
++	// chosen in the menu: in Mario's place as soon as he plays again
++	if (port_character_take_choice() && app->mAppState == TApplication::APP_STATE_GAMEPLAY)
++		sCharacterSwapWaiting = true;
+ 	// an old swap let go: room, perhaps, for the press waiting for it
+ 	const bool freed = ApplicationCharacterSwapTick();
+ 	if (taken) {

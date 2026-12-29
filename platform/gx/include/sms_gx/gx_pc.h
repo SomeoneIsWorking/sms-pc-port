@@ -131,11 +131,10 @@ void GXPC_HudPaneEnd(void);
  * edges. */
 void GXPC_HudPieceBegin(float x1, float x2);
 void GXPC_HudPieceEnd(void);
+/* The frame's width over 4:3. The settings menu's Screen Format changes it while the game runs. */
 float GXPC_GetWidescreen(void);
-/* The settings menu's Screen Format only picks a width (platform/gx gx_settings_extra.cpp). The game
- * calls this where it sets its camera's aspect, as an area is made: the frame is rebuilt at the
- * chosen width (nothing is drawn in between) and the width now in force over 4:3 is returned. */
-float GXPC_ApplyWidescreen(void);
+/* Whether texture packs are shown (the settings menu's HD Textures). */
+int GXPC_TexturePacksOn(void);
 
 /* Input hook for the PAD layer.  sms_gx_pump_events handles SDL's events (it is
  * also called after every present), opens game controllers as they appear and

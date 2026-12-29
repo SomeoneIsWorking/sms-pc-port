@@ -2,11 +2,8 @@
 // (port_settings.h). Each is a short list of values addressed by index; the options of the picture
 // and the window are in gx_settings.cpp. What a change does, and when:
 //
-//  - Screen Format: the EFB is as wide as the format needs, and the game's camera must be widened by
-//    the same factor, which it does once, as an area is made (TMarDirector::setupObjects, patch
-//    widescreen-01), as do the area's title card and map screen when they load. So the menu only picks
-//    a width; GXPC_ApplyWidescreen, which that patch calls first thing in setupObjects, rebuilds the
-//    frame and tells the game which one is in force.
+//  - Screen Format: the EFB is built again, as wide as the format needs; the game's camera, map screen
+//    and title card follow GXPC_GetWidescreen in the same frame (patch live-options-02).
 //  - Screen Icons At Edges, HDR (on or off, and its look), the button prompts and HD Textures apply at once.
 //  - HD Texture Loading and Shader Warm-up are about what a load does, so they apply from the next
 //    area's.
@@ -27,7 +24,6 @@
 #include <math.h>
 #include <stdio.h>
 #include <algorithm>
-#include <atomic>
 #include <initializer_list>
 #include <string>
 #include <vector>
@@ -83,7 +79,6 @@ const char* offOnName(int i) { return i == 1 ? "On" : i == 0 ? "Off" : ""; }
 
 // ------------------------------------------------------------------ screen format
 const float kSameWide = 0.002f;
-std::atomic<float> s_pendingWide{0.0f};  // the width chosen, 0 while it is the one in force
 
 const Values& wideValues() {
     static Values list;
@@ -103,27 +98,23 @@ const Values& wideValues() {
     return list;
 }
 
-// The width the frame has, or will have once the next area is made.
-float wideAfter() {
-    const float pending = s_pendingWide.load();
-    return pending > 0.0f ? pending : GXPC_GetWidescreen();
-}
-
 int wideAvailable() { return rendererReady(); }
 int wideCount() { return countOf(wideValues()); }
 const char* wideName(int i) { return nameOf(wideValues(), i); }
-int wideGet() { return nearest(wideValues(), wideAfter()); }
+int wideGet() { return nearest(wideValues(), GXPC_GetWidescreen()); }
 
 int wideSet(int i) {
     const Values& list = wideValues();
     if (i < 0 || i >= int(list.value.size())) return 0;
     const float v = list.value[size_t(i)];
-    s_pendingWide = fabsf(v - GXPC_GetWidescreen()) < kSameWide ? 0.0f : v;
-    return 1;
+    if (fabsf(v - GXPC_GetWidescreen()) < kSameWide) return 1;
+    bool ok = true;
+    glt::sync([&] { ok = rendererSetWide(v); });
+    return ok ? 1 : 0;
 }
 
 // ------------------------------------------------------------------ screen icons at the edges
-int hudAvailable() { return rendererReady() && wideAfter() > 1.0f + kSameWide; }
+int hudAvailable() { return rendererReady() && GXPC_GetWidescreen() > 1.0f + kSameWide; }
 int hudGet() { return rendererHudEdges() ? 1 : 0; }
 
 int hudSet(int i) {
@@ -249,41 +240,40 @@ int promptStyleGet() { return kStyles.placeOf(promptsStyle()); }
 int promptStyleSet(int i) { return promptsSetStyle(kStyles.at(i)) ? 1 : 0; }
 
 // ------------------------------------------------------------------ texture packs
-// Found at the start: a game started with HD textures off has no pack to turn on (Mario's look, which the
-// texture index also holds, is not one).
+// Shown where a pack is installed (Mario's look, which the texture index also holds, is not one).
 int texturesAvailable() { return rendererReady() && hiresHasPack(); }
 int texturesGet() { return hiresActive() ? 1 : 0; }
 
 int texturesSet(int i) {
     if (i < 0 || i > 1) return 0;
-    hiresSetActive(i == 1);
+    glt::sync([&] { hiresSetActive(i == 1); });
     return 1;
 }
 
 const PortSetting kSettings[] = {
     {"widescreen", PORT_SETTINGS_PAGE_DISPLAY, 50, "Screen Format",
-     "A wider view, with the menus kept in the middle. From the next area.", 1, wideAvailable, wideCount,
+     "A wider view, with the menus kept in the middle.", wideAvailable, wideCount,
      wideName, wideGet, wideSet},
     {"hudEdges", PORT_SETTINGS_PAGE_DISPLAY, 55, "Screen Icons At Edges",
-     "With a wide view, moves the HUD's counters to the edges of the screen.", 0, hudAvailable, offOnCount, offOnName,
+     "With a wide view, moves the HUD's counters to the edges of the screen.", hudAvailable, offOnCount, offOnName,
      hudGet, hudSet},
     {"hdr", PORT_SETTINGS_PAGE_DISPLAY, 110, "HDR",
-     "Shows the picture in HDR. Needs Windows HDR turned on for this display.", 0, hdrToggleAvailable, offOnCount,
+     "Shows the picture in HDR. Needs Windows HDR turned on for this display.", hdrToggleAvailable, offOnCount,
      offOnName, hdrToggleGet, hdrToggleSet},
     {"hdrCalibration", PORT_SETTINGS_PAGE_DISPLAY, 120, "Use Windows HDR Calibration",
-     "Paper white and peak brightness from Windows. Off lets you set them here.", 0, hdrAvailable, offOnCount,
+     "Paper white and peak brightness from Windows. Off shows both as options.", hdrAvailable, offOnCount,
      offOnName, calibrationGet, calibrationSet},
     {"hdrPaperWhite", PORT_SETTINGS_PAGE_DISPLAY, 130, "Paper White",
-     "How bright ordinary whites, menus and text are, in nits.", 0, hdrManualAvailable, paperCount, paperName,
+     "How bright ordinary whites, menus and text are, in nits.", hdrManualAvailable, paperCount, paperName,
      paperGet, paperSet},
     {"hdrPeak", PORT_SETTINGS_PAGE_DISPLAY, 140, "Peak Brightness",
-     "The brightest a highlight can reach, in nits. Keep it within your display's.", 0, hdrManualAvailable, peakCount,
+     "The brightest a highlight can reach, in nits. Best within the display's range.", hdrManualAvailable, peakCount,
      peakName, peakGet, peakSet},
     {"buttonPrompts", PORT_SETTINGS_PAGE_CONTROLS, 30, "Button Prompts",
-     "Which buttons the game's text shows. Auto follows the controller last used.", 0, nullptr,
+     "Which buttons the game's text shows. Auto follows the controller last used.", nullptr,
      promptStyleCount, promptStyleName, promptStyleGet, promptStyleSet},
     {"textures", PORT_SETTINGS_PAGE_GRAPHICS, 100, "HD Textures",
-     "Replaces the game's textures with the HD pack. Needs a lot of video memory.", 0, texturesAvailable,
+     "Replaces the game's textures with the HD pack. Needs a lot of video memory.", texturesAvailable,
      offOnCount, offOnName, texturesGet, texturesSet},
 };
 
@@ -294,19 +284,6 @@ extern "C" {
 const PortSetting* gx_port_settings_extra(int* count) {
     *count = int(sizeof kSettings / sizeof kSettings[0]);
     return kSettings;
-}
-
-// Called as the game starts making an area (see the top of this file), on the game's thread:
-// builds the frame at the width the menu chose, if it chose one, and returns the width in force.
-float GXPC_ApplyWidescreen(void) {
-    const float want = s_pendingWide.exchange(0.0f);
-    if (want > 0.0f && rendererReady() && fabsf(want - GXPC_GetWidescreen()) >= kSameWide) {
-        bool ok = true;
-        glt::sync([&] { ok = rendererSetWide(want); });
-        if (!ok) logmsg("widescreen: a frame %.3f times 4:3 wide did not fit; keeping %.3f", double(want),
-                        double(GXPC_GetWidescreen()));
-    }
-    return GXPC_GetWidescreen();
 }
 
 }  // extern "C"

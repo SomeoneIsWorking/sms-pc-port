@@ -999,7 +999,7 @@ bool TMpPuppet::buildSurf()
 	TMapObjBase::initPacketMatColor(mSurf->mModel, GX_TEVREG1, (const GXColorS10*)mSurfColor);
 	mSurf->setBck("surfgeso_run1");
 	if (J3DFrameCtrl* fc = mSurf->getFrameCtrl(ANM_TYPE_BCK))
-		fc->setRate(0.5f);
+		fc->setTickRate(0.5f);
 	return true;
 }
 

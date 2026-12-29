@@ -376,7 +376,7 @@ int rowSet(int value) { return set(ID, value); }
 
 template <int ID>
 PortSetting row(const char* id, int page, int order, const char* name, const char* hint) {
-    return {id, page, order, name, hint, 0, rowAvailable<ID>, rowCount<ID>, rowValueName<ID>, rowGet<ID>, rowSet<ID>};
+    return {id, page, order, name, hint, rowAvailable<ID>, rowCount<ID>, rowValueName<ID>, rowGet<ID>, rowSet<ID>};
 }
 
 }  // namespace

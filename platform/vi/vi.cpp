@@ -1,5 +1,7 @@
-// VI: a host timer raises retraces at 59.94 Hz (119.88 for 120 fps). Frame
-// buffers are recorded for the GX/present layer; nothing is scanned out here.
+// VI: a host timer raises retraces at 59.94 Hz, or 119.88 while gameplay runs
+// at 120 fps. The game's retrace counter counts 119.88 Hz steps throughout, so
+// the frame rate can change while it runs. Frame buffers are recorded for the
+// GX/present layer; nothing is scanned out here.
 #include "port_compat.h"
 #include "port_os.h"
 #include "port_platform.h"
@@ -31,9 +33,9 @@ extern "C" __attribute__((weak)) void port_trace_on_retrace(uint32_t retrace_cou
 extern "C" __attribute__((weak)) void port_audio_on_retrace(void);
 
 namespace {
-std::atomic<u32> g_pending(0);
+std::atomic<u32> g_pending(0); // retraces raised, in steps of the counter
 u32 g_retrace_count;
-int g_retrace_multiplier = 1;
+const int kPerField = port_vi_retrace_multiplier(); // counter steps in a native field
 OSThreadQueue g_retrace_queue;
 VIRetraceCallback g_pre, g_post;
 void* g_next_fb;
@@ -54,7 +56,11 @@ std::vector<u32> g_shots;
 size_t g_next_shot;
 std::string g_shot_dir;
 pthread_t g_gx_thread;
-long g_period_ns = 16683350; // the retrace period (timer_thread)
+const long kFieldNs = 16683350;     // 59.94 Hz
+long g_step_ns = kFieldNs / kPerField; // the time of a counter step (timer_thread)
+
+// Counter steps from one retrace to the next: one at 120 fps, else a whole field.
+int retrace_step() { return port_active_frame_rate == 120 ? 1 : kPerField; }
 
 double seconds_now()
 {
@@ -74,7 +80,7 @@ u64 g_game_half_fields;
 u32 game_field()
 {
 	if (g_clock_retrace || g_det || !GXPC_FrameCount)
-		return g_retrace_count / g_retrace_multiplier;
+		return g_retrace_count / kPerField;
 	u32 frame = GXPC_FrameCount();
 	g_game_half_fields += (u64)(frame - g_last_frame) * (120 / port_active_frame_rate);
 	g_last_frame = frame;
@@ -132,17 +138,16 @@ extern "C" int GXPC_GetSpeed(void) __attribute__((weak));
 void* timer_thread(void*)
 {
 	port_timer_thread_priority();
-	// SMS_VI_HZ=<rate> overrides the actual retrace rate (benchmarking).
-	long period_ns = 16683350 / g_retrace_multiplier; // 59.94 or 119.88 Hz
+	// SMS_VI_HZ=<rate> stands for 59.94, the native field rate (benchmarking).
 	if (const char* hz = getenv("SMS_VI_HZ"))
 		if (atof(hz) > 0)
-			period_ns = (long)(1e9 / atof(hz));
-	g_period_ns = period_ns;
+			g_step_ns = (long)(1e9 / atof(hz) / kPerField);
 	struct timespec t;
 	clock_gettime(CLOCK_MONOTONIC, &t);
 	for (;;) {
 		int speed = GXPC_GetSpeed ? GXPC_GetSpeed() : 1;
-		t.tv_nsec += period_ns / (speed > 0 ? speed : 1);
+		const int step = retrace_step();
+		t.tv_nsec += step * g_step_ns / (speed > 0 ? speed : 1);
 		while (t.tv_nsec >= 1000000000) {
 			t.tv_nsec -= 1000000000;
 			t.tv_sec++;
@@ -153,7 +158,7 @@ void* timer_thread(void*)
 			port_sleep_until_coarse(&t);
 		else
 			port_sleep_until(&t);
-		g_pending.fetch_add(1);
+		g_pending.fetch_add(step);
 		port_irq_kick();
 	}
 	return NULL;
@@ -164,15 +169,19 @@ void retrace_irq()
 	u32 n = g_pending.exchange(0);
 	if (n == 0)
 		return;
-	if (n > 4)
-		n = 1; // the game fell behind; do not replay a burst of retraces
-	while (n--) {
-		g_retrace_count++;
+	const u32 step = retrace_step();
+	if (n > 4 * step)
+		n = step; // the game fell behind; do not replay a burst of retraces
+	while (n > 0) {
+		const u32 field = g_retrace_count / kPerField;
+		const u32 steps = n < step ? n : step;
+		n -= steps;
+		g_retrace_count += steps;
 		g_det_time_calls = 0;
 		// Audio DMA and trace numbering retain the native 59.94 Hz clock.
-		if (g_retrace_count % g_retrace_multiplier == 0) {
+		if (g_retrace_count / kPerField != field) {
 			if (port_trace_on_retrace)
-				port_trace_on_retrace(g_retrace_count / g_retrace_multiplier);
+				port_trace_on_retrace(g_retrace_count / kPerField);
 			if (port_audio_on_retrace)
 				port_audio_on_retrace();
 		}
@@ -190,7 +199,6 @@ void retrace_irq()
 
 extern "C" void port_vi_init(void)
 {
-	g_retrace_multiplier = port_vi_retrace_multiplier();
 	OSInitThreadQueue(&g_retrace_queue);
 	shots_init();
 	if (GXPC_SetIdleClock)
@@ -201,7 +209,7 @@ extern "C" void port_vi_init(void)
 	// apploader, DOL load) and to pick the field parity of game frames.
 	if (const char* b = getenv("SMS_VI_FIELD_BASE")) {
 		g_field_base    = (u32)strtoul(b, NULL, 0);
-		g_retrace_count = g_field_base * g_retrace_multiplier;
+		g_retrace_count = g_field_base * kPerField;
 	}
 	const char* d = getenv("SMS_VI_DETERMINISTIC");
 	g_det         = d && *d && strcmp(d, "0") != 0;
@@ -220,7 +228,7 @@ extern "C" int port_vi_idle_advance(void)
 {
 	if (!g_det)
 		return 0;
-	g_pending.fetch_add(1);
+	g_pending.fetch_add(retrace_step());
 	g_det_polls = 0;
 	return 1;
 }
@@ -231,16 +239,16 @@ extern "C" int port_vi_deterministic(void) { return g_det; }
 extern "C" s64 port_vi_virtual_ticks(void)
 {
 	s64 step = (s64)(g_det_time_calls++) * 64;
-	s64 ticks_per_retrace = kTicksPerField / g_retrace_multiplier;
+	s64 ticks_per_retrace = kTicksPerField * retrace_step() / kPerField;
 	if (step >= ticks_per_retrace) {
 		step = ticks_per_retrace - 1;
 		// A thread spinning on the clock (TMarDirector::thpInit waits half a
 		// second in an OSGetTick/OSYieldThread loop) would never let the game
 		// idle: once the field's time is used up, the next retrace is due.
 		if (g_pending.load() == 0)
-			g_pending.fetch_add(1);
+			g_pending.fetch_add(retrace_step());
 	}
-	return (s64)g_retrace_count * kTicksPerField / g_retrace_multiplier + step;
+	return (s64)g_retrace_count * kTicksPerField / kPerField + step;
 }
 
 extern "C" void VIInit(void) {}
@@ -256,7 +264,7 @@ extern "C" u32 VIGetRetraceCount(void)
 	// Deterministic mode: a busy-wait on the counter must still see time pass.
 	if (g_det && ++g_det_polls >= 4096) {
 		g_det_polls = 0;
-		g_pending.fetch_add(1);
+		g_pending.fetch_add(retrace_step());
 		port_irq_kick();
 	}
 	port_irq_check();
@@ -303,8 +311,8 @@ extern "C" void VIWaitForRetrace(void)
 // The deterministic clock keeps retail's wait.
 extern "C" s32 port_vi_frame_wait(s32 due, u16 frames)
 {
-	const s32 max_behind = 6 * g_retrace_multiplier; // native fields: 0.1 s
-	const s32 max_unshown = 3 * g_retrace_multiplier; // 0.05 s
+	const s32 max_behind = 6 * kPerField; // native fields: 0.1 s
+	const s32 max_unshown = 3 * kPerField; // 0.05 s
 	static s32 shown; // the retrace the last presented frame ended at
 	static double ready, work; // when the last wait ended; seconds per frame, presenting aside
 	if (g_det) {
@@ -315,7 +323,7 @@ extern "C" s32 port_vi_frame_wait(s32 due, u16 frames)
 	if (ready > 0)
 		work += (entry - ready - (GXPC_LastPresentSeconds ? GXPC_LastPresentSeconds() : 0) - work) * 0.1;
 	const int speed = GXPC_GetSpeed ? GXPC_GetSpeed() : 1;
-	const double period = frames * g_period_ns * 1e-9 / (speed > 0 ? speed : 1);
+	const double period = frames * g_step_ns * 1e-9 / (speed > 0 ? speed : 1);
 	bool waited = false;
 	while ((s32)(VIGetRetraceCount() - due) < 0) {
 		VIWaitForRetrace();

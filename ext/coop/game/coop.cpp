@@ -71,6 +71,7 @@
 #include <string.h>
 
 extern "C" {
+extern float port_camera_wide; // the width over 4:3 the game camera is set up for (Application.cpp)
 // platform/pad (pad.cpp): the second player's controller
 extern int port_coop_in_p2;
 // zzzzzz-coop-11 (below): a Puffer stuck on or off a nozzle
@@ -128,7 +129,8 @@ bool s_wanted;        // SMS_COOP: co-op is on
 TGCConsole2* s_console2; // player 2's HUD, for their health and FLUDD
 Mtx* s_earMtx;        // camera 2's view while player 2 plays: the sound's second ear
 int s_layout;         // 0 side by side, 1 one above the other
-f32 s_baseAspect;     // the game camera's own aspect
+f32 s_baseAspect;     // the game camera's own aspect, in a 4:3 frame
+f32 s_aspectsWide;    // the displayed width over 4:3 the aspects are set for
 TMarDirector* s_dir;  // the director whose stage has them
 int s_respawnFrames;  // player 2 is down: the frame they are back on
 TMario* s_warpHeld[2]; // players co-op put somewhere, whose warp floor there is held (placeBeside)
@@ -592,7 +594,7 @@ void sceneLoaded()
 		return;
 	}
 	capture(s_p1);
-	s_baseAspect = gpCamera->mAspect;
+	s_baseAspect = gpCamera->mAspect / port_camera_wide;
 
 	// camera 2: its constructor makes the camera's helpers anew (gpCameraShake...)
 	TCoopCamera* cam = new TCoopCamera("camera 2");
@@ -602,7 +604,7 @@ void sceneLoaded()
 	s_p2.camZoom      = 1.0f;
 	s_p2.camMouseBusy = 0;
 	apply(s_p1);
-	cam->mAspect = s_baseAspect;
+	cam->mAspect = gpCamera->mAspect;
 	cam->setGamePad(gpMarDirector->getGamePad(1));
 	cameras->getChildren().push_back(cam);
 
@@ -1270,7 +1272,7 @@ void rideCoaster(TMario* m)
 	J3DFrameCtrl* fo = own->getFrameCtrl(ANM_TYPE_BCK);
 	if (!fo)
 		return;
-	fo->setRate(fl->getRate());
+	fo->setTickRate(fl->getRate());
 	// the track frames a car's length takes now: Mario's car's last move (it
 	// was at mToroccoPos before calcBaseMtx put him on it) at the track's rate
 	const f32 rate = fl->getRate() > 0.01f ? fl->getRate() : 0.01f;
@@ -1318,7 +1320,8 @@ void activate(bool on)
 // A view's camera as wide as its part of the frame.
 void setAspects(bool split)
 {
-	f32 aspect = s_baseAspect;
+	s_aspectsWide = port_camera_wide;
+	f32 aspect    = s_baseAspect * port_camera_wide;
 	if (split)
 		aspect *= s_layout == 1 ? 2.0f : 0.5f;
 	if (s_p1.cam)
@@ -1412,7 +1415,7 @@ void frame()
 	const bool split = s_active && d->mState >= TMarDirector::STATE_UNK4 && !d->isDemoModeNow()
 	                   && !d->checkDemoFlag(TMarDirector::DEMO_FLAG_SHINE_GET_STOP_THE_WORLD)
 	                   && !s_p1.cam->isDemoCamera() && s_postCount > 0;
-	if (split != s_split)
+	if (split != s_split || s_aspectsWide != port_camera_wide)
 		setAspects(split);
 	s_split = split;
 	showCard(split, built);

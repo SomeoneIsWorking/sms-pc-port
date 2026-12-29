@@ -5,7 +5,7 @@
 // runs, for the settings menu the game draws in its pause menu
 // (src/settings_menu.cpp). They are the options of the same names in the
 // launcher and settings.txt (SMS_GX_SCALE, SMS_MSAA, SMS_VOLUME, ...): a change
-// here takes effect at once (or when `deferred` says) and is saved
+// here takes effect at once and is saved
 // (port_settings_set), so the next game starts with it: for SMS Launcher to
 // keep when it started the game, else in settings.txt.
 //
@@ -47,7 +47,6 @@ typedef struct PortSetting {
 	int order;                // position on its page, ascending (ties keep table order)
 	const char* name;         // the label
 	const char* hint;         // one line about what it does and costs, 80 characters at most
-	int deferred;             // 1: it takes effect later (the next area, say), and the hint says when
 	// Whether the option is shown: 0 where this machine or this run cannot change it (no window,
 	// a driver without the feature, no HDR display). NULL: always.
 	int (*available)(void);

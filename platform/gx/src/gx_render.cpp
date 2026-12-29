@@ -1378,7 +1378,7 @@ static bool efbRebuild(float scale, int msaa, float wide) {
 
 bool rendererResize(float scale, int msaa) { return efbRebuild(scale, msaa, s_wide); }
 
-// The screen format changed (the settings menu, at an area load): the EFB is rebuilt as wide as
+// The screen format changed (the settings menu): the EFB is rebuilt as wide as
 // the format needs. False, with the old one back, when it does not fit.
 bool rendererSetWide(float wide) { return efbRebuild(s_scale, s_msaa, wide); }
 

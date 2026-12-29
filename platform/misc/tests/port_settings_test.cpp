@@ -45,7 +45,7 @@ template <> const char* const* Option<5, 3>::names = kRumble;
 template <> const char* const* Option<6, 2>::names = kOffOn;
 
 #define ROW(id, page, slot, n) \
-    {id, page, slot, id, "", 0, nullptr, Option<slot, n>::count, Option<slot, n>::name, Option<slot, n>::get, Option<slot, n>::set}
+    {id, page, slot, id, "", nullptr, Option<slot, n>::count, Option<slot, n>::name, Option<slot, n>::get, Option<slot, n>::set}
 const PortSetting kOptions[] = {
     ROW("resolution", PORT_SETTINGS_PAGE_GRAPHICS, 0, 4),     ROW("msaa", PORT_SETTINGS_PAGE_GRAPHICS, 1, 3),
     ROW("invertCameraX", PORT_SETTINGS_PAGE_CAMERA, 2, 2),  ROW("hudEdges", PORT_SETTINGS_PAGE_DISPLAY, 3, 2),

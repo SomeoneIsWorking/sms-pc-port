@@ -1,0 +1,300 @@
+Reason: port: the settings menu's Screen Format takes effect while a stage runs: the camera's aspect, the map screen and the title card follow the width in force
+--- a/src/System/Application.cpp
++++ b/src/System/Application.cpp
+@@ -1150,6 +1150,13 @@
+ 	port_savestate_notify(text);
+ }
+ 
++// The displayed width over 4:3 that the stage's camera is set up for.
++extern "C" {
++float port_camera_wide = 1.0f;
++extern float port_widescreen;
++float GXPC_GetWidescreen(void) __attribute__((weak));
++}
++
+ // Once a frame: what the options changed in the menus, taken while the stage
+ // goes on.
+ static void ApplicationOptionsFrame(TApplication* app)
+@@ -1159,6 +1166,13 @@
+ 	    && (port_active_frame_rate != port_frame_rate
+ 	        || app->mDisplay->unk4C != port_vi_retrace_multiplier() * 60 / port_frame_rate))
+ 		portSetGameplayFrameRate(app, true);
++	if (GXPC_GetWidescreen)
++		port_widescreen = GXPC_GetWidescreen();
++	if (app->mAppState == TApplication::APP_STATE_GAMEPLAY && gpMarDirector && gpMarDirector->unk260
++	    && gpCamera && port_camera_wide != port_widescreen) {
++		gpCamera->mAspect *= port_widescreen / port_camera_wide;
++		port_camera_wide = port_widescreen;
++	}
+ }
+ #endif
+ 
+--- a/src/GC2D/ConsoleStr.cpp
++++ b/src/GC2D/ConsoleStr.cpp
+@@ -76,15 +76,19 @@
+ // stage, wp_l/wp_r) run on past the 4:3 frame's edges they touch, so with
+ // GXPC_SetWide2D they cover the wide frame; the halves slide out by their
+ // widened width. The stage and episode names stay where they are. Run on the
+-// fresh layout; the panes' TExPanes then start from the widened bounds.
+-static void ConsoleStrWiden(J2DScreen* screen, TExPane** masks,
+-                            TExPane** wipes)
++// fresh layout and before the card is drawn at another width; the panes'
++// TExPanes then start from the widened bounds.
++static int console_wide_extra; // how far they run on now
++static void ConsoleStrFollowWidth(J2DScreen* screen, TExPane** masks,
++                                  TExPane** wipes)
+ {
+-	J2DPane* root = screen->search('ROOT');
+-	if (port_widescreen <= 1.0f || root == nullptr)
+-		return;
++	J2DPane* root   = screen->search('ROOT');
+ 	const int w     = screen->getWidth(); // the 4:3 frame (600 x 480)
+-	const int extra = (int)(w * (port_widescreen - 1.0f) / 2.0f + 0.999f) + 1;
++	const int reach = port_widescreen > 1.0f ? (int)(w * (port_widescreen - 1.0f) / 2.0f + 0.999f) + 1 : 0;
++	const int extra = reach - console_wide_extra;
++	if (extra == 0 || root == nullptr)
++		return;
++	console_wide_extra = reach;
+ 	for (JSUTreeIterator<J2DPane> it = root->getFirstChild();
+ 	     it != root->getEndChild(); ++it) {
+ 		JUTRect& b = it.getObject()->mBounds;
+@@ -94,9 +98,11 @@
+ 			b.x2 += extra;
+ 	}
+ 	for (int i = 0; i < 2; ++i) {
+-		masks[i]->mInitialBounds = masks[i]->getPane()->getBounds();
+-		wipes[i]->mInitialBounds = wipes[i]->getPane()->getBounds();
++		masks[i]->mInitialBounds.x1 -= extra;
++		masks[i]->mInitialBounds.x2 += extra;
+ 	}
++	wipes[0]->mInitialBounds.x1 -= extra;
++	wipes[1]->mInitialBounds.x2 += extra;
+ }
+ #endif
+ 
+@@ -182,7 +188,8 @@
+ 	mWipePanes[0] = new TExPane(unk14, 'wp_l');
+ 	mWipePanes[1] = new TExPane(unk14, 'wp_r');
+ #ifdef TARGET_PC
+-	ConsoleStrWiden(unk14, unk28C, mWipePanes);
++	console_wide_extra = 0;
++	ConsoleStrFollowWidth(unk14, unk28C, mWipePanes);
+ #endif
+ 
+ 	u32 uVar1        = SMS_getShineStage(SMSGetMarDirector()->getCurrentMap());
+@@ -405,6 +412,7 @@
+ 		local_1a0.setup2D();
+ 		if (unk2B4 == 4) {
+ #ifdef TARGET_PC
++			ConsoleStrFollowWidth(unk14, unk28C, mWipePanes);
+ 			GXPC_SetWide2D(1);
+ 			unk14->draw(0, 0, &local_1a0);
+ 			GXPC_SetWide2D(0);
+--- a/src/GC2D/Guide.cpp
++++ b/src/GC2D/Guide.cpp
+@@ -54,47 +54,105 @@
+ 
+ /// Widescreen: how far the map reaches past each 4:3 edge (layout units).
+ static int guide_wide_extra;
++/// Widescreen: the grid lines past the 4:3 frame, shown while it is wider.
++static J2DPane* guide_wide_lines[32];
+ 
+ static inline bool GuideIsAt(const JUTRect& b, int x, int y)
+ {
+ 	return b.x1 == x && b.y1 == y;
+ }
+ 
+-// Widescreen: the map fills the wide frame, as the 16:9 map of later releases
+-// does. The paper, the top and bottom bands and the grid run on to the
+-// screen's edges (the vertical grid lines past the 4:3 frame are copies of
+-// one in the layout), and the drawings beside the island move out by half
+-// the extra width on their side; the island, its places and the panels stay
+-// where they are. Run on the fresh layout, before anything reads its bounds.
+-static void GuideWiden(J2DScreen* screen, const u8* blo, u32 bloSize)
++// The layout units past each 4:3 edge at a displayed width over 4:3.
++static int GuideExtra(J2DScreen* screen, f32 wide)
++{
++	return wide > 1.0f ? (int)(screen->getWidth() * (wide - 1.0f) / 2.0f + 0.999f) : 0;
++}
++
++// Widescreen: the grid's vertical lines past the 4:3 frame, every 50 from its
++// own, copied from its first full-height line and put just over the paper. Made
++// with the layout, for the widest Screen Format, as the format may change later.
++static void GuideMakeLines(J2DScreen* screen, const u8* blo, u32 bloSize)
+ {
++	const int kLines = sizeof guide_wide_lines / sizeof guide_wide_lines[0];
+ 	guide_wide_extra = 0;
+-	J2DPane* root    = screen->search('ROOT');
+-	if (port_widescreen <= 1.0f || root == nullptr)
++	for (int i = 0; i < kLines; ++i)
++		guide_wide_lines[i] = nullptr;
++	J2DPane* root = screen->search('ROOT');
++	if (root == nullptr || blo == nullptr)
++		return;
++	const int w = screen->getWidth(); // the 4:3 frame (600 x 480)
++	const int h = screen->getHeight();
++	J2DPane* paper = nullptr;
++	for (JSUTreeIterator<J2DPane> it = root->getFirstChild();
++	     it != root->getEndChild() && paper == nullptr; ++it) {
++		const JUTRect& b = it.getObject()->mBounds;
++		if (b.x1 <= 0 && b.x2 >= w && b.y2 - b.y1 == h)
++			paper = it.getObject();
++	}
++	if (paper == nullptr)
+ 		return;
+-	const int w     = screen->getWidth(); // the 4:3 frame (600 x 480)
+-	const int h     = screen->getHeight();
+-	const int extra = (int)(w * (port_widescreen - 1.0f) / 2.0f + 0.999f);
+-	const int shift = extra / 2;
++	const int extra       = GuideExtra(screen, port_widescreen > 1.75f ? port_widescreen : 1.75f);
++	JSUTree<J2DPane>* over = paper->getPaneTree()->getNextChild();
++	for (u32 at = 0x20; at + 0x18 <= bloSize;) {
++		const u8* blk = blo + at;
++		u32 magic     = (blk[0] << 24) | (blk[1] << 16) | (blk[2] << 8) | blk[3];
++		u32 size      = (blk[4] << 24) | (blk[5] << 16) | (blk[6] << 8) | blk[7];
++		if (size < 8 || magic == 'EXT1')
++			break;
++		s16 x  = (s16)((blk[16] << 8) | blk[17]);
++		s16 y  = (s16)((blk[18] << 8) | blk[19]);
++		s16 lw = (s16)((blk[20] << 8) | blk[21]);
++		s16 lh = (s16)((blk[22] << 8) | blk[23]);
++		if (magic == 'PIC1' && lw == 1 && y == 0 && lh == h && x > 0) {
++			int made = 0;
++			for (int px = -extra / x * x; px <= w + extra && made < kLines; px += x) {
++				if (px > 0 && px < w)
++					continue; // the layout's own
++				JSUMemoryInputStream stream(blo, bloSize);
++				stream.seek(at, JSUStreamSeekFrom_SET);
++				J2DPicture* line = new J2DPicture(root, &stream, true);
++				line->move(px, 0);
++				line->hide();
++				root->getPaneTree()->insertChild(over, line->getPaneTree());
++				guide_wide_lines[made++] = line;
++			}
++			break;
++		}
++		at += size;
++	}
++}
++
++// Widescreen: the map fills the wide frame, as the 16:9 map of later releases
++// does. The paper, the top and bottom bands and the grid run on to the
++// screen's edges, and the drawings beside the island move out by half the
++// extra width on their side; the island, its places and the panels stay where
++// they are. Run on the fresh layout and whenever the width has changed since.
++static void GuideFollowWidth(J2DScreen* screen, TBoundPane* shine)
++{
++	const int extra = GuideExtra(screen, port_widescreen);
++	J2DPane* root   = screen->search('ROOT');
++	if (extra == guide_wide_extra || root == nullptr)
++		return;
++	const int w     = screen->getWidth();
++	const int more  = extra - guide_wide_extra;
++	const int was   = guide_wide_extra / 2; // how far the drawings are out
++	const int shift = extra / 2 - was;
+ 	guide_wide_extra = extra;
+ 
+-	J2DPane* paper = nullptr;
+ 	for (JSUTreeIterator<J2DPane> it = root->getFirstChild();
+ 	     it != root->getEndChild(); ++it) {
+ 		J2DPane* pane = it.getObject();
+ 		JUTRect& b    = pane->mBounds;
+ 		if (b.x1 <= 0 && b.x2 >= w) { // the paper, the bands, full grid rows
+-			if (paper == nullptr && b.getHeight() == h)
+-				paper = pane;
+-			b.x1 -= extra;
+-			b.x2 += extra;
++			b.x1 -= more;
++			b.x2 += more;
+ 			continue;
+ 		}
+ 		if (b.getHeight() == 1) { // a grid row broken by the island
+ 			if (b.x1 <= 0)
+-				b.x1 -= extra;
++				b.x1 -= more;
+ 			if (b.x2 >= w)
+-				b.x2 += extra;
++				b.x2 += more;
+ 			continue;
+ 		}
+ 		int dx = 0;
+@@ -113,46 +171,27 @@
+ 			dx = shift;
+ 			break;
+ 		case 0:
+-			if (GuideIsAt(b, 18, 68) || GuideIsAt(b, 22, 338)) // welcome, compass
++			if (GuideIsAt(b, 18 - was, 68) || GuideIsAt(b, 22 - was, 338)) // welcome, compass
+ 				dx = -shift;
+-			else if (GuideIsAt(b, 390, 71) || GuideIsAt(b, 491, 146)
+-			         || GuideIsAt(b, 335, 339)) // title, "totals", tours
++			else if (GuideIsAt(b, 390 + was, 71) || GuideIsAt(b, 491 + was, 146)
++			         || GuideIsAt(b, 335 + was, 339)) // title, "totals", tours
+ 				dx = shift;
+ 			break;
+ 		}
+ 		if (dx != 0)
+ 			pane->move(b.x1 + dx, b.y1);
+ 	}
+-
+-	// The vertical grid lines, every 50 from the 4:3 frame's, copied from
+-	// its first full-height line and drawn just over the paper.
+-	if (paper == nullptr || blo == nullptr)
+-		return;
+-	JSUTree<J2DPane>* over = paper->getPaneTree()->getNextChild();
+-	for (u32 at = 0x20; at + 0x18 <= bloSize;) {
+-		const u8* blk = blo + at;
+-		u32 magic     = (blk[0] << 24) | (blk[1] << 16) | (blk[2] << 8) | blk[3];
+-		u32 size      = (blk[4] << 24) | (blk[5] << 16) | (blk[6] << 8) | blk[7];
+-		if (size < 8 || magic == 'EXT1')
+-			break;
+-		s16 x  = (s16)((blk[16] << 8) | blk[17]);
+-		s16 y  = (s16)((blk[18] << 8) | blk[19]);
+-		s16 lw = (s16)((blk[20] << 8) | blk[21]);
+-		s16 lh = (s16)((blk[22] << 8) | blk[23]);
+-		if (magic == 'PIC1' && lw == 1 && y == 0 && lh == h && x > 0) {
+-			for (int px = -extra / x * x; px <= w + extra; px += x) {
+-				if (px > 0 && px < w)
+-					continue; // the layout's own
+-				JSUMemoryInputStream stream(blo, bloSize);
+-				stream.seek(at, JSUStreamSeekFrom_SET);
+-				J2DPicture* line = new J2DPicture(root, &stream, true);
+-				line->move(px, 0);
+-				root->getPaneTree()->insertChild(over, line->getPaneTree());
+-			}
+-			break;
++	if (shine != nullptr) { // the place its pattern plays about
++		shine->unk4.x1 += shift;
++		shine->unk4.x2 += shift;
++	}
++	for (int i = 0; i < (int)(sizeof guide_wide_lines / sizeof guide_wide_lines[0]); ++i)
++		if (guide_wide_lines[i] != nullptr) {
++			if (extra > 0)
++				guide_wide_lines[i]->show();
++			else
++				guide_wide_lines[i]->hide();
+ 		}
+-		at += size;
+-	}
+ }
+ #endif
+ 
+@@ -195,8 +234,9 @@
+ #ifdef TARGET_PC
+ 	{
+ 		u8* blo = (u8*)JKRGetNameResource("guide_1.blo", archive);
+-		GuideWiden(mScreen, blo,
+-		           blo ? JKRFileLoader::getResSize(blo, nullptr) : 0);
++		GuideMakeLines(mScreen, blo,
++		               blo ? JKRFileLoader::getResSize(blo, nullptr) : 0);
++		GuideFollowWidth(mScreen, nullptr);
+ 	}
+ #endif
+ 
+@@ -1163,6 +1203,7 @@
+ 			J2DOrthoGraph graph(graphics->getViewport());
+ 			graph.setup2D();
+ #ifdef TARGET_PC
++			GuideFollowWidth(mScreen, mShineBoundPane);
+ 			GXPC_SetWide2D(1);
+ 			mScreen->draw(0, 0, &graph);
+ 			GXPC_SetWide2D(0);

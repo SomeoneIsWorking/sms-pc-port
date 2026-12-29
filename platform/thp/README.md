@@ -81,16 +81,3 @@ An HD frame (1920×960) takes about 20 ms to decode on a 3.5 GHz desktop, most o
 `SMS_THP_DECODE_THREAD=0`, a deterministic clock or one CPU core keep it on the emulated CPU.
 A frame that ends late skips its retrace wait (`port_vi_frame_wait`), so it gives lower-priority threads up to a quarter frame instead (`port_os_run_lower`).
 Without that, a host too slow for the frame rate left the portal movie stuck on one frame.
-
-`tools/regress/portal.py` checks skipped cutscenes, the authored placeholder, and three successive decoded frames' sizes and addresses under gdb:
-
-```sh
-SMS_SETTINGS=/dev/null SMS_TEXTURE_PACKS=0 SMS_SKIP_MOVIES=1 \
-SMS_HEADLESS=1 SMS_AUDIO=0 SMS_VI_DETERMINISTIC=1 SMS_WARP=1,5,0 SMS_WARP_DIRECT=1 \
-SMS_SAVE_DIR=build/portal-test-save \
-gdb -q -batch -nx -ex 'set confirm off' -ex 'handle SIG34 nostop noprint' \
-  -x tools/regress/portal.py -ex run -ex kill --args build/linux-64/sms /path/to/GMSE01.iso
-```
-
-Repeat with `build/linux-32/sms`, and add `SMS_MOD=hd-cutscenes` to exercise an installed HD movie pack.
-The check prints `portal: PASS` when the portal animates with cutscene skipping still enabled.

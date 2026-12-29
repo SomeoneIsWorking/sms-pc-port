@@ -100,10 +100,6 @@ gdb -q -batch -nx -ex 'set debuginfod enabled off' \
     --args build/linux-64/sms /path/to/GMSE01.iso
 ```
 
-Auto save ([ext/autosave](../ext/autosave/README.md)) has `tools/regress/autosave.py`, run under gdb on regular Sunshine with `SMS_AUTO_SAVE=1` and the same environment as the nozzle check (a fresh card, `SMS_WARP=2,7,1`, the file-select presses, which create file A).
-It opens a Turbo box for good, raises a blue coin's prompt, then makes a Shine in the stage appear and puts Mario on it. Each must save (the save count and last save time move on, and the saved copy of the flags is taken) without the director opening the prompt, and the Shine must still leave the stage.
-`AUTOSAVE_PART=shine` runs only the Shine. `AUTOSAVE_PART=fallback` makes the slot look saved over by another game, and the prompt must then open.
-
 ## Platform layer
 
 
@@ -298,7 +294,7 @@ The everyday options are in the [README](../README.md#options); this is the full
 | `SMS_LOAD_STATE=path` | load that save state once a level is ready and it can load exactly there, or by position after 300 ready frames (with `SMS_WARP` and `SMS_WARP_DIRECT=1`): a feedback report's `Reproduction.command` |
 | `SMS_FIELD_CLOCK=retrace` | shots count VI retraces (wall clock) instead of game fields (2 per display copy, the default) |
 | `SMS_VI_DETERMINISTIC=1` | virtual VI/OS clock: retraces fire when the game idles (or spins on `OSGetTick` for a whole field), `OSGetTime` follows them from a fixed date, AI DMA is paced by retraces (no output device); two runs with the same input give identical frames |
-| `SMS_VI_HZ=<rate>` | retrace rate override (benchmarking) |
+| `SMS_VI_HZ=<rate>` | native field rate, in place of 59.94 (benchmarking) |
 | `SMS_PRESENT_HZ=<rate>` | each swap also waits for the next refresh of a display at that rate, as a compositor that forces vsync does (frame pacing tests) |
 | `SMS_VI_FIELD_BASE=<n>` | the retrace counter starts at `n` (retail spends about 240 fields in IPL/apploader/DOL load before the game's first frame; 240 puts the Nintendo logo on retail's field 300) and selects game-frame parity |
 | `SMS_DVD_BPS`, `SMS_DVD_SEEK_MS`, `SMS_DVD_LOG=1` | drive timing model (reads occupy the drive for bytes/rate + seek, counted in fields; off by default) and a per-read log |
@@ -355,7 +351,7 @@ Measured headless on the 32-bit Linux build (Mesa llvmpipe software GL), 2026-09
   The per-frame cost of 3D scenes is in `platform/` and `platform/gx` at -O0.
   After both are optimised, llvmpipe (about 52 ms of CPU per frame, spread over its threads) is the limit.
 - **Result:** the default build type is `RelWithDebInfo`, `-O2 -g` for `sms_game`, `sms` and `sms_gx`, keeping `-fno-strict-aliasing` and `-fwrapv` (the decomp type-puns freely; strict aliasing was not tried).
-  `SMS_VI_HZ=<rate>` overrides the retrace rate for benchmarking.
+  `SMS_VI_HZ=<rate>` sets the native field rate, in place of 59.94, for benchmarking.
 - **Delfino Plaza, 2026-09-25** (the scripted plaza run, `SMS_GX_STATS=30`, the 810-batch window):
 
   | | before | after |
@@ -395,7 +391,8 @@ Measured headless on the 32-bit Linux build (Mesa llvmpipe software GL), 2026-09
 - **30, 60 and 120 frames per second** (`SMS_FRAME_RATE`, patches `framerate-*`): 60 is the port default, 30 is native, and 120 is optional.
   `port_active_frame_rate` is the gameplay rate while `TMarDirector` or the episode select (`TSelectDir`, `framerate-46`) runs, and 30 for the boot logos (`TGCLogoDir`), movies (`TMovieDirector`) and the debug stage select (`TMenuDirector`); the title, file select and options are stage 15 under `TMarDirector`.
   `SMSGetVSyncTimesPerSec` reports that rate, so animations and fades keep their real-time duration.
-  The VI timer runs at 59.94 Hz for 30/60 configurations and 119.88 Hz for 120; the display waits two/one retraces at 30/60 and four/one for menus/gameplay with 120 configured.
+  The retrace counter counts 119.88 Hz steps at every rate, so a frame is four, two or one of them at 30, 60 and 120; the VI timer fires once per native field (two steps), and on every step only while gameplay runs at 120 (`platform/vi`).
+  The rate can change in the middle of a stage (`ApplicationOptionsFrame`, patch `live-options-01`). `J3DFrameCtrl::setRate` takes a rate per displayed frame and follows the change; an animation stepped in `CUE_MOVE` or `control()`, on movement ticks, is set with `setTickRate` and does not. A length in frames that is kept beyond the moment needs the same care (`TNpcInbetween::followFrameRate`).
   This clock is independent of monitor refresh rate.
   Frames keep to a fixed schedule of retraces (`framerate-37`, `port_vi_frame_wait`): retail waits for one more retrace after a frame that ends past its own, which halves the game's speed wherever the host's present waits for the display (vsync, macOS, the Steam Deck's compositor), so a late frame starts the next at once instead, and one a whole frame behind is not presented (but one is at least every 0.05 s) when that lets the game keep time, i.e. presenting is slow (2 ms or more on average, `sms_gx`) and the frames' other work fits in their time, so a host too slow for the frame rate still shows every frame; a frame more than 0.1 s late starts a new schedule, and the deterministic clock keeps retail's wait.
   `SMS_PRESENT_HZ=<rate>` makes each swap wait for a display at that rate, to try this without such a display.

@@ -103,18 +103,18 @@ void LanMenu::together(int role)
 	if (role == MPG_ROLE_HOST) {
 		const int players = __builtin_popcount(mp_players());
 		add(kStop, "Stop Hosting", std::to_string(players) + " of " + std::to_string(mp_max_players()),
-		    "Players on your network find this game here. Stopping sends them to their title.");
+		    "Players on the local network find this game here. Stopping sends them to their title.");
 	} else if (mp_link() == MP_LINK_CONNECTING) {
-		add(kStop, "Stop Connecting", "", "Asking the host to let you in.");
+		add(kStop, "Stop Connecting", "", "Asking the host to join.");
 	} else {
-		add(kLeave, "Leave the Game", shown(host), "Back to the title. Your own save is as you left it.");
+		add(kLeave, "Leave the Game", shown(host), "Back to the title. The save on this machine is unchanged.");
 	}
 }
 
 void LanMenu::alone()
 {
 	const uint32_t now = mp_clock_ms();
-	add(kHost, "Host a Game", "", "The level starts again, and players on your network can join you in it.");
+	add(kHost, "Host a Game", "", "The level starts again, and players on the local network can join it.");
 	std::string error;
 	MpConfig own;
 	if (!sessionConfig(&own, MP_ROLE_CLIENT, "-")) {
@@ -130,7 +130,7 @@ void LanMenu::alone()
 	}
 	if (browser_.games().empty()) {
 		add(kLooking, browser_.settled(now) ? "No Games Yet" : "Looking for Games", "",
-		    "Games hosted on your network show up here by themselves.");
+		    "Games hosted on the local network show up here by themselves.");
 	}
 }
 
@@ -154,14 +154,14 @@ void LanMenu::addGame(const FoundGame& g, const MpConfig& own)
 	const std::string players = std::to_string(g.players) + " of " + std::to_string(g.maxPlayers) + " players";
 	std::string refused;
 	if (mp_join_refusal(&host, g.minApi, g.protocol, own.build, own.version, own.launcher, own.api, why, sizeof why)) {
-		refused = "Another version of the game. You both need the same one.";
+		refused = "Another version of the game. Both sides need the same one.";
 	} else if (g.players >= g.maxPlayers) {
 		refused = "Full, with " + players + ".";
 	} else if (!g.open) {
 		refused = "The host is not in a level yet.";
 	}
 	const unsigned id = g.hostId ? g.hostId : static_cast<unsigned>(std::hash<std::string>{}(g.address.text()));
-	add(id | kGame, name, where, refused.empty() ? players + ". You go to their level, and your own save stays as it is." : refused);
+	add(id | kGame, name, where, refused.empty() ? players + ". Play starts in the host's level. The save on this machine is unchanged." : refused);
 	rows_.back().address = g.address.text();
 	rows_.back().refused = refused;
 }
@@ -183,7 +183,7 @@ bool LanMenu::pick(int index, std::string& note)
 	}
 	MpConfig cfg{};
 	if (row.shown.id == kLeave) {
-		mpg_leave("You left the game.");
+		mpg_leave("Left the game.");
 		return true;
 	}
 	if (row.shown.id == kStop) {

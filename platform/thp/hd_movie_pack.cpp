@@ -30,7 +30,8 @@ bool complete_pack(const std::string& directory)
 
 // A pack named in SMS_HD_CUTSCENES plays whether or not HD textures are on, so
 // the launcher can offer HD cutscenes without HD textures. Only the pack found
-// in mods/ by itself follows HD textures: SMS_TEXTURE_PACKS=0 leaves it out.
+// in mods/ by itself follows HD Textures as it is set when a movie starts.
+extern "C" int GXPC_TexturePacksOn(void) __attribute__((weak));
 extern "C" const char* port_hd_cutscene_directory(void)
 {
     const char* configured = std::getenv("SMS_HD_CUTSCENES");
@@ -40,8 +41,7 @@ extern "C" const char* port_hd_cutscene_directory(void)
         if (std::string(configured) != "0" && complete_pack(configured))
             selected = configured;
     } else {
-        const char* textures = std::getenv("SMS_TEXTURE_PACKS");
-        if (textures && std::string(textures) == "0")
+        if (GXPC_TexturePacksOn && !GXPC_TexturePacksOn())
             return nullptr;
         for (const std::string& root : port_paths::assetRoots())
             if (complete_pack(root + "mods/hd-cutscenes")) {

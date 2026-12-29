@@ -126,8 +126,9 @@ void list()
 		         g_list[g_selected].name.c_str());
 }
 
-// The settings menu's option (Gameplay page). The change counts from the next
-// area, as frame rate's does; CHARACTER_NEXT switches at once.
+bool g_chosen; // the option changed since the game last asked (port_character_take_choice)
+
+// The settings menu's option (Gameplay page): the game puts the character in place as play resumes.
 int option_available() { return port_character_available() && port_character_count() > 1 && port_character_switching(); }
 int option_count() { return port_character_count(); }
 const char* option_name(int i) { return port_character_name(i); }
@@ -136,13 +137,14 @@ int option_set(int i)
 {
 	if (i < 0 || i >= port_character_count())
 		return 0;
+	g_chosen = g_chosen || i != g_selected;
 	port_character_select(i);
 	return 1;
 }
 
 const PortSetting kSettings[] = {
 	{ "character", PORT_SETTINGS_PAGE_GAMEPLAY, 90, "Character",
-	  "Who you play as, from the next area. F4 switches at once. Single player only.", 1, option_available,
+	  "The character in Mario's place. F4 switches too. Single player only.", option_available,
 	  option_count, option_name, option_get, option_set },
 };
 
@@ -159,6 +161,13 @@ int port_character_take_press(void)
 		return 0;
 	taken = port_character_presses;
 	return 1;
+}
+
+int port_character_take_choice(void)
+{
+	const bool chosen = g_chosen;
+	g_chosen          = false;
+	return chosen;
 }
 
 int port_character_count(void)

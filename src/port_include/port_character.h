@@ -37,6 +37,8 @@ extern int port_character_presses;
 // taken stays here, out of game memory, so loading a save state (which puts
 // game memory back) never turns an old press into a new one.
 int port_character_take_press(void);
+// Whether the settings menu chose another character since the last call.
+int port_character_take_choice(void);
 
 // Voices (platform/misc/port_character_voice.cpp): WAV files in the pack's
 // voice folder, named after Mario's voice cues, in place of his voice

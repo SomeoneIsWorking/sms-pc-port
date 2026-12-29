@@ -56,12 +56,12 @@ int collisionGet() { return mpg_collision_setting() ? 1 : 0; }
 int collisionSet(int v) { return mpg_set_collision_setting(v != 0); }
 
 const PortSetting kSettings[] = {
-	{"mpName", PORT_SETTINGS_PAGE_MULTIPLAYER, 10, "Your Name", "What the other players know you by.", 0, notPlaying,
+	{"mpName", PORT_SETTINGS_PAGE_MULTIPLAYER, 10, "Player Name", "The name the other players see.", notPlaying,
 	 nameCount, nameOf, nameGet, nameSet},
-	{"mpMaxPlayers", PORT_SETTINGS_PAGE_MULTIPLAYER, 20, "Most Players", "Hosting: how many can play, you included.", 0,
+	{"mpMaxPlayers", PORT_SETTINGS_PAGE_MULTIPLAYER, 20, "Most Players", "Hosting: how many can play, the host included.",
 	 notPlaying, mostCount, mostName, mostGet, mostSet},
 	{"mpCollision", PORT_SETTINGS_PAGE_MULTIPLAYER, 30, "Player Collision",
-	 "Hosting: players bump into each other and bounce off heads, in every game.", 0, notJoined, offOnCount, offOnName,
+	 "Hosting: players bump into each other and bounce off heads, in every game.", notJoined, offOnCount, offOnName,
 	 collisionGet, collisionSet},
 };
 

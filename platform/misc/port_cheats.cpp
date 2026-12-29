@@ -58,7 +58,7 @@ template <int I> struct Access {
 };
 
 template <int I> constexpr PortSetting cheat(const char* id, const char* name, const char* hint) {
-    return {id, PORT_SETTINGS_PAGE_CHEATS, I, name, hint, 0, available, Access<I>::count, Access<I>::name, Access<I>::get, Access<I>::set};
+    return {id, PORT_SETTINGS_PAGE_CHEATS, I, name, hint, available, Access<I>::count, Access<I>::name, Access<I>::get, Access<I>::set};
 }
 
 const PortSetting kSettings[] = {

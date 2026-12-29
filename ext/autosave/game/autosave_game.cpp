@@ -234,7 +234,7 @@ int autoSaveSet(int v)
 
 const PortSetting kSettings[] = {
 	{"autoSave", PORT_SETTINGS_PAGE_GAMEPLAY, 22, "Auto Save",
-	 "Saves by itself where the game would ask to save, and the game goes on.", 0, nullptr, offOnCount,
+	 "Saves by itself where the game would ask to save, and the game goes on.", nullptr, offOnCount,
 	 offOnName, autoSaveGet, autoSaveSet},
 };
 

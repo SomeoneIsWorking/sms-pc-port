@@ -5,7 +5,6 @@
 int port_frame_rate = 60;
 int port_active_frame_rate = 30;
 int port_high_fps_active = 0;
-int port_vi_multiplier = 1;
 unsigned int port_select_frame = 0;
 
 int main()
@@ -19,7 +18,6 @@ int main()
     for (unsigned r = 0; r < 3; ++r) {
         port_frame_rate = port_parse_frame_rate(values[r]);
         assert(port_frame_rate == rates[r]);
-        port_vi_multiplier = rates[r] == 120 ? 2 : 1; // as port_init latches it at start
         port_active_frame_rate = rates[r];
         port_high_fps_active = rates[r] > 30;
         unsigned ticks = 0, native_counts = 0;
@@ -55,6 +53,15 @@ int main()
             for (int frame = 0; frame < rates[r]; ++frame)
                 advance += port_native_animation_rate(custom_rates[i]);
             assert(fabsf(advance - custom_rates[i] * 30) < 0.0001f);
+        }
+        // An animation chosen at one rate keeps its speed when the option
+        // changes the rate; one stepped on movement ticks keeps its step.
+        for (unsigned from = 0; from < 3; ++from) {
+            float per_frame = 0.6f * 30 / rates[from], advance = 0;
+            for (int frame = 0; frame < rates[r]; ++frame)
+                advance += port_rate_now(per_frame, rates[from]);
+            assert(fabsf(advance - 18) < 0.0001f);
+            assert(port_rate_now(0.5f, 0) == 0.5f);
         }
         // Menus and movies retain 30 fps under any gameplay configuration.
         int retraces_per_second = 60 * port_vi_retrace_multiplier();
