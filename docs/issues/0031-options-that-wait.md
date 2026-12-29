@@ -10,7 +10,7 @@ updated: 2026-12-30
 ---
 
 The user wants every option to take effect while the game runs, with no note about a restart (2026-12-29, Fedora desktop).
-For the release after 1.1.0.
+Released in 1.2.0.
 
 Causes and fixes (patches `live-options-01` to `03`):
 
