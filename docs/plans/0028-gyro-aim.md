@@ -27,3 +27,6 @@ and movement stay as they are while the player is not aiming.
 - 2026-12-29: written, not built and not on `main` yet: the sensors, the four options on the Camera page, the hooks in the close-up view, the
   coaster, the stance and the run while spraying, and `sms_gyro_aim_test`. Open: building it, running the test, one look
   in the game, the feel on the Ally.
+- 2026-12-29 (Fedora desktop): the user expects to play multiplayer over LAN rather than in split screen. By the code,
+  each game's own controller aims that game's own player there; not tried in a LAN game yet. The split-screen limit
+  (`docs/caveats.md`) can wait.
