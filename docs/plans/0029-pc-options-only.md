@@ -1,7 +1,7 @@
 ---
 id: 0029
 title: Auto resolution by default, and only options a PC game has
-status: planned
+status: in-progress
 created: 2026-12-29
 ---
 
@@ -18,3 +18,8 @@ Asked for by the user on 2026-12-29 (Fedora desktop), for the next release.
 ## Progress
 
 - 2026-12-29: recorded.
+- 2026-12-29: written, not built and not on `main` yet. Auto is the start value, and a graphics preset no longer sets the resolution. Out of the
+  menu, still in `settings.txt`: aspect ratio, colour correction, TV and display gamma, HDR contrast, saturation and
+  highlights, HD texture loading, shader warm-up, precise frame timing, prompt controller, soft trigger depth, memory
+  card prompts, instant saves. The performance overlay shows only with `developer_tools`, as before. The list is the
+  agent's; the user has not seen it.

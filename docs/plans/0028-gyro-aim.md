@@ -24,3 +24,6 @@ and movement stay as they are while the player is not aiming.
 ## Progress
 
 - 2026-12-29: recorded.
+- 2026-12-29: written, not built and not on `main` yet: the sensors, the four options on the Camera page, the hooks in the close-up view, the
+  coaster, the stance and the run while spraying, and `sms_gyro_aim_test`. Open: building it, running the test, one look
+  in the game, the feel on the Ally.
