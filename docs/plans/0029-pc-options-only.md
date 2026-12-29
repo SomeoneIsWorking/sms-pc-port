@@ -25,3 +25,5 @@ Asked for by the user on 2026-12-29 (Fedora desktop), for the next release.
   agent's; the user has not seen it.
 - 2026-12-29: built; `sms_port_settings_test` passes, and a game with no resolution set starts on Auto (1280x800 on
   screen, scale 1.67).
+- 2026-12-29: released in 1.1.0. OPTIONS looked at in the Linux package: Resolution shows Auto and the pages hold the
+  shorter lists. Open: the user's word on what was taken out.

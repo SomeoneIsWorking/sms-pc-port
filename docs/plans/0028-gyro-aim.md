@@ -33,3 +33,4 @@ and movement stay as they are while the player is not aiming.
 - 2026-12-29: built; `sms_gyro_aim_test` passes. Looked at in Bianco Hills on a hidden screen with motion events fed to
   SDL: the close-up view, the stance and the run while spraying turn and tilt the way the pad does, and an idle Mario
   and camera stay put. Not looked at: the coaster, Yoshi, "Always", a real pad's sensors, LAN. Open: the feel on the Ally.
+- 2026-12-29: released in 1.1.0 and installed on the Ally. The user judges the feel there.
