@@ -9,7 +9,7 @@ cutscenes skippable.
 
 ## Current focus
 
-Plan 0024: the fork released as its own version.
+Plan 0028: gyro aim.
 
 ## Capability inventory
 
@@ -34,3 +34,5 @@ Plan 0024: the fork released as its own version.
 | S017 | The HUD sits at the screen's sides in widescreen | verified: the default (`widescreen_hud = edges`) | plan 0025 | G001 |
 | S018 | Online play holds up whatever another player's game sends | verified: `mp_net_test`, `mp_flags_test` | issue 0027 | G001 |
 | S019 | Games on the local network are found by themselves | verified: hosted from the menu, found, joined and played by a second copy, on one computer; not tried between two | plan 0026 | G001 |
+| S020 | Turning the pad aims the water | missing | plan 0028 | G001 |
+| S021 | Resolution is Auto by default, and OPTIONS has only a PC game's options | missing | plan 0029 | G001 |

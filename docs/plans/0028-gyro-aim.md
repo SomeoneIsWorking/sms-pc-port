@@ -1,0 +1,26 @@
+---
+id: 0028
+title: Gyro aim
+status: in-progress
+created: 2026-12-29
+---
+
+# Gyro aim
+
+Asked for by the user on 2026-12-29 (Fedora desktop), passed on by the coordinator; to be played on the ROG Ally.
+
+## Request
+
+Turning the pad aims the water, in every mode in which the game lets the player steer it: the first-person look, standing
+still with full spray, and running while spraying as far as the game's own aim goes there. It adds to the stick. Camera
+and movement stay as they are while the player is not aiming.
+
+- Options: on or off, speed, invert up/down, and when it works (while aiming, or always), among the port's other options.
+  The defaults feel right untouched.
+- Pads: the ROG Ally's own (through openSU, keeping the Xbox pictures), DualSense, Switch Pro, by SDL's sensor events.
+- No drift at rest; the same aim speed at any frame rate, 30 or 60.
+- Tested by a program that feeds sensor events through the shipping code, then one look in the game. The user judges the feel.
+
+## Progress
+
+- 2026-12-29: recorded.
