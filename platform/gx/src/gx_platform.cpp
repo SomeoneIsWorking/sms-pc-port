@@ -1538,10 +1538,7 @@ static void noteInputDevice(const SDL_Event& ev) {
 
 #ifdef SMS_GX_HAVE_SDL2
 namespace {
-// Text typed by test input (GXPC_InjectTextInput), dispatched at the next pump.
-std::vector<std::string> s_injectedText;
-
-// One event, from SDL's queue or injected: the port's menus first, then the pad layer.
+// One event from SDL's queue: the port's menus first, then the pad layer.
 void dispatchEvent(SDL_Event& ev) {
     nintendoLetters(ev);
     if (!menuVisible()) noteInputDevice(ev);
@@ -1689,26 +1686,7 @@ void sms_gx_pump_events(void) {
     }
     SDL_Event ev;
     while (SDL_PeepEvents(&ev, 1, SDL_GETEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT) > 0) dispatchEvent(ev);
-    std::vector<std::string> typed;
-    typed.swap(s_injectedText);
-    for (const std::string& text : typed) {
-        SDL_Event tev = {};
-        tev.text.type = SDL_TEXTINPUT;
-        tev.text.timestamp = SDL_GetTicks();
-        snprintf(tev.text.text, sizeof tev.text.text, "%s", text.c_str());
-        dispatchEvent(tev);
-    }
     warpMenuTick();
-#endif
-}
-
-// SDL2 can push text events, but sdl2-compat cannot (it drops them on the way to SDL3), so test
-// typing comes in here and goes through the same dispatch as SDL's events. Up to 31 bytes each.
-extern "C" void GXPC_InjectTextInput(const char* utf8) {
-#ifdef SMS_GX_HAVE_SDL2
-    s_injectedText.emplace_back(utf8);
-#else
-    (void)utf8;
 #endif
 }
 

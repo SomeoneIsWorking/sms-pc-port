@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Multiplayer screenshots: one hosting game, headless and scripted into
+"""Multiplayer screenshots: one hosting game, headless and started in
 Delfino Plaza, with test bots (mp_bot) as the other players, and captures
 of the host's screen converted to PNG.
 
 usage: ext/multiplayer/tools/mp_shots.py --disc GMSE01.iso [--bots 3]
            [--shots 3800,4400,...] [--out DIR] [--build build/linux-64]
-           [--autopress SPEC] [--warp 1,0,1] [--seconds 300] [--client]
+           [--warp 1,0,1] [--seconds 300] [--client]
 
 --client also runs a second game that joins (instead of the first bot), and
 captures its screen too (its captures go to OUT/client).
@@ -15,7 +15,6 @@ import argparse, os, random, shutil, signal, subprocess, sys, tempfile, threadin
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-PLAZA_AP = 'START@1400,STICK_LEFT@2000,A@2400,STICK_LEFT@3100,A@3250,A@3450,A@3800,STICK_UP@4400+60,B@4800'
 
 
 WINDOW = False
@@ -106,13 +105,11 @@ def main():
     ap.add_argument('--build', default=os.path.join(ROOT, 'build', 'linux-64'))
     ap.add_argument('--bots', type=int, default=3)
     ap.add_argument('--shots', default='3800,4300,4500,4700,4900,5200')
-    ap.add_argument('--autopress', default=PLAZA_AP)
     ap.add_argument('--warp', default='1,0,1')
     ap.add_argument('--seconds', type=float, default=300)
     ap.add_argument('--out', default=os.path.join(ROOT, 'build', 'multiplayer-shots'))
     ap.add_argument('--client', action='store_true')
     ap.add_argument('--client-shots', default=None)
-    ap.add_argument('--client-autopress', default=None)
     ap.add_argument('--turn', action='store_true', help='bots face the camera')
     ap.add_argument('--test', default=None, help='SMS_MULTIPLAYER_TEST for the host (take@N:K;kill@N:K;die@N:L;warp@N:area,episode)')
     ap.add_argument('--client-test', default=None, help='SMS_MULTIPLAYER_TEST for the client')
@@ -163,7 +160,7 @@ def main():
         os.makedirs(host_save)
         env = game_env(host_save, raw, args.shots, {
             'SMS_MULTIPLAYER': 'host', 'SMS_MULTIPLAYER_PORT': port, 'SMS_MULTIPLAYER_NAME': 'Host',
-            'SMS_WARP': args.warp, 'SMS_AUTOPRESS': args.autopress, 'SMS_VI_DETERMINISTIC': '0' if args.realtime else '1',
+            'SMS_WARP': args.warp, 'SMS_WARP_DIRECT': '1', 'SMS_VI_DETERMINISTIC': '0' if args.realtime else '1',
             'SMS_MULTIPLAYER_DEBUG': '1', **({'SMS_MULTIPLAYER_TEST': args.test} if args.test else {})})
         env.update(dict(kv.split('=', 1) for kv in args.host_env))
         host_log = open(os.path.join(work, 'host.log'), 'w')
@@ -189,7 +186,6 @@ def main():
             cenv = game_env(csave, craw, args.client_shots or args.shots, {
                 'SMS_MULTIPLAYER': 'join', 'SMS_MULTIPLAYER_ADDRESS': '127.0.0.1:' + port,
                 'SMS_MULTIPLAYER_NAME': 'Client', 'SMS_VI_DETERMINISTIC': '0' if args.realtime else '1', 'SMS_MULTIPLAYER_DEBUG': '1',
-                **({'SMS_AUTOPRESS': args.client_autopress} if args.client_autopress else {}),
                 **({'SMS_MULTIPLAYER_TEST': args.client_test} if args.client_test else {})})
             cenv.update(dict(kv.split('=', 1) for kv in args.client_env))
             client_log = open(os.path.join(work, 'client.log'), 'w')

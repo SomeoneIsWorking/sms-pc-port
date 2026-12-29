@@ -159,17 +159,5 @@ renamed.
 ## Testing
 
 `platform/savestate/tests` checks the file format and the compression (`make -C platform/savestate/tests
-run`), and `tools/tests/test_savestate_ranges.py` the link map reading. Run the game headless with scripted input to check a save and a load in place. `SMS_SHOTS` captures
-fields to compare, and the game draws the state menu, so they include it; `SMS_WINDOW_SHOTS` captures the
-window with the port's messages too.
-
-```sh
-SMS_SAVE_DIR=$(mktemp -d)/card-a SMS_SETTINGS=/dev/null SMS_TEXTURE_PACKS=0 SMS_HEADLESS=1 SMS_AUDIO=0 \
-SMS_SKIP_MOVIES=1 SMS_VI_DETERMINISTIC=1 SMS_FRAME_RATE=60 SMS_WARP=2,7,1 \
-SMS_AUTOPRESS='START@1400,STICK_LEFT@2000,A@2400,STICK_LEFT@3100,A@3250,A@3450,A@3800,SAVE_STATE@5200,STICK_LEFT@5300+300,LOAD_STATE@5800' \
-SMS_SHOTS=5190,5790,5900 build/linux-64/sms /path/to/GMSE01.iso
-```
-
-Field 5900 shows Mario back where he was at 5190. `SMS_MEM_MB=80` makes the same run load the portable
-way, since the memory is another size. With `SMS_AUDIO_WAV`, the audio after the load matches the audio
-after the save.
+run`), and `tools/tests/test_savestate_ranges.py` the link map reading.
+`SMS_LOAD_STATE=path` with `SMS_WARP` and `SMS_WARP_DIRECT=1` loads a state in a hidden or headless run.

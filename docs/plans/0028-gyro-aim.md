@@ -34,3 +34,5 @@ and movement stay as they are while the player is not aiming.
   SDL: the close-up view, the stance and the run while spraying turn and tilt the way the pad does, and an idle Mario
   and camera stay put. Not looked at: the coaster, Yoshi, "Always", a real pad's sensors, LAN. Open: the feel on the Ally.
 - 2026-12-29: released in 1.1.0 and installed on the Ally. The user judges the feel there.
+- 2026-12-30: `sms_gyro_aim_test` checks the arithmetic of `pad::GyroAim` alone; nothing feeds pretend sensor events or
+  presses any more, by the user's rule that no test simulates input. A real pad is for the user to see.

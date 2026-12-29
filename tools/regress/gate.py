@@ -1,12 +1,12 @@
-# gdb script for tools/regress/regress.py's fps60/fps120 plaza gate checks.
+# The plaza gate takes Mario after the same time at any frame rate.
 #
-# Run under gdb on a plaza load at scenario 5 (SMS_WARP=1,5,0): once the gate
+# Run under gdb with SMS_WARP=1,5,0 SMS_WARP_DIRECT=1: once the gate
 # (TModelGate "Gate") is loaded, it sets the flag that lets it open, and after
 # 600 of the gate's perform calls puts Mario next to it. When the gate's wind
 # comes out it puts Mario in the gate's capture point and makes him jump, and
 # reports when TMario::warpIn starts and the setNextStage that follows, then
 # kills the game. Frames are counted in TMarDirector::direct calls from the
-# moment Mario is placed. regress.py reads the lines starting with "gate:".
+# moment Mario is placed: 100 at SMS_FRAME_RATE=60.
 import gdb
 
 state = {'gate': None, 'hits': 0, 'tele': False, 'jump': 0, 'frames': 0}

@@ -1784,75 +1784,6 @@ struct DropHit {
 	CPolarSubCamera* cam;
 } s_dropHit;
 
-// A test's player 2 input (SMS_COOP_TEST_PAD=stick x:y@frame+frames,...;
-// "a@frame+frames" presses A; frames since they joined): what controller 2 reads.
-struct TestPress {
-	int x, y;
-	u16 buttons;
-	int at, until;
-};
-TestPress s_test[32];
-int s_testCount = -1;
-TestPress s_test1[16]; // controller 1's (SMS_COOP_TEST_PAD1)
-int s_test1Count;
-
-// a test's presses: b@at+frames, x:y@at+frames (the stick), frames after joining
-int parseTestPad(const char* e, TestPress* out, int most)
-{
-	int count = 0;
-	char buf[512];
-	snprintf(buf, sizeof buf, "%s", e ? e : "");
-	for (char* tok = strtok(buf, ","); tok && count < most; tok = strtok(nullptr, ",")) {
-		TestPress p = { 0, 0, 0, 0, 0 };
-		int len     = 8;
-		if (strchr("abrxyzl", tok[0]) && tok[1] == '@') {
-			p.buttons = tok[0] == 'a' ? PAD_BUTTON_A : tok[0] == 'b' ? PAD_BUTTON_B : tok[0] == 'x' ? PAD_BUTTON_X
-			          : tok[0] == 'y' ? PAD_BUTTON_Y : tok[0] == 'z' ? PAD_TRIGGER_Z : tok[0] == 'l' ? PAD_TRIGGER_L
-			                                                                         : PAD_TRIGGER_R;
-			if (sscanf(tok + 1, "@%d+%d", &p.at, &len) < 1)
-				continue;
-		} else if (sscanf(tok, "%d:%d@%d+%d", &p.x, &p.y, &p.at, &len) < 3) {
-			continue;
-		}
-		p.until      = p.at + len;
-		out[count++] = p;
-	}
-	return count;
-}
-
-void playTestPad(const TestPress* list, int count, PADStatus& s)
-{
-	for (int i = 0; i < count; i++)
-		if (s_frame - s_testJoinFrame >= list[i].at && s_frame - s_testJoinFrame < list[i].until) {
-			if (list[i].buttons)
-				s.button |= list[i].buttons;
-			else
-				s.stickX = (s8)list[i].x, s.stickY = (s8)list[i].y;
-			if (list[i].buttons & PAD_TRIGGER_R)
-				s.triggerRight = 255;
-			if (list[i].buttons & PAD_TRIGGER_L)
-				s.triggerLeft = 255;
-		}
-}
-
-void padRead(void* statusv)
-{
-	if (!s_wanted || !port_coop_player2())
-		return;
-	PADStatus* status = (PADStatus*)statusv;
-	if (s_testCount < 0) {
-		s_testCount  = parseTestPad(getenv("SMS_COOP_TEST_PAD"), s_test, 32);
-		s_test1Count = parseTestPad(getenv("SMS_COOP_TEST_PAD1"), s_test1, 16);
-	}
-	PADStatus& s = status[1];
-	if (s_testCount) {
-		s.err = PAD_ERR_NONE;
-		playTestPad(s_test, s_testCount, s);
-	}
-	if (s_test1Count && s_testJoined)
-		playTestPad(s_test1, s_test1Count, status[0]);
-}
-
 int allowSaveStates() { return !s_active; }
 const char* saveStatesOffReason() { return "Save states are off while two play"; }
 
@@ -2243,7 +2174,6 @@ struct Register {
 		s_extension.frame               = frame;
 		s_extension.afterMovement       = afterMovement;
 		s_extension.stageSetup          = stageSetup;
-		s_extension.padRead             = padRead;
 		s_extension.objectMove          = objectMove;
 		s_extension.allowSaveStates     = allowSaveStates;
 		s_extension.saveStatesOffReason = saveStatesOffReason;

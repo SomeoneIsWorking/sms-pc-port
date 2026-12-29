@@ -46,7 +46,7 @@ Scripted runs with the deterministic clock, captures compared pixel by pixel (`t
 - A save state saved by one run loads exactly (not the portable way) in another, and the frame after the load matches the frame after loading in place.
 - The x86_64 build's captures are unchanged by this work (title to field 20,000 and the plaza, compared with captures from before it).
 
-Frame rate (`tools/vulkan/bench.py --exe`, the plaza tour in a 1280x960 window, vsync off):
+Frame rate (the plaza tour in a 1280x960 window, vsync off):
 
 | | OpenGL | Vulkan |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Besides that, Apple's arm64 calling convention differs from x86-64's in two ways
 
 The mods' loader also showed a bug in the pass: a `getelementptr` on a pointer made from an integer was rebased from the low 32 bits of its result whatever that result was. A small struct returned in registers comes back as integers, so the node `unordered_map::operator[]` returned (`sms_mod_export`, platform/mods/modhooks.cpp) was a heap address moved into the game's window. Only results in or just past a game half are rebased now (`tools/gameptr/test.sh` checks a heap address); the plain arm64 build's captures of the title and the plaza are identical before and after.
 
-Compared with the x86_64 build (Apple M4, macOS 15.7, `tools/regress/regress.py --window --ecl32 build/macos-64-eclipse --ecl64 build/macos-arm64-eclipse ecl-firstboot ecl-tutorial ecl-petey ecl-zhine`, arm64 built with SMS Launcher's toolset, LLVM 21):
+Compared with the x86_64 build (Apple M4, macOS 15.7, the scripted Eclipse runs of the time, arm64 built with SMS Launcher's toolset, LLVM 21):
 
 - Every capture of all four runs identical, and the memory card `ecl-firstboot` saves (BetterSunshineEngine's first-boot settings) the same.
 - `ecl-tutorial` and `ecl-petey` are not deterministic in a window on macOS: two x86_64 runs can differ in five of the Tutorial's nine captures, and in Petey's from field 6600 (the camera a little further out). Earlier arm64 runs (built with Homebrew's LLVM 22) differed from an x86_64 run only in those captures, and no more than two x86_64 runs differ from each other; `ecl-firstboot` and `ecl-zhine` were identical every time.

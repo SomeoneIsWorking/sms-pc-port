@@ -2068,25 +2068,6 @@ bool talkable(TLiveActor* a)
 	return false;
 }
 
-bool MpMirrorTestNearNpc()
-{
-	TMario* me = gpMarioOriginal;
-	static int said = -1;
-	for (int k = 0; me && k < s_count; k++)
-		if (s_mirrors[k].actor && s_mirrors[k].kind->match == isNpc && talkable(s_mirrors[k].actor)) {
-			if (said != k) {
-				said = k;
-				fprintf(stderr, "[multiplayer] test: standing before NPC %d.%d\n", s_mirrors[k].manager, s_mirrors[k].index);
-			}
-			const JGeometry::TVec3<f32>& n = s_mirrors[k].actor->mPosition;
-			const f32 yaw = s_mirrors[k].actor->mRotation.y * (3.14159265f / 180.0f);
-			me->mPosition.set(n.x + sinf(yaw) * 90.0f, n.y, n.z + cosf(yaw) * 90.0f);
-			me->mFaceAngle.y = (s16)(atan2f(n.x - me->mPosition.x, n.z - me->mPosition.z) * (32768.0f / 3.14159265f));
-			return gpMarDirector && gpMarDirector->isTalkModeNow();
-		}
-	return false;
-}
-
 // Test aid: this game's Mario against the big watermelon, rolling it along
 // (as bumping it does) for `frames` ticks.
 bool MpMirrorTestSandBlock()

@@ -57,8 +57,8 @@ typedef struct PortExtension {
 	// Yoshi and the shadow are drawn as ever.
 	int (*hidePlayerModel)(void* mario);
 	// The controllers were just read (PADRead): `status` is the PADStatus[4]
-	// the game is about to see, which the hook may change (scripted input,
-	// input mods). Called from the game thread, before the game reads them.
+	// the game is about to see, which the hook may change (input mods).
+	// Called from the game thread, before the game reads them.
 	void (*padRead)(void* status);
 	// A camera cutscene was asked for (TMarDirector::fireStartDemoCamera):
 	// its camera's name, the point it centres on (or null), its arguments,

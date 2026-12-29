@@ -101,15 +101,6 @@ int main(int argc, char** argv) {
             SDL_GetWindowPosition(window, &x, &y);
             expect(x == display.x && y == display.y, "fullscreen starts at the display origin");
             std::printf("Fullscreen smoke: %dx%d at %d,%d\n", w, h, x, y);
-            // Use the game's own toggle so Windows restores the normal window
-            // rather than asking SDL to leave a fullscreen state it never entered.
-            SDL_Event toggle = {};
-            toggle.type = SDL_KEYDOWN;
-            toggle.key.keysym.scancode = SDL_SCANCODE_F11;
-            expect(SDL_PushEvent(&toggle) == 1, "fullscreen toggle queued");
-            sms_gx_pump_events();
-            expect(waitForSize([&](int width, int height) { return width <= desktop.w * 0.8 && height <= desktop.h * 0.8; }),
-                   "leaving fullscreen restores the fitted window size");
         } else {
             expect(!(flags & SDL_WINDOW_FULLSCREEN), "fullscreen is off when not requested");
         }

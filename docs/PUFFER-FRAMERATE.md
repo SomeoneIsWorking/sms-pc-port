@@ -43,18 +43,8 @@ Fire Chain Chomps and water striders already exclude themselves explicitly.
 Other boss hitboxes reviewed restrict their interactions to Mario or specific map objects.
 Some projectile handlers can explode on another projectile of the same type; the absence of a Puffer-like auxiliary forwarding hitbox matters there.
 
-`tools/regress/self_damage.py` is a reusable runtime diagnostic for this class of bug:
-
-```sh
-python3 tools/regress/self_damage.py --disc /path/to/GMSE01/files
-python3 tools/regress/self_damage.py --disc /path/to/GMSE01/files --fixture popo --arch 32,64 --fps 120
-```
-
-It discovers source-defined message receivers and collision handlers, attaches to their out-of-line entries, and stops with a backtrace on self-directed damage-like messages.
-It also counts self-target collision requests, which may be harmless when a handler rejects them.
-Each log lists unavailable symbols, observed functions, call counts and the gameplay duration.
-The default samples Bianco Hills episode 5 and episode 1 of Ricco Harbor, Gelato Beach, Pinna Park, Sirena Beach and Noki Bay for eight gameplay seconds each at 30 and 120 fps in the 64-bit build.
-Use `--arch 32,64`, `--seconds`, and `--scenes 'stage,episode;stage,episode'` to expand the samples.
+A gdb detector for this class of bug, `self_damage.py`, attached to every message receiver and collision handler and stopped on self-directed damage.
+It walked and jumped by scripted presses and was removed for that on 2026-12-30 (last in `69609a7`). What it showed:
 
 The detector caught the original self-directed trample in the pre-fix executable.
 The fixed Puffer fixture passed with the detector active in both word sizes at 120 fps.
@@ -62,5 +52,5 @@ All twelve default stage/rate samples completed without a self-damage report.
 Five samples generated 2,115 observed calls across Puffer and Cataquack collision handlers and the small-enemy message receiver.
 The other seven samples generated no observed calls and provide no combat coverage.
 Short stage samples are an observation of the contacts that occur, not a full boss or enemy coverage test.
-Inlined calls are outside the detector's coverage, and some starting locations generate no combat contacts.
+Inlined calls were outside the detector's coverage, and some starting locations generated no combat contacts.
 This diagnostic addresses self-collision and self-damage; timing, movement and animation regressions still need their own behavior checks.

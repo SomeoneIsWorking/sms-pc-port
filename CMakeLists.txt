@@ -559,14 +559,10 @@ if(SMS_GX_BUILD_TESTS AND NOT WIN32)
   set_target_properties(sms_button_words_test PROPERTIES CXX_STANDARD 11)
   target_compile_options(sms_button_words_test PRIVATE -Wall -Wextra)
   add_test(NAME sms_button_words_test COMMAND sms_button_words_test)
-  # Gyro aim, from SDL's sensor events to the angle the game takes (platform/pad/tests/gyro_aim_test.cpp).
-  add_executable(sms_gyro_aim_test platform/pad/tests/gyro_aim_test.cpp platform/pad/pad.cpp platform/pad/gyro_aim.cpp)
-  target_include_directories(sms_gyro_aim_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/platform
-    ${CMAKE_CURRENT_SOURCE_DIR}/platform/pad ${CMAKE_CURRENT_SOURCE_DIR}/platform/paths
-    ${SMS_PORT_SRC} ${SMS_PORT_SRC}/port_include ${SMS_DECOMP_INCLUDE_DIRS})
-  target_compile_definitions(sms_gyro_aim_test PRIVATE ${SMS_COMMON_DEFS})
-  set_target_properties(sms_gyro_aim_test PROPERTIES CXX_STANDARD 11 CXX_EXTENSIONS ON)
-  target_link_libraries(sms_gyro_aim_test PRIVATE ${CMAKE_DL_LIBS})
+  # Gyro aim's arithmetic (platform/pad/tests/gyro_aim_test.cpp).
+  add_executable(sms_gyro_aim_test platform/pad/tests/gyro_aim_test.cpp platform/pad/gyro_aim.cpp)
+  set_target_properties(sms_gyro_aim_test PROPERTIES CXX_STANDARD 11)
+  target_compile_options(sms_gyro_aim_test PRIVATE -Wall -Wextra)
   add_test(NAME sms_gyro_aim_test COMMAND sms_gyro_aim_test)
 endif()
 if(APPLE)

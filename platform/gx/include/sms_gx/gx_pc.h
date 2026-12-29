@@ -81,8 +81,6 @@ void GXPC_BugReportFormText(char* text, int cap);
 void GXPC_BugReportFormDone(int ok, const char* message);
 /* The last frame shown, full size, as a PNG at `path`; 0 if there is none or writing failed. */
 int GXPC_WriteFramePng(const char* path);
-/* Test typing (SMS_AUTOTYPE): a text-input event of up to 31 bytes, dispatched at the next event pump. */
-void GXPC_InjectTextInput(const char* utf8);
 /* Texture packs and one of the game's textures (its image data, GX format and size; not
  * mipmapped, no palette): whether the packs, when on, replace it, and that replacement as RGBA8,
  * *outW x *outH, malloc'ed for the caller to free (null when they are off or have none). The pause

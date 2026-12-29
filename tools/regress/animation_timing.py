@@ -152,9 +152,9 @@ def install_duck():
 def main():
     import argparse
     import subprocess
-    import regress
+    import game_run
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--disc', default=regress.find_disc())
+    parser.add_argument('--disc', default=game_run.find_disc())
     parser.add_argument('--exe', default='build/linux-64/sms')
     parser.add_argument('--fps', default='30,60,120')
     parser.add_argument('--fixture', choices=('petey', 'duck'), default='petey')
@@ -171,21 +171,20 @@ def main():
         directory = os.path.abspath(os.path.join(args.work, rate))
         save = os.path.join(directory, 'save')
         os.makedirs(save, exist_ok=True)
-        env = regress.base_env(save)
+        env = game_run.base_env(save)
         env.update(SMS_WARP='2,4,0' if args.fixture == 'petey' else '4,0,0',
-                   REGRESS_ANIMATION_FIXTURE=args.fixture, SMS_FRAME_RATE=rate,
-                   SMS_AUTOPRESS=regress.GATE_AP + ',A@3800,A@4100')
-        command = regress.GDB + ['-x', os.path.abspath(__file__), '-ex', 'run',
+                   REGRESS_ANIMATION_FIXTURE=args.fixture, SMS_FRAME_RATE=rate)
+        command = game_run.GDB + ['-x', os.path.abspath(__file__), '-ex', 'run',
                                  '--args', os.path.abspath(args.exe), os.path.abspath(args.disc)]
         log_path = os.path.join(directory, 'run.log')
         with open(log_path, 'wb') as log:
-            process = subprocess.Popen(command, cwd=regress.ROOT, env=env,
+            process = subprocess.Popen(command, cwd=game_run.ROOT, env=env,
                                        stdout=log, stderr=subprocess.STDOUT,
                                        stdin=subprocess.DEVNULL, start_new_session=True)
             try:
                 process.wait(timeout=args.timeout)
             except subprocess.TimeoutExpired:
-                regress.kill_group(process)
+                game_run.kill_group(process)
         with open(log_path, errors='replace') as log:
             contents = log.read()
         ok = ('animation: PASS' in contents and 'animation: FAIL' not in contents

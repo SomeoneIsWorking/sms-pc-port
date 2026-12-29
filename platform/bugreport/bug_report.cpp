@@ -5,7 +5,6 @@
 // is the GX layer's (gx_bug_report_form.cpp).
 #include "port_bug_report.h"
 #include "port_platform.h"
-#include "pad/pad.h"
 #include "os/crash.h"
 
 #include <lucent/bug_report.h>
@@ -220,8 +219,7 @@ void Reports::hold(Draft& draft, const std::string& where) {
         return;
     }
     port_log("[bugreport] form open; the game is held\n");
-    for (unsigned frame = 0;; frame++) {
-        port_pad_held_frame(frame);
+    for (;;) {
         const int state = GXPC_BugReportFormStep();
         if (state == kFormClosed) break;
         if (state != kFormSend || !draft.is_open()) continue;

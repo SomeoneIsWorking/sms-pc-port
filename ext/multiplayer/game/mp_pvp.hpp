@@ -40,7 +40,5 @@ void MpPvpWaterUse(int percent);
 void MpPvpWaterSet();
 // The fluddRefill hook: 1 while MPG_RULE_NO_REFILL holds for this game's Mario.
 int MpPvpRefill(void* mario, int source, void* from);
-// Test aids' controller (SMS_MULTIPLAYER_TEST pvphunt@: R held down).
-void MpPvpPadRead(void* status);
 
 #endif

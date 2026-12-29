@@ -1,4 +1,4 @@
-# Run under gdb with SMS_SKIP_MOVIES=1, SMS_WARP=1,5,0 and GATE_AP input.
+# Run under gdb with SMS_SKIP_MOVIES=1, SMS_WARP=1,5,0 SMS_WARP_DIRECT=1.
 # Check that cutscenes skip, that Bianco's portal is given its live picture
 # (ext/portals), and that the gate's texture stays that picture while the
 # portal's movie plays.

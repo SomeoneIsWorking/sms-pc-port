@@ -1203,7 +1203,6 @@ void MpServerTick()
 void MpServerPadRead(void* status)
 {
 	PADStatus* pads = (PADStatus*)status;
-	MpPvpPadRead(status); // test aids
 	if (s_rules & MPG_RULE_NO_FLUDD) {
 		pads[0].button &= ~PAD_TRIGGER_R; // FLUDD sprays with R
 		pads[0].triggerRight = 0;

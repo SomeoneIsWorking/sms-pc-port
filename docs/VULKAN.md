@@ -19,14 +19,15 @@ Without the backend, `renderer = vulkan` logs that, draws with OpenGL, and says 
 
 ## Pictures
 
-`tools/vulkan/compare.py RUN...` plays a scripted run twice, headless with the deterministic clock (as `tools/regress/regress.py` does), once with each backend, and compares the XFB captures pixel by pixel:
+`tools/vulkan/compare.py RUN...` runs the title or a stage twice, headless with the deterministic clock, once with each backend, and compares the XFB captures pixel by pixel:
 
 ```sh
-python3 tools/vulkan/compare.py title plaza tour --disc /path/GMSE01.iso --out /tmp/compare
-python3 tools/vulkan/compare.py tour --env SMS_MSAA=4 --env SMS_GX_SCALE=2
+python3 tools/vulkan/compare.py title 1,0 2,0 --disc /path/GMSE01.iso --out /tmp/compare
+python3 tools/vulkan/compare.py 1,0 --env SMS_MSAA=4 --env SMS_GX_SCALE=2
 ```
 
-`title` and `plaza` are the regression runs; `tour` is a new game into Delfino Plaza and the pilot script [`plaza-tour.txt`](../tools/vulkan/plaza-tour.txt), which runs and sweeps the camera at the airstrip and then warps through the plaza's episodes (0, 1, 2, 5, 6, 7, 8 and 9; 3 and 4 do not load from a warp with either backend).
+A stage is `area,episode`, as `SMS_WARP` names it, and starts at once; nobody plays it.
+The results below come from runs that also walked through the plaza and its episodes by scripted input (the `tour`), removed on 2026-12-30 with every other simulated press.
 `--out` writes OpenGL | Vulkan | difference x16 for each field.
 `--against OTHER_EXE` compares OpenGL with another build's OpenGL instead (one of main, say): with the backend in, OpenGL's pictures are the same as main's in every field of these runs (with MSAA, NVIDIA's own run-to-run noise of a few pixels by one level, which main shows against itself too).
 
@@ -38,11 +39,7 @@ The game's timeline stays the same: the GPU reads the game depends on (pollution
 
 ## Frame rate
 
-`tools/vulkan/bench.py` plays the plaza tour in a 1280x960 window with vsync off and the deterministic clock, which runs the game as fast as it can draw, alternating backends:
-
-```sh
-python3 tools/vulkan/bench.py --disc /path/GMSE01.iso --rounds 2 --scale 1
-```
+Measured over the plaza tour in a 1280x960 window with vsync off and the deterministic clock, which ran the game as fast as it could draw, alternating backends:
 
 | GTX 1060, Linux, frame time over the tour (loading left out) | OpenGL | Vulkan |
 | --- | --- | --- |
@@ -102,5 +99,5 @@ Tried on an Apple M4 (macOS 15.7, MoltenVK 1.4.2, x86_64 game under Rosetta), ag
 - To check on a Mac:
   1. `./build.sh` (Rosetta runs the x86_64 game and MoltenVK's x86_64 slice), or `SMS_ARCH=arm64 ./build.sh` for the native build.
   2. `SMS_GX_BACKEND=vulkan SMS_VK_VALIDATION=1 ./run.sh` — the log should name MoltenVK (`Vulkan: using .../libMoltenVK.dylib`, then `Vulkan 1.x on Apple M...`, `portability subset`). The validation layer comes with the Vulkan SDK; without it the variable only logs that.
-  3. Play the title and Delfino Plaza; compare with OpenGL in a window, since macOS has no headless OpenGL: `python3 tools/vulkan/compare.py title plaza --window` and `python3 tools/vulkan/bench.py`.
+  3. Play the title and Delfino Plaza; compare with OpenGL in a window, since macOS has no headless OpenGL: `python3 tools/vulkan/compare.py title 1,0 --window`.
   4. Things to look at: the sun's lens flare (depth peeks with float depth), Delfino's goop counters, anything the game draws as wide lines, and the frame rate against OpenGL 4.1.

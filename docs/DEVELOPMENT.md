@@ -54,9 +54,8 @@ How the port is put together and where changes go. To build and play, see the [R
 | `tools/common.sh` | shared by `build.sh`, `run.sh` and `clean.sh`: host detection, `SMS_ARCH`, build folder, `rom/` lookup, moving files out of older layouts |
 | `tools/bundle_disc.py` | packs the disc's files into `sms-standalone` (or `SMS.app`'s `disc.gcm`) |
 | `tools/make_mac_app.sh`, `tools/extract_icon.py` | assemble and sign `SMS.app`; the app / `.exe` icon from the disc's memory-card icon |
-| `tools/regress/regress.py [--record] CHECK...` | the regression checks (below): scripted headless runs hashed against `tools/regress/baseline.txt` and between the 32 and 64-bit builds |
+| `tools/regress/` | checks that start the game in a stage and set its data under gdb (below) |
 | `python3 tools/regress/popo.py --disc PATH` | Puffer launch, self-hit rejection and Petey impact at 30/60/120 fps in both word sizes; [fixture and findings](PUFFER-FRAMERATE.md) |
-| `python3 tools/regress/self_damage.py --disc PATH` | diagnostic stage samples that report self-directed damage and observed collision coverage; [scope and limitations](PUFFER-FRAMERATE.md#broader-self-collision-audit) |
 | `tools/run_capture.sh SECS FIELDS` | headless run + captures + retail comparison |
 | `tools/shots.py`, `tools/contact.py OUT.png FIELDS...` | convert captures to PNG in `build/shots/` and compare with retail; contact sheet of captures |
 | `tools/gdbrun.sh` | backtrace at the first fatal signal |
@@ -76,22 +75,12 @@ Tools that compare with retail read the Dolphin captures from `$DOLPHIN_ORACLE`.
   It keeps the new pin, staged for a commit, only when all of that passes; otherwise it restores the old pin and says what failed.
   Patches name files by their path in the decomp, so a decomp change that moves files (as the upstream merge that moved the libraries to `libs/` did) needs their `--- a/`/`+++ b/` lines rewritten, and the include roots in `CMakeLists.txt` and the source roots in `tools/gen_sources.py` updated with it.
   The submodule is always pinned to an exact decomp commit.
-- **Regression checks:** `tools/regress/regress.py CHECK...` makes the scripted runs every port change is verified with, in both word sizes, and prints PASS or FAIL for each run against the baseline and for each pair of 32 and 64-bit runs, which must be identical.
-  These are the runs this page, [64-BIT.md](64-BIT.md) and [ECLIPSE.md](ECLIPSE.md) mean by the scripted title and plaza frames, the plaza audio, the 30/60/120 fps plaza gate runs and the Eclipse runs.
-  The checks are `title` (captures at fields 300 to 1500), `plaza` (a new game into Delfino Plaza with `SMS_WARP=1,0,1` and scripted input, captures at fields 3700 to 5400, and the same run with audio, whose first 88 s of `SMS_AUDIO_WAV` are hashed), `fps60` (the plaza gate at `SMS_WARP=1,5,0` under gdb, `tools/regress/gate.py`: at `SMS_FRAME_RATE=60` Mario must be captured after 100 frames, with the `setNextStage` of the 30 fps run), `fps120` (the same gate check at 30, 60 and 120 fps; 120 captures Mario within one frame of the native elapsed time), and `eclipse` (BSE's first boot, whose saved card the others start from and whose card files are hashed too, the Tutorial, the Tutorial as Luigi and as Piantissimo under gdb (`tools/regress/character.py`, which also reports their movement parameters and jumps), and the Fire Petey and Dark Zhine warps `SMS_WARP=72,0` and `79,0`); `vanilla` combines `title`, `plaza` and `fps120` and `all` everything, and `--list` names the single runs, which can be given on their own.
-  Every run uses the deterministic clock, no settings file, no texture packs and skipped movies, so two runs give the same bytes; only hashes are kept (`baseline.txt` records the commit each run was recorded from), and the captures are deleted unless `--keep` is given.
-  Nothing is built: the tool runs `build/linux-32` and `build/linux-64`, and `build-ecl` and `build-ecl64` for Eclipse ([ECLIPSE.md](ECLIPSE.md#building-it)), so build them first, or name other folders with `--build32`, `--build64`, `--ecl32` and `--ecl64`.
-  It takes the disc from `rom/` as `run.sh` does, else from `decomp/orig/GMSE01/` or a neighbouring `sms-english` clone's, or `--disc`, and the Eclipse disc from where `tools/mods/get.py` puts it.
-  `all` takes about 23 minutes on four cores with llvmpipe, two runs at a time (`--jobs`).
-  A change that is meant to change what the runs show is recorded with `--record` (which refuses when 32 and 64-bit differ) and the new `baseline.txt` committed with it, saying why the frames changed.
+- **Checks that run the game** (`tools/regress/`) start in their stage at once (`SMS_WARP` with `SMS_WARP_DIRECT=1`) and set the game's own data under gdb; none simulates a press, a stick or a pointer.
+  The scripted title, plaza, gate and Eclipse runs that [64-BIT.md](64-BIT.md) and [ECLIPSE.md](ECLIPSE.md) report on pressed buttons and were removed on 2026-12-30; `69609a7` is the last commit with them (`tools/regress/regress.py`).
 
 The plaza interior regression is `python3 tools/regress/interiors.py --disc /path/to/GMSE01.iso`.
 It uses gdb to place Mario on the real doorway triangles, lets the game perform the warps, and checks two entries and exits each for the boathouse and lighthouse at 30 and 60 fps in both word sizes.
 It checks the active map model, Mario's height and the ground plane, so a return warp that strands Mario in the interior fails even before he walks off its floor.
-
-The feedback check is `tools/regress/bug_report.py --disc <image>`: in a hidden window it starts in Delfino Plaza, presses B, types into the form (`SMS_AUTOTYPE`), sends it, and checks the report folder (the typed words, the frame, the save state, the settings, the log, the replay command); then it runs the report's `Reproduction.command` in its folder and passes when that loads the state exactly. The form's pictures are `window-held*.ppm` in its work folder.
-
-The cutscene skip check is `tools/regress/demo_skip.py --disc <image>`, run under gdb on regular Sunshine: it starts Sirena Beach's hotel rise and presses A every 40 fields, and passes when a camera shot runs at least 4 simulation ticks a drawn frame and play resumes; `--negative` presses nothing and expects every shot at about one tick a frame.
 
 The Turbo Nozzle pickup reproducer is `tools/regress/nozzle.py`, run under gdb on regular Sunshine.
 It breaks an enabled nozzle box through its trample message, moves Mario into the released nozzle, and checks that Turbo is equipped, its stage unlock flag is set, and the Turbo save prompt opens during ten seconds of gameplay.
@@ -105,8 +94,7 @@ Windows needs an SDL window, Windows paths for the disc and save directory, and 
 nozzle_save=$(mktemp -d)
 SMS_SAVE_DIR="$nozzle_save" SMS_SETTINGS=/dev/null SMS_TEXTURE_PACKS=0 \
 SMS_HEADLESS=1 SMS_AUDIO=0 SMS_SKIP_MOVIES=1 SMS_VI_DETERMINISTIC=1 \
-SMS_FRAME_RATE=60 SMS_WARP=2,7,1 \
-SMS_AUTOPRESS='START@1400,STICK_LEFT@2000,A@2400,STICK_LEFT@3100,A@3250,A@3450,A@3800' \
+SMS_FRAME_RATE=60 SMS_WARP=2,7,1 SMS_WARP_DIRECT=1 \
 gdb -q -batch -nx -ex 'set debuginfod enabled off' \
     -ex 'handle SIG34 nostop noprint' -x tools/regress/nozzle.py \
     --args build/linux-64/sms /path/to/GMSE01.iso
@@ -114,30 +102,7 @@ gdb -q -batch -nx -ex 'set debuginfod enabled off' \
 
 Auto save ([ext/autosave](../ext/autosave/README.md)) has `tools/regress/autosave.py`, run under gdb on regular Sunshine with `SMS_AUTO_SAVE=1` and the same environment as the nozzle check (a fresh card, `SMS_WARP=2,7,1`, the file-select presses, which create file A).
 It opens a Turbo box for good, raises a blue coin's prompt, then makes a Shine in the stage appear and puts Mario on it. Each must save (the save count and last save time move on, and the saved copy of the flags is taken) without the director opening the prompt, and the Shine must still leave the stage.
-
-C-stick orbit (`SMS_CSTICK_ORBIT=1`, `decomp-patches/zzz-camera-06-cstick-orbit.patch`) has `tools/regress/cstick_orbit.py`, run under gdb on regular Sunshine with `SMS_CSTICK_ORBIT=1` and the same environment as the nozzle check.
-Once Mario can move it holds the C-stick's up or down through the pad layer's key state for 20 frames at a time and checks what moved: with the setting on the tilt moves (up lowers the camera, down raises it, Invert camera Y the other way) and the distance ratio does not; with `CAMERA_ZOOM` held (the right stick's press) or the setting off, the distance ratio moves and the tilt does not.
 `AUTOSAVE_PART=shine` runs only the Shine. `AUTOSAVE_PART=fallback` makes the slot look saved over by another game, and the prompt must then open.
-
-Aiming FLUDD in place with the C-stick (`SMS_CLOSE_CAMERA_CSTICK`, `decomp-patches/zzz-camera-07-stance-cstick-aim.patch`) has `tools/regress/stance_aim.py`, run under gdb on regular Sunshine with the same environment as the nozzle check.
-Once Mario can move it holds keys through the pad layer for 30 frames at a time: with the setting on, R (Space) and the C-stick's right turn Mario and the camera follows him; the C-stick's up tilts FLUDD the way it tilts the Y close-up camera (also checked), and the other way with Invert camera Y; L with the control stick walks him sideways while the C-stick turns him. Standing, and with the setting off, the C-stick turns the camera and not Mario.
-It also checks Invert FLUDD aim Y (`SMS_FLUDD_AIM_INVERT_Y`, `decomp-patches/zzz-camera-03-fludd-aim-invert-y.patch`): in the stance the control stick's up tilts FLUDD down as on the GameCube (the water's mean upward share is measured too), up with the setting on, and Invert camera Y alone leaves it; the Y close-up camera's control stick is the same either way. With the game stopped at the end it checks what the environment set it to (unset, as `SMS_CAMERA_INVERT_Y`) and that the menu's Invert Camera Y moves it only until its own switch is used; `STANCE_AIM_ENV_ONLY=1` runs only that part, as soon as Mario can move.
-It also checks the mouse (`decomp-patches/zzz-camera-08-stance-mouse-aim.patch`), setting the pad layer's mouse motion each frame as mouse look would: in the stance, with Mouse Aim in Mario Cam on, the mouse's right turns Mario right and its up tilts FLUDD up (down with Invert camera Y), and the camera stays behind him; with the setting off, or standing, the mouse turns the camera, the same way with Invert camera X on or off, while Invert camera X still flips the C-stick.
-
-Mouse look on the roller coaster (`decomp-patches/zzz-camera-08-coaster-mouse.patch`) has `tools/regress/coaster_mouse.py`, run under gdb on regular Sunshine with the same environment as the nozzle check but `SMS_WARP=58,1,1` (Mecha-Bowser's ride).
-While the car rides it moves the mouse through the pad layer's motion for 20 frames at a time: in the view from the car the mouse's up tilts the camera, and FLUDD with it, against the control stick's up (as in the Y close-up camera) and its down back, and its left and right leave it to the car; Y switches to the view from behind, where the mouse's down and left undo the C-stick's up and left (as the normal camera takes the mouse). All the motion made while the coaster camera runs must reach it. The mouse also moves every frame of the stage's opening, before any camera reads it, and the first camera to read it must find no more than the last few frames' worth (`g_mouseTaken` in `platform/pad/pad.cpp`); before, it was all kept and turned the next camera by all of it at once.
-
-The Cheats page's Infinite FLUDD (`decomp-patches/port-07-cheat-infinite-fludd.patch`) has `tools/regress/infinite_fludd.py`, run under gdb on regular Sunshine with the same environment as the nozzle check.
-Once Mario can move it gives him the Rocket, then the Hover, and holds R (Space) for five seconds from a full tank, with the cheat off and on: the Rocket must take him exactly as high with the cheat as without it (its timer ends the launch) and use no water, and the Hover must keep hovering while R is held with the cheat, past where it stops without it.
-
-Water with a NaN speed in an Eclipse stage ([ECLIPSE.md](ECLIPSE.md), the Tramplin' Stu crash) has `tools/regress/eclipse_nan_water.py`, run under gdb on an Eclipse build with the Eclipse disc, a copy of the card `regress.py`'s `ecl-firstboot` run saves, `SMS_WARP=66,1` (Hotel Lacrima's basement) and `regress.py`'s `ECL_WARP_AP` as `SMS_AUTOPRESS`.
-Once the Tramplin' Stu moves it emits 50 water particles with a NaN speed above Mario (the water manager drops particles far from him) and checks that the game runs `NAN_SECONDS` (default 20) more; without the fix the 64-bit build faults in BetterSunshineEngine's `checkWallsExotic_` within a frame.
-
-The Cheats page's Low Gravity and Infinite Air (`decomp-patches/port-12-cheat-infinite-air.patch`, `port-13-cheat-low-gravity.patch`) have `tools/regress/cheats.py`, run under gdb on regular Sunshine with the same environment as the nozzle check but `SMS_WARP=3,7,1` (Ricco Harbor).
-Once Mario can move it jumps from standing with A (the left click) held until he lands, at each Low Gravity setting, and the rise must go with 1 / gravity; then it drops Mario into the nearest deep sea and holds him 300 units under its surface for ten seconds, with Infinite Air off and on: the air meter must go down without it and stay full with it.
-
-The moveset's Long Jump/Crouch Button setting ([ECLIPSE.md](ECLIPSE.md)) has `tools/regress/crouch_button.py`, run under gdb on an Eclipse build with the Eclipse disc, a copy of the `ecl-firstboot` card and, as `SMS_AUTOPRESS`, the A presses of `regress.py`'s `ECL_TUTORIAL_AP` up to field 2380 (the title, file select and the Tutorial's dialogue).
-Once Mario stands still it holds L, then Z, through the pad layer's key state, in a jump and standing, with the setting at Z, at L (through the setting's own `valueChanged`) and back at Z: at Z, L ground pounds and Z crouches; at L, L crouches and ground pounds and Z centres the camera.
 
 ## Platform layer
 
@@ -151,7 +116,7 @@ Once Mario stands still it holds L, then Z, through the pad layer's key state, i
 | `platform/dvd/` | DVD over the disc image (`platform/disc`) or an extracted folder; the disc's own FST; async reads complete as interrupts. |
 | `platform/disc/` | GameCube `.iso`/`.gcm`/`.ciso`/`.rvz` reader; also reads the disc image bundled at the end of the executable. |
 | `platform/vi/` | 59.94 Hz retrace from a host timer (or the deterministic clock), callbacks, captures, trace hook. |
-| `platform/pad/` | Controller 1 from keyboard and SDL game controllers, bindings, scripted input, `.dtm` movie input hook. |
+| `platform/pad/` | Controller 1 from keyboard and SDL game controllers, bindings, gyro aim, `.dtm` movie input hook. |
 | `platform/card/` | Memory card in slot A as host files. |
 | `platform/ar/` | 16 MiB ARAM, ARQ transfers (completion runs before `ARQPostRequest` returns: JAudio busy-waits on it). |
 | `platform/mtx/` | `PSMTX*`/`PSVEC*`/`C_MTX*` as the DOL computes them (`mtx_ps.inc`). |
@@ -330,10 +295,8 @@ The everyday options are in the [README](../README.md#options); this is the full
 | `SMS_WARP_MOVIE=n` | debugging: loading a file plays streaming movie `n` (0–19, `TMovieDirector::getStreamMovieName`) |
 | `SMS_SHOTS=f,f,...`, `SMS_SHOT_DIR` | capture the XFB at these fields (retail numbering) as PPM; `tools/shots.py` converts them into `build/shots/` and compares with retail |
 | `SMS_WINDOW_SHOTS=n,n,...` | capture the window as shown, with the port's menus over the game, at these GX frames (`GXPC_FrameCount`) as `SMS_SHOT_DIR/window<n>.ppm`; `hN` is the N-th present while the feedback form or the quit prompt holds the game, as `window-held<N>.ppm` (needs a window, not `SMS_HEADLESS`) |
-| `SMS_AUTOTYPE=frame:text\|frame:{KEY}\|...` | scripted typing into the feedback form or the quit prompt, as SDL text and key events (`{TAB}`, `{ENTER}`: `bindings.txt` key names); frames are the form's presents since it opened, as the game's fields stand still under it |
 | `SMS_LOAD_STATE=path` | load that save state once a level is ready and it can load exactly there, or by position after 300 ready frames (with `SMS_WARP` and `SMS_WARP_DIRECT=1`): a feedback report's `Reproduction.command` |
-| `SMS_AUTOPRESS=control@field[+hold],...` | scripted input (e.g. `start@1400+20,stick_left@3300+40,a@3500+30`); in a window it is injected as SDL key events, i.e. through the keyboard path |
-| `SMS_FIELD_CLOCK=retrace` | shots/autopress count VI retraces (wall clock) instead of game fields (2 per display copy, the default) |
+| `SMS_FIELD_CLOCK=retrace` | shots count VI retraces (wall clock) instead of game fields (2 per display copy, the default) |
 | `SMS_VI_DETERMINISTIC=1` | virtual VI/OS clock: retraces fire when the game idles (or spins on `OSGetTick` for a whole field), `OSGetTime` follows them from a fixed date, AI DMA is paced by retraces (no output device); two runs with the same input give identical frames |
 | `SMS_VI_HZ=<rate>` | retrace rate override (benchmarking) |
 | `SMS_PRESENT_HZ=<rate>` | each swap also waits for the next refresh of a display at that rate, as a compositor that forces vsync does (frame pacing tests) |
@@ -344,7 +307,6 @@ The everyday options are in the [README](../README.md#options); this is the full
 | `SMS_MULTIPLAYER=host\|join`, `SMS_MULTIPLAYER_ADDRESS`, `SMS_MULTIPLAYER_PORT`, `SMS_MULTIPLAYER_NAME`, `SMS_MULTIPLAYER_TIMEOUT` | host a multiplayer game or join one ([ext/multiplayer](../ext/multiplayer/README.md#starting-it)) |
 | `SMS_MULTIPLAYER_DEBUG=1`, `SMS_MULTIPLAYER_TEST=take@N:K;kill@N:K;die@N:L;warp@N:area,episode;shine@N:ID;flags@N:K;lives@N:L;coins@N:K;drop@N;takedrop@N` | log shared flags, enemies and stage memory; take coins, defeat enemies, lose a life, leave for another area, get a Shine, set save flags, lives or coins, make a coin appear and take the ones that appeared, N frames into each stage (multiplayer tests) |
 | `SMS_NATIVE_MODS=0`, `SMS_NATIVE_MODS_DISABLED=id;id`, `SMS_NATIVE_MODS_DIR`, `SMS_NATIVE_MODS_DATA`, `SMS_NATIVE_MODS_DEBUG=1`, `SMS_NATIVE_MODS_HOT=1`, `SMS_NATIVE_MODS_MENU_KEY` | native mods: none, leave some out, other folders, where their settings go, debug log, hot reload, the Mods menu's key ([MODDING.md](https://github.com/chasem-dev/sms-mod-sdk/blob/main/docs/MODDING.md#debugging)) |
-| `SMS_DEMO_PILOT=<script>`, `SMS_DEMO_LOG=1`, `SMS_DEMO_PACE=<fps>` | play Mario from a script with analog input, for footage; log where he is; in a stage, run no faster than that many frames a second of wall time under `SMS_VI_DETERMINISTIC`, so games captured together keep pace ([ext/demo](../ext/demo/README.md)) |
 | `SMS_HIDDEN_WINDOW=1` | for tools: the window is made but never shown, without vsync, mouse capture or dialogs, so `SMS_WINDOW_SHOTS` captures the port's overlays (the settings menu, the auto save indicator) without a window on the desktop |
 | `SMS_WINDOW_SIZE=WxH` | the window at exactly that size, whatever the display (captures with `SMS_WINDOW_SHOTS`) |
 | `SMS_PRESENCE=1` | print a `[presence] {...}` JSON line to stdout whenever the area, episode, Shine or blue coin count, lives, pause or demo state changes (`platform/presence`); SMS Launcher sets it and shows the line as Discord Rich Presence |
@@ -361,7 +323,7 @@ The everyday options are in the [README](../README.md#options); this is the full
 
 ## Progress log
 
-With the disc image, the 32-bit Linux build boots through the Nintendo logo, the Dolby screen, the opening THP movie and the title, creates a save file on the host memory card, shows file select, and on a scripted run (`SMS_AUTOPRESS=start@1400+20,a@3000+30,stick_left@3300+40,a@3500+30,stick_right@3700+60,a@3900+30`) walks Mario to block A, opens the file menu, starts a new game and plays the airstrip opening cutscene.
+With the disc image, the 32-bit Linux build boots through the Nintendo logo, the Dolby screen, the opening THP movie and the title, creates a save file on the host memory card, shows file select, and on a scripted run walks Mario to block A, opens the file menu, starts a new game and plays the airstrip opening cutscene.
 Frames from that run are in [`shots/`](shots/) (`title-*`, `filesel-*`, `airstrip-*`, and `compare-*` next to retail).
 Since then the scripted plaza and beach reference runs have become the regression checks, and warps reach episode 0 of the airstrip and of each stage from Bianco Hills to Pianta Village; [64-BIT.md](64-BIT.md) records those runs.
 
@@ -452,9 +414,9 @@ Measured headless on the 32-bit Linux build (Mesa llvmpipe software GL), 2026-09
   `framerate-40` scales custom display-frame animation rates for Petey, Mecha Bowser, Hinokuri, Blooper, Wiggler and actor scripts; see [the animation timing audit](ANIMATION-TIMING.md) for the update-clock distinction and gameplay checks.
   A nerve that ends with its animation hands over to the next nerve one movement tick later, and the next nerve changes the animation. At 30 fps that happens before the animation pass. At 120 the pass would see the finished looping animation wrap to frame 0 first and replay its frame 0 animation sound (the gatekeeper's hit voice, again when its damage animation ends). `framerate-41` holds an actor's animation sound back at 60/120 while its spine is between nerves.
   Hit checks run on one movement tick in four, once a frame at 30 fps but every other or every fourth frame at 60/120, so a contact attack that tests its animation's next step (a Blooper's punch, `checkPass(10)`) saw only part of the animation between two checks; `framerate-43` tests the whole native step there.
-  VI captures, scripted input, deterministic audio DMA, tracing, virtual OS time and optional DVD timing retain native time units when the retrace rate doubles.
+  VI captures, deterministic audio DMA, tracing, virtual OS time and optional DVD timing retain native time units when the retrace rate doubles.
   `tools/framerate/check.sh` checks configuration and equal elapsed-time movement, integer counts and visual chases in both word sizes without requiring a GPU or high-refresh monitor.
-  `tools/regress/regress.py fps120` checks the plaza gate at all three rates against its baseline and between word sizes.
+  `tools/regress/gate.py` counts the frames the plaza gate takes at the rate it is started with.
   Retail capture/audio baselines explicitly use 30 fps; random choices can diverge at higher rates because random numbers are drawn per frame.
 - **Software GL.**
   The 32-bit Linux build without the GPU driver's `:i386` libraries renders with llvmpipe and cannot hold 30 fps in the plaza; the port logs a warning and the overlay says so.

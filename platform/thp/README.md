@@ -86,9 +86,8 @@ Without that, a host too slow for the frame rate left the portal movie stuck on 
 
 ```sh
 SMS_SETTINGS=/dev/null SMS_TEXTURE_PACKS=0 SMS_SKIP_MOVIES=1 \
-SMS_HEADLESS=1 SMS_AUDIO=0 SMS_VI_DETERMINISTIC=1 SMS_WARP=1,5,0 \
+SMS_HEADLESS=1 SMS_AUDIO=0 SMS_VI_DETERMINISTIC=1 SMS_WARP=1,5,0 SMS_WARP_DIRECT=1 \
 SMS_SAVE_DIR=build/portal-test-save \
-SMS_AUTOPRESS='START@1400,STICK_LEFT@2000,A@2400,STICK_LEFT@3100,A@3250,A@3450' \
 gdb -q -batch -nx -ex 'set confirm off' -ex 'handle SIG34 nostop noprint' \
   -x tools/regress/portal.py -ex run -ex kill --args build/linux-64/sms /path/to/GMSE01.iso
 ```

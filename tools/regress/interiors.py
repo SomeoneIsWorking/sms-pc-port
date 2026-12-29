@@ -90,7 +90,7 @@ def main():
     import argparse
     import subprocess
     from concurrent.futures import ThreadPoolExecutor
-    import regress
+    import game_run
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disc', help='GMSE01 disc image')
@@ -101,7 +101,7 @@ def main():
     parser.add_argument('--work', default='build/interiors-regress')
     parser.add_argument('--timeout', type=int, default=600)
     args = parser.parse_args()
-    disc = args.disc or regress.find_disc()
+    disc = args.disc or game_run.find_disc()
     if not disc or not os.path.isfile(disc):
         parser.error('supply a GMSE01 image with --disc')
     disc = os.path.abspath(disc)
@@ -118,18 +118,18 @@ def main():
         os.makedirs(directory, exist_ok=True)
         save = os.path.join(directory, 'save')
         os.makedirs(save, exist_ok=True)
-        env = regress.base_env(save)
-        env.update(SMS_WARP='1,5,2', SMS_FRAME_RATE=fps, SMS_AUTOPRESS=regress.GATE_AP)
-        command = regress.GDB + ['-x', script, '-ex', 'run', '--args', executables[arch], disc]
+        env = game_run.base_env(save)
+        env.update(SMS_WARP='1,5,2', SMS_FRAME_RATE=fps)
+        command = game_run.GDB + ['-x', script, '-ex', 'run', '--args', executables[arch], disc]
         log_path = os.path.join(directory, 'run.log')
         with open(log_path, 'wb') as log:
-            process = subprocess.Popen(command, cwd=regress.ROOT, env=env,
+            process = subprocess.Popen(command, cwd=game_run.ROOT, env=env,
                                        stdout=log, stderr=subprocess.STDOUT,
                                        stdin=subprocess.DEVNULL, start_new_session=True)
             try:
                 process.wait(timeout=args.timeout)
             except subprocess.TimeoutExpired:
-                regress.kill_group(process)
+                game_run.kill_group(process)
         with open(log_path, errors='replace') as log:
             contents = log.read()
         # gdb can return nonzero after the breakpoint deliberately kills the

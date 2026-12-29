@@ -268,8 +268,7 @@ The rules in [DEVELOPMENT.md](DEVELOPMENT.md#where-a-fix-goes) decide this.
 ## Keeping 32-bit unchanged
 
 - Every change is either `#if` on pointer width or a type that is identical on 32-bit, so the 32-bit objects compile to the same code.
-- Before each merge: the 32-bit build's scripted runs (plaza, beach, the 20-movie sweep) must reproduce their reference frames byte-for-byte, and the decomp's DOL hash must stay `a6782903ef79d4196c8489ecb1b57decb5b3728f`.
-- The 64-bit build is compared against the 32-bit references with the same scripts (`SMS_VI_DETERMINISTIC`, `SMS_AUTOPRESS`, `SMS_SHOTS`); identical frames are the target, and every difference gets a root cause.
+- The two builds were compared frame by frame over scripted runs until 2026-12-30, when the runs, which pressed buttons, were removed ([DEVELOPMENT.md](DEVELOPMENT.md#tools)).
 
 ## Milestones
 

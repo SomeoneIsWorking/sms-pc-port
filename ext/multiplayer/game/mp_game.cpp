@@ -687,7 +687,7 @@ static void captureJointTurn(TMario* m, u16 joint, J3DNodeCallBack ctrl, int16_t
 }
 
 // This player's controller as read, before a server holds it (MpgPose's pad;
-// testPadRead keeps it).
+// padRead keeps it).
 static PADStatus s_padNow;
 
 extern "C" int mpg_local_pad(uint16_t* buttons, int8_t stick[4], uint8_t trigger[2])
@@ -1123,23 +1123,6 @@ void selectFrame()
 		return;
 	const int state = menu->mMenuState;
 	if (s_role == MPG_ROLE_HOST) {
-		// test aid (pickep@N:E): N frames into an episode select, the host
-		// moves to episode E and chooses it
-		static int pickAt = -2, pickEpisode;
-		if (pickAt == -2) {
-			pickAt = -1;
-			if (const char* plan = getenv("SMS_MULTIPLAYER_TEST"))
-				if (const char* pe = strstr(plan, "pickep@"))
-					sscanf(pe, "pickep@%d:%d", &pickAt, &pickEpisode);
-		}
-		if (pickAt >= 0 && ++s_selectFrames >= pickAt && state == TSelectMenu::MENU_INPUT_LOOP && !(s_selectFrames & 1)) {
-			s_selectLocked = true; // its own pad pressed for it, as a client's is
-			if (menu->mSelectedShine == pickEpisode) {
-				s_selectPress = PAD_BUTTON_A;
-				fprintf(stderr, "[multiplayer] test: choosing episode %d\n", pickEpisode);
-			} else
-				s_selectPress = pickEpisode < menu->mSelectedShine ? PAD_BUTTON_LEFT : PAD_BUTTON_RIGHT;
-		}
 		// chosen: from its press of A on (the menu fades, then closes)
 		if (state == TSelectMenu::DISAPPEAR_MENU || state == TSelectMenu::WAIT_BEFORE_CLOSE)
 			s_hostChose = true;
@@ -2383,7 +2366,6 @@ struct TestPlan {
 	int blueAt;                 // bluecoin@N: a blue coin of the stage taken, as touching it does
 	bool blued;
 	int voidAt;                 // void@N: out of the world (far under the stage), falling
-	int aimAt;                  // aim@N: spray in place (R held down), the stick up a while, then down
 	int graffitiAt;             // graffiti@N: spray the first graffiti hiding a blue coin (as water does), till it is clean
 	bool graffitiQuiet;         // graffitilocal@N: the same, its water not sent (only the erasing is)
 	int graffitiCoinAt;         // graffiticoin@N: take that graffiti's blue coin, as if from behind it
@@ -2412,9 +2394,6 @@ struct TestPlan {
 	bool onSand;
 	int manholeAt, manholeWatch; // manhole@N[:1]: ground pounds into the nearest manhole lid (:1 stands beside it)
 	bool manholeDone;
-	int nearAt;              // stands before an NPC (presses of B talk to it), up to 1800 frames
-	bool talked;
-	int talkOnAt;            // talkon@N: from N on, A pressed now and then while a talk is open (reading it on)
 	int coinShineAt, coinTouch; // hundredcam@N[:T]: the 100-coin Shine comes out by this player, with its camera (and T frames on, they touch it)
 	bool tookAgain;
 	int warpAt, warpArea, warpEpisode;
@@ -2439,18 +2418,15 @@ struct TestPlan {
 	int melonAt;                      // rollmelon@N: the big watermelon rolled along for 150 frames
 	bool slotSprayed;
 	int carryAt, carryFrames;         // carry@N:K: pick up the nearest thing that can be carried, put it down K ticks on
-	int fruitAt, fruitIndex;          // nearfruit@N[:K]: stand facing the nearest fruit (or the K-th) and press B (picking it up)
+	int fruitAt, fruitIndex;          // nearfruit@N[:K]: stand facing the nearest fruit (or the K-th) and pick it up
 	int setFlagAt;                   // setflag@N:ID: a flag of the game's set (hex), e.g. what starts a fight
 	unsigned setFlagId;
 	int frames; // in this stage
 	bool tookHere, warped, died, shone, flagged, livesSet, dropped, tookDrop, coinsSet, touched, bossWatered, bossDowned, bossHit, flagSet;
 };
 TestPlan s_test;
-int s_testPressA; // test aids: frames left to hold B down (padRead; B talks)
-int s_testTalkA;  // talkon@N: frames left to hold A down (padRead; A reads a talk on)
-int s_testAim;    // aim@N: frames left spraying in place (padRead: R down, the stick up, then down)
 
-void testPadRead(void* status)
+void padRead(void* status)
 {
 	s_padNow = static_cast<PADStatus*>(status)[0];
 	MpServerPadRead(status); // held by the server (a race's start line), or watching
@@ -2462,32 +2438,6 @@ void testPadRead(void* status)
 		pad.stickX = pad.stickY = pad.substickX = pad.substickY = 0;
 		pad.triggerLeft = pad.triggerRight = pad.analogA = pad.analogB = 0;
 		return;
-	}
-	if (s_testPressA > 0) {
-		static_cast<PADStatus*>(status)[0].button |= PAD_BUTTON_B;
-		s_testPressA--;
-	}
-	// talkon@N (counted in pad reads, which go on while the stage is left)
-	static int talkReads;
-	TMarDirector* talkDir = gpMarDirector;
-	if (s_test.parsed && s_test.talkOnAt >= 0 && s_test.frames >= s_test.talkOnAt && talkDir && talkDir->isTalkModeNow() && gpMarioOriginal
-	    && ++talkReads % 30 == 0) {
-		s_testTalkA = 3;
-		fprintf(stderr, "[multiplayer] test: A pressed in a talk (talk state %d, window %d, Mario status %x)\n",
-		        (int)talkDir->unk124, talkDir->unkB0 ? (int)talkDir->unkB0->getTalkMode() : -1,
-		        (unsigned)gpMarioOriginal->getStatus());
-	}
-	if (s_testTalkA > 0) {
-		static_cast<PADStatus*>(status)[0].button |= PAD_BUTTON_A;
-		s_testTalkA--;
-	}
-	if (s_testAim > 0) {
-		PADStatus& pad   = static_cast<PADStatus*>(status)[0];
-		pad.button      |= PAD_TRIGGER_R;
-		pad.triggerRight = 255;
-		pad.stickX       = 0;
-		pad.stickY       = s_testAim > 240 ? 0 : s_testAim > 120 ? 72 : -72;
-		s_testAim--;
 	}
 }
 
@@ -2507,7 +2457,7 @@ void runTests(TMarDirector* dir, bool arrived)
 {
 	if (!s_test.parsed) {
 		s_test.parsed = true;
-		s_test.againAt = s_test.hatchAt = s_test.tubAt = s_test.poundAt = s_test.claimAt = s_test.nearAt = s_test.redAt = s_test.redTakeAt = s_test.toRedAt = s_test.gateAt = s_test.flAt = s_test.demoAt = s_test.enemyAt = s_test.tearAt = s_test.blueAt = s_test.cornerAt = s_test.voidAt = s_test.aimAt = s_test.graffitiAt = s_test.graffitiCoinAt = s_test.shineOutAt = s_test.surfAt = s_test.routeAt = s_test.boatAt = s_test.sandAt = s_test.rideAt = s_test.titleQuitAt = s_test.quitAt = s_test.doorAt = s_test.mantaAt = s_test.talkOnAt = s_test.coinShineAt = -1;
+		s_test.againAt = s_test.hatchAt = s_test.tubAt = s_test.poundAt = s_test.claimAt = s_test.redAt = s_test.redTakeAt = s_test.toRedAt = s_test.gateAt = s_test.flAt = s_test.demoAt = s_test.enemyAt = s_test.tearAt = s_test.blueAt = s_test.cornerAt = s_test.voidAt = s_test.graffitiAt = s_test.graffitiCoinAt = s_test.shineOutAt = s_test.surfAt = s_test.routeAt = s_test.boatAt = s_test.sandAt = s_test.rideAt = s_test.titleQuitAt = s_test.quitAt = s_test.doorAt = s_test.mantaAt = s_test.coinShineAt = -1;
 		s_test.takeAt = s_test.warpAt = s_test.killAt = s_test.dieAt = s_test.shineAt = s_test.flagsAt = -1;
 		s_test.manholeAt = -1;
 		s_test.livesAt = s_test.dropAt = s_test.takeDropAt = s_test.coinsAt = s_test.touchAt = s_test.bossWaterAt = s_test.bossDownAt = s_test.bossHitAt = s_test.setFlagAt = -1;
@@ -2533,8 +2483,6 @@ void runTests(TMarDirector* dir, bool arrived)
 				sscanf(bc, "bluecoin@%d", &s_test.blueAt);
 			if (const char* vo = strstr(plan, "void@"))
 				sscanf(vo, "void@%d", &s_test.voidAt);
-			if (const char* am = strstr(plan, "aim@"))
-				sscanf(am, "aim@%d", &s_test.aimAt);
 			if (const char* so = strstr(plan, "shineout@"))
 				sscanf(so, "shineout@%d", &s_test.shineOutAt);
 			if (const char* gc = strstr(plan, "graffiticoin@"))
@@ -2585,10 +2533,6 @@ void runTests(TMarDirector* dir, bool arrived)
 				sscanf(rt, "pickred@%d:%d", &s_test.redTakeAt, &s_test.redTakeCount);
 			if (const char* rd = strstr(plan, "redswitch@"))
 				sscanf(rd, "redswitch@%d", &s_test.redAt);
-			if (const char* nr = strstr(plan, "nearnpc@"))
-				sscanf(nr, "nearnpc@%d", &s_test.nearAt);
-			if (const char* to = strstr(plan, "talkon@"))
-				sscanf(to, "talkon@%d", &s_test.talkOnAt);
 			if (const char* cs = strstr(plan, "hundredcam@"))
 				sscanf(cs, "hundredcam@%d:%d", &s_test.coinShineAt, &s_test.coinTouch);
 			if (const char* cl = strstr(plan, "claim@"))
@@ -2673,23 +2617,6 @@ void runTests(TMarDirector* dir, bool arrived)
 	if (getenv("SMS_MULTIPLAYER_TEST") && s_test.frames % 600 == 0)
 		fprintf(stderr, "[multiplayer] test: frame %d, %d together, flag set %d, hatched %d\n", s_test.frames,
 		        s_test.together, (int)s_test.flagSet, (int)s_test.hatched);
-	if (s_test.nearAt >= 0 && !s_test.talked && s_test.frames >= s_test.nearAt && s_test.frames < s_test.nearAt + 1800) {
-		// stood there now and then, left to stand still a while (a talk wants
-		// him waiting), then B pressed, as a player talks
-		if ((s_test.frames - s_test.nearAt) % 150 == 0)
-			MpMirrorTestNearNpc();
-		if ((s_test.frames - s_test.nearAt) % 150 == 90) {
-			s_testPressA = 3;
-			TBaseNPC* near = gpMarDirector ? gpMarDirector->getTalkingNPC() : nullptr;
-			fprintf(stderr, "[multiplayer] test: B pressed (Mario status %x, talk target %p%s)\n",
-			        (unsigned)gpMarioOriginal->getStatus(), (void*)near,
-			        near && near->checkLiveFlag(LIVE_FLAG_UNK20000) ? ", in range" : "");
-		}
-		if (gpMarDirector && gpMarDirector->isTalkModeNow()) {
-			s_test.talked = true;
-			fprintf(stderr, "[multiplayer] test: talking to an NPC\n");
-		}
-	}
 	if (s_test.demoAt >= 0 && dir && s_test.frames == s_test.demoAt) {
 		// "影マリオゲートお絵かきカメラ", the camera the plaza's script holds while Shadow Mario paints
 		static const char kGateCamera[] = "\x89\x65\x83\x7d\x83\x8a\x83\x49\x83\x51\x81\x5b\x83\x67\x82\xa8"
@@ -2773,51 +2700,6 @@ void runTests(TMarDirector* dir, bool arrived)
 				fprintf(stderr, "[multiplayer] test: taking the graffiti's blue coin\n");
 				coin->taken(gpMarioOriginal);
 			}
-	if (s_test.aimAt >= 0 && s_test.frames == s_test.aimAt) {
-		s_testAim = 300;
-		fprintf(stderr, "[multiplayer] test: spraying in place, aiming up, then down\n");
-	}
-	if (s_testAim > 0 && s_testAim % 30 == 0 && gpMarioOriginal && mpg_slot() >= 0 && s_puppets[mpg_slot()]) {
-		// this player's own puppet against Mario's own models, posed alike:
-		// each joint's axes, how far apart (0: the same turn)
-		TMpPuppet* self   = s_puppets[mpg_slot()];
-		TMario* m         = gpMarioOriginal;
-		TWaterGun* gun    = m->mWaterGun;
-		struct Joint {
-			const char* name;
-			bool nozzle;
-		};
-		static const Joint joints[] = {{"jnt_head", false}, {"chn_chest", false}, {"chn_muzzle_1", true}};
-		for (const Joint& j : joints) {
-			J3DModel* real = j.nozzle ? (gun && gun->mCurrentNozzle < 6 && gun->mNozzleList[gun->mCurrentNozzle]
-			                                 ? gun->mNozzleList[gun->mCurrentNozzle]->getMActor()->getModel()
-			                                 : nullptr)
-			                          : m->getM3UModel()->getModel();
-			const int idx = real ? real->getModelData()->getJointName()->getIndex(j.name) : -1;
-			MtxPtr a      = idx >= 0 && idx < real->getModelData()->getJointNum() ? real->getAnmMtx((u16)idx) : nullptr;
-			MtxPtr b      = self->jointMtx(j.name, j.nozzle);
-			if (!a || !b)
-				continue;
-			f32 off = 0.0f;
-			for (int c = 0; c < 3; c++) {
-				f32 la = 0.0f, lb = 0.0f, dot = 0.0f;
-				for (int r = 0; r < 3; r++)
-					la += a[r][c] * a[r][c], lb += b[r][c] * b[r][c], dot += a[r][c] * b[r][c];
-				const f32 cosine = dot / sqrtf(la * lb + 1e-12f);
-				off += 1.0f - cosine;
-			}
-			fprintf(stderr, "[multiplayer] test: %s: puppet against Mario %.4f (up %.2f %.2f %.2f / %.2f %.2f %.2f)\n", j.name, off,
-			        a[0][1], a[1][1], a[2][1], b[0][1], b[1][1], b[2][1]);
-		}
-	}
-	if (s_testAim > 0 && s_testAim % 30 == 0 && gpMarioOriginal) {
-		MpgPose p;
-		MpCapturePose(gpMarioOriginal, &p);
-		fprintf(stderr, "[multiplayer] test: field %u: aim %d, head %d %d %d %d, waist %d %d %d %d, hover %d %d\n",
-		        (unsigned)VIGetRetraceCount(), p.gunAngle,
-		        p.headTurn[0], p.headTurn[1], p.headTurn[2], p.headTurn[3], p.waistTurn[0], p.waistTurn[1],
-		        p.waistTurn[2], p.waistTurn[3], p.hoverTiltL, p.hoverTiltR);
-	}
 	if (s_test.voidAt >= 0 && !s_test.voided && s_test.frames >= s_test.voidAt && gpMarioOriginal) {
 		s_test.voided = true;
 		gpMarioOriginal->mPosition.y -= 30000.0f;
@@ -3138,10 +3020,6 @@ void runTests(TMarDirector* dir, bool arrived)
 		}
 		fprintf(stderr, "[multiplayer] test: taking the fruit (field %u): %s\n", (unsigned)VIGetRetraceCount(),
 		        m->mHeldObject ? "holding it" : "refused");
-	}
-	if (s_test.fruitAt >= 0 && s_test.frames == s_test.fruitAt + 200 && gpMarioOriginal && gpMarioOriginal->mHeldObject) {
-		s_testPressA = 6; // and throw it
-		fprintf(stderr, "[multiplayer] test: throwing it (field %u)\n", (unsigned)VIGetRetraceCount());
 	}
 	if (s_test.fruitAt >= 0 && s_test.frames > s_test.fruitAt && s_test.frames <= s_test.fruitAt + 300
 	    && (s_test.frames - s_test.fruitAt) % 30 == 0 && gpMarioOriginal)
@@ -5447,7 +5325,7 @@ const char* saveStatesOffReason() { return "Save states are off in multiplayer";
 PortExtension s_extension = {
 	"multiplayer",   frame,           afterMovement,   stageSetup,     allowNextStage, moveStage,
 	missNextArea,    takeGameOver,    keepCoinsOnMiss, afterFileSelect, itemTaken,      allowSaveStates,
-	saveStatesOffReason, hidePlayerModel, testPadRead, demoCamera, pollutionClean, objectMove, objectHit,
+	saveStatesOffReason, hidePlayerModel, padRead, demoCamera, pollutionClean, objectMove, objectHit,
 	particleEmit,    cameraHook,      nullptr,         playerDamage,
 };
 
@@ -5470,26 +5348,6 @@ void MpShowNotice(const char* text)
 {
 	if (enabled() && text && text[0])
 		showNotice(text);
-}
-
-// Where player `slot` is in this game's stage (another extension's question,
-// e.g. ext/demo): 1 and xyz filled in when they are here and in play.
-extern "C" int mp_player_position(int slot, float* xyz)
-{
-	if (!enabled() || !inStage() || slot < 0 || slot >= MPG_MAX_PLAYERS)
-		return 0;
-	if (slot == mpg_slot()) {
-		xyz[0] = gpMarioOriginal->mPosition.x;
-		xyz[1] = gpMarioOriginal->mPosition.y;
-		xyz[2] = gpMarioOriginal->mPosition.z;
-		return 1;
-	}
-	if (!watchable(slot))
-		return 0;
-	xyz[0] = s_puppets[slot]->mPosition.x;
-	xyz[1] = s_puppets[slot]->mPosition.y;
-	xyz[2] = s_puppets[slot]->mPosition.z;
-	return 1;
 }
 
 // Another player for the radar (src/radar.cpp): where they are on the

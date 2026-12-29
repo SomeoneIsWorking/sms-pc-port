@@ -105,7 +105,7 @@ def main():
     import argparse
     import subprocess
     from concurrent.futures import ThreadPoolExecutor
-    import regress
+    import game_run
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disc', help='GMSE01 image or extracted files folder')
@@ -118,7 +118,7 @@ def main():
     parser.add_argument('--work', default='build/hotel-rumble-regress')
     parser.add_argument('--timeout', type=int, default=400)
     args = parser.parse_args()
-    disc = args.disc or regress.find_disc()
+    disc = args.disc or game_run.find_disc()
     if not disc or not os.path.exists(disc):
         parser.error('supply a GMSE01 image or extracted files folder with --disc')
     disc = os.path.abspath(disc)
@@ -134,20 +134,20 @@ def main():
         os.makedirs(directory, exist_ok=True)
         save = os.path.join(directory, 'save')
         os.makedirs(save, exist_ok=True)
-        env = regress.base_env(save)
-        env.update(SMS_WARP='6,0', SMS_FRAME_RATE=fps, SMS_AUTOPRESS=regress.GATE_AP,
+        env = game_run.base_env(save)
+        env.update(SMS_WARP='6,0', SMS_FRAME_RATE=fps,
                    HOTEL_RUMBLE_NEGATIVE='1' if args.negative else '0')
-        command = regress.GDB + ['-x', os.path.abspath(__file__), '-ex', 'run',
+        command = game_run.GDB + ['-x', os.path.abspath(__file__), '-ex', 'run',
                                  '--args', executables[arch], disc]
         log_path = os.path.join(directory, 'run.log')
         with open(log_path, 'wb') as log:
-            process = subprocess.Popen(command, cwd=regress.ROOT, env=env,
+            process = subprocess.Popen(command, cwd=game_run.ROOT, env=env,
                                        stdout=log, stderr=subprocess.STDOUT,
                                        stdin=subprocess.DEVNULL, start_new_session=True)
             try:
                 process.wait(timeout=args.timeout)
             except subprocess.TimeoutExpired:
-                regress.kill_group(process)
+                game_run.kill_group(process)
         with open(log_path, errors='replace') as log:
             contents = log.read()
         passed = ('hotel rumble: PASS' in contents and 'hotel rumble: FAIL' not in contents

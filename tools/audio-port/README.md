@@ -25,8 +25,7 @@ For an integration check with your extracted disc files, run from the repository
 SMS_HEADLESS=1 SMS_SETTINGS=tools/regress/empty-settings.txt \
 SMS_TEXTURE_PACKS=0 SMS_SKIP_MOVIES=1 SMS_AUDIO_OUT=null \
 SMS_VI_DETERMINISTIC=1 SMS_QUIET_STUBS=1 SMS_SAVE_DIR=/tmp/wiggler-audio-save \
-SMS_WARP=4,2,1 SMS_FRAME_RATE=60 \
-SMS_AUTOPRESS='START@1400,STICK_LEFT@2000,A@2400,STICK_LEFT@3100,A@3250,A@3450' \
+SMS_WARP=4,2,1 SMS_WARP_DIRECT=1 SMS_FRAME_RATE=60 \
 gdb -q -batch -nx -ex 'set debuginfod enabled off' -ex 'set confirm off' \
     -ex 'handle SIG34 nostop noprint' -ex 'source tools/audio-port/wiggler.py' \
     -ex run --args build/linux-64/sms /path/to/disc/files

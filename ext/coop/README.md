@@ -60,14 +60,12 @@ Patches: [`zzzzzz-coop-01-split-screen`](../../decomp-patches/zzzzzz-coop-01-spl
 
 ## Testing
 
-Headless, with scripted input (`SMS_AUTOPRESS` for player 1) and these test aids:
+Headless, with these test aids:
 
 | Variable | Effect |
 | --- | --- |
 | `SMS_COOP_CHARACTER=id`, `SMS_COOP_LOOK=look` | player 2's character and (for `mario`) colours, as the launcher sets them; `SMS_MARIO_PAINT` is the launcher's paint folder |
 | `SMS_COOP_TEST_JOIN=n` | a second player without a controller joins `n` frames after the stage starts playing |
-| `SMS_COOP_TEST_PAD=x:y@frame+frames,a@frame+frames,...` | that player's stick (-100..100), or a button (`a@`, `b@`, `x@`, `y@`, `z@`, `l@`, `r@`), frames since they joined |
-| `SMS_AUTOCONTROLLER=id:button@field+fields,id:axis=value@field+fields,id:gone@field,...` | (platform/pad) a pretend SDL controller's buttons and axes, by SDL number (A 0, B 1, X 2, Y 3, Start 6; axes 0-5), through the same path as a real one: its Start joins as player 2; `gone` unplugs it. Its first event connects it: send one early (a small axis value) so the level makes player 2 |
 | `SMS_COOP_TEST_LEAVE=n` | they leave `n` frames after joining |
 | `SMS_COOP_TEST_KILL=frame` | they lose a life (frames since the game started) |
 | `SMS_COOP_TEST_LIVES=n` | the shared lives are set to `n` as they join |
@@ -78,7 +76,6 @@ Headless, with scripted input (`SMS_AUTOPRESS` for player 1) and these test aids
 | `SMS_COOP_TEST_SHINE=n` | the stage's 100-coin Shine brought out `n` frames after they joined, and player 2 put on it 360 frames later (the item group's hit check gives it to them) |
 | `SMS_COOP_TEST_WARP=frame:area,episode` | the stage changes |
 | `SMS_COOP_TEST_AT=x,y,z,angle` | player 2 put there, facing `angle` (0-65535), 10 frames after joining, their camera behind them |
-| `SMS_COOP_TEST_PAD1=...` | as `SMS_COOP_TEST_PAD`, on controller 1, while player 2 plays |
 | `SMS_COOP_TEST_FACE=n` | player 2 stood `n` units in front of player 1, facing them, 10 frames after joining |
 | `SMS_COOP_TEST_NPC=1\|2` | that player stood a step from the nearest person, facing them, 10 frames after joining |
 | `SMS_COOP_TRACE=1` | logs each player's every change of status, with where they are and how fast they go, and the stage's talks: whose, who to, the controllers' flags, which camera is in |

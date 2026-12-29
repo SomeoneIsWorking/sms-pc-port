@@ -3,9 +3,9 @@
 
 usage: tools/vulkan/compare.py [options] RUN...
 
-Each RUN (title, plaza, or a name from tools/regress/regress.py) is made
-twice, headless with the deterministic clock, scripted input and the regress
-settings (no settings file, no texture packs, skipped movies): once with
+Each RUN is title, or a stage as SMS_WARP names it (1,0 is Delfino Plaza),
+started at once. It is made twice, headless with the deterministic clock, no
+settings file, no texture packs and skipped movies: once with
 OpenGL and once with SMS_GX_BACKEND=vulkan. Their XFB captures (SMS_SHOTS)
 are compared exactly: per field, the pixels that differ, the largest channel
 difference, and an image (--out) of OpenGL | Vulkan | the difference x16.
@@ -21,6 +21,7 @@ a window (macOS, which has no headless OpenGL).
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,19 +31,20 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'regress'))
-import regress  # noqa: E402  (its runs, scripted input and base environment)
+import game_run  # noqa: E402
 
 from PIL import Image, ImageChops  # noqa: E402
 
-# Title and file select, the airstrip's dialogue (A every few seconds), then
-# the plaza tour (plaza-tour.txt): runs, camera sweeps and warps through the
-# plaza's episodes. SMS_WARP=1,0,1 sends the new file to the plaza.
-TOUR_AP = regress.GATE_AP + ',A@3800' + ''.join(',A@%d+4' % f for f in range(4300, 5201, 150))
-TOUR_ENV = {'SMS_WARP': '1,0,1', 'SMS_AUTOPRESS': TOUR_AP,
-            'SMS_DEMO_PILOT': os.path.join(HERE, 'plaza-tour.txt')}
-RUNS = dict(regress.RUNS)
-RUNS['tour'] = dict(game='vanilla', kind='shots', env=TOUR_ENV, shots=list(range(5000, 9801, 400)), timeout=600,
-                    desc='the plaza tour: warps through Delfino Plaza\'s episodes')
+TITLE_SHOTS = list(range(300, 1501, 300))
+STAGE_SHOTS = list(range(900, 2101, 300))
+
+
+def spec_of(name):
+    if name == 'title':
+        return dict(env={'SMS_WARP_DIRECT': '0'}, shots=TITLE_SHOTS)
+    if re.fullmatch(r'\d+,\d+(,\d+)?', name):
+        return dict(env={'SMS_WARP': name}, shots=STAGE_SHOTS)
+    sys.exit('unknown run %r (title, or area,episode[,shines])' % name)
 
 
 def read_ppm(path):
@@ -55,7 +57,7 @@ def run_once(exe, disc, spec, backend, work, timeout, mem, label=None):
     shots, save = os.path.join(d, 'shots'), os.path.join(d, 'save')
     os.makedirs(shots)
     os.makedirs(save)
-    env = regress.base_env(save, shots)
+    env = game_run.base_env(save, shots)
     env.update(spec.get('env', {}))
     env['SMS_SHOTS'] = ','.join(str(n) for n in spec['shots'])
     if backend == 'vulkan':
@@ -83,7 +85,7 @@ def run_once(exe, disc, spec, backend, work, timeout, mem, label=None):
                     ok = True
                     break
             time.sleep(0.5)
-        regress.kill_group(p)
+        game_run.kill_group(p)
     return d, ok, time.time() - t0
 
 
@@ -145,6 +147,7 @@ def main():
     ap.add_argument('--out', default=None, help='write comparison images here')
     ap.add_argument('--keep', action='store_true', help='keep the captures and logs')
     ap.add_argument('--tolerance', type=int, default=0, help='largest channel difference allowed')
+    ap.add_argument('--timeout', type=int, default=300, help='seconds a run may take')
     ap.add_argument('--mem', default='2500M', help='memory cap per run (systemd-run), "" for none')
     ap.add_argument('--env', action='append', default=[], help='NAME=VALUE for both runs')
     ap.add_argument('--window', action='store_true', help='run in a window instead of headless (macOS)')
@@ -158,22 +161,20 @@ def main():
     for kv in args.env:
         k, _, v = kv.partition('=')
         EXTRA_ENV[k] = v
-    disc = args.disc or regress.find_disc()
+    disc = args.disc or game_run.find_disc()
     if not disc:
         sys.exit('no disc image: pass --disc')
     work = args.work or tempfile.mkdtemp(prefix='sms-vk-compare-')
     ok = True
     try:
         for name in args.runs:
-            spec = RUNS.get(name)
-            if not spec or not spec.get('shots'):
-                sys.exit('unknown run %r (one of %s)' % (name, ', '.join(k for k, v in RUNS.items() if v.get('shots'))))
-            rw = os.path.join(work, name)
-            gl, gl_ok, gl_s = run_once(args.exe, disc, spec, 'opengl', rw, spec['timeout'], args.mem)
+            spec = spec_of(name)
+            rw = os.path.join(work, name.replace(',', '-'))
+            gl, gl_ok, gl_s = run_once(args.exe, disc, spec, 'opengl', rw, args.timeout, args.mem)
             if args.against:
-                vk, vk_ok, vk_s = run_once(args.against, disc, spec, 'opengl', rw, spec['timeout'], args.mem, 'against')
+                vk, vk_ok, vk_s = run_once(args.against, disc, spec, 'opengl', rw, args.timeout, args.mem, 'against')
             else:
-                vk, vk_ok, vk_s = run_once(args.exe, disc, spec, 'vulkan', rw, spec['timeout'], args.mem)
+                vk, vk_ok, vk_s = run_once(args.exe, disc, spec, 'vulkan', rw, args.timeout, args.mem)
             print('%s: OpenGL %s in %.0f s, %s %s in %.0f s' % (name, 'done' if gl_ok else 'INCOMPLETE', gl_s,
                                                               'the other build' if args.against else 'Vulkan',
                                                               'done' if vk_ok else 'INCOMPLETE', vk_s))

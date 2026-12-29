@@ -8,7 +8,6 @@ They are the start of a code-mod framework for the port: a new feature that need
 | [`core/`](core/port_ext.cpp) | the registry: the game's hooks call each registered extension in turn |
 | [`multiplayer/`](multiplayer/README.md) | up to eight players in one game over the network |
 | [`coop/`](coop/README.md) | split-screen co-op: a second player on another controller, as Luigi or the character the launcher chose for them, with a camera and half of the screen of their own |
-| [`demo/`](demo/README.md) | plays Mario from a script, as a player holds the controller, for trailers and footage |
 | [`autosave/`](autosave/README.md) | saves by itself where the game would ask to save, with an indicator and the save sound |
 | [`dualsense/`](dualsense/README.md) | a DualSense's R2 gets harder to pull while it is FLUDD's trigger |
 | [`outfit/`](outfit/README.md) | Mario always wears his Shine shirt, his sunglasses, or both (the launcher's Customize Mario) |
@@ -39,7 +38,7 @@ An extension fills in a `PortExtension` with the hooks it needs, leaving the res
 | `itemTaken` | a `TItem` (coin, blue or red coin, 1-up) is picked up | note it |
 | `allowSaveStates`, `saveStatesOffReason` | the controls or menu ask for a save state | return 0 to refuse, and say why |
 | `hidePlayerModel` | Mario's models are about to be drawn | return 1 to leave them out (and draw the player yourself) |
-| `padRead` | the controllers were read (`PADRead`), before the game sees them | change the input (scripted play, input mods) |
+| `padRead` | the controllers were read (`PADRead`), before the game sees them | change the input (input mods) |
 | `demoCamera` | a camera cutscene is asked for (`TMarDirector::fireStartDemoCamera`) | note it (multiplayer plays it in every game), or return 1 to leave it out |
 | `pollutionClean` | goop is about to be cleaned (`TPollutionManager::clean`) | note it |
 | `objectMove` | an object is about to move this tick, and has (`JDrama::TViewObj::testPerform`) | change what it decides by (`gpMarioPos`) until it has moved |

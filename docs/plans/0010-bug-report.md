@@ -34,7 +34,6 @@ Add the Lucent bug report to the port: a key in the game opens a report of what 
   cancels, the mouse clicks. After Send it says where the report went.
 - Reports live in `bug-reports/` beside the memory card and save state folders
   (`~/.local/share/sms-port/bug-reports` by default); `feedback_inbox.py` picks them up.
-- Test input: `SMS_AUTOTYPE` types text and keys into the form as SDL events while the game is held.
 
 ## Progress
 
@@ -43,7 +42,7 @@ Add the Lucent bug report to the port: a key in the game opens a report of what 
   `state.smsstate`, `settings.txt` and `log.txt`, and the report's `Reproduction.command`, run in its
   folder, loads the state exactly. Pictures: the form (`window-held00035.ppm`), the saved message
   (`window-held00070.ppm`), play going on after it, and the replay at the report's moment.
-- Text typed in a test goes through the GX layer's event dispatch (`GXPC_InjectTextInput`): SDL over
-  sdl2-compat cannot push text events. `SMS_LOAD_STATE` waits for an exact load, since right after a
+- `SMS_LOAD_STATE` waits for an exact load, since right after a
   warp the stage's loader threads are still at work.
 - The overlay font has printable ASCII only, so the form takes those characters.
+- 2026-12-30: `bug_report.py` and `SMS_AUTOTYPE` removed: no check simulates typing or presses.

@@ -14,7 +14,6 @@
 #include "port_platform.h"
 #include "port_savestate.h"
 #include "port_bug_report.h"
-#include "pad.h"
 #include "port_character.h"
 #include "gc_adapter.h"
 #include "gyro_aim.h"
@@ -28,7 +27,6 @@
 #include <strings.h>
 #include <ctype.h>
 #include <math.h>
-#include <dlfcn.h>
 #include <algorithm>
 #include <string>
 #include <chrono>
@@ -108,7 +106,6 @@ __attribute__((weak)) int GXPC_ControllerType(int which);
 __attribute__((weak)) int GXPC_MouseCaptured(void);
 __attribute__((weak)) void GXPC_SetMotionSensors(int on);
 __attribute__((weak)) int GXPC_GameInputBlocked(void);
-__attribute__((weak)) void GXPC_InjectTextInput(const char* utf8);
 __attribute__((weak)) int GXPC_SettingsMenuIsOpen(void);
 __attribute__((weak)) int GXPC_RequestQuit(void);
 }
@@ -824,8 +821,6 @@ int dead_zone(int x)
 	return x < 0 ? -std::min(v, 128) : std::min(v, 127);
 }
 
-void autopress_init();
-
 void init()
 {
 	if (g_inited)
@@ -836,7 +831,7 @@ void init()
 	g_mouseSens         = env_percent("SMS_MOUSE_SENSITIVITY", 0.05f, 10.0f);
 	if (const char* e = getenv("SMS_MOUSE_ORBIT"))
 		port_mouse_orbit = !*e || env_on("SMS_MOUSE_ORBIT");
-	g_backgroundInput   = env_on("SMS_BACKGROUND_INPUT") || env_on("SMS_AUTOPRESS");
+	g_backgroundInput   = env_on("SMS_BACKGROUND_INPUT");
 	// co-op is on unless SMS_COOP=0 (an online game never has it)
 	if (const char* e = getenv("SMS_COOP"))
 		g_coop = !(*e && !env_on("SMS_COOP"));
@@ -923,322 +918,7 @@ void init()
 		port_log("[pad] no GX/SDL event source linked: controller 1 stays idle\n");
 }
 
-// --- Test input: SMS_AUTOPRESS=control@field[+hold],... ------------------------
-// e.g. SMS_AUTOPRESS=start@600,a@900+20 presses Start at retrace 600 and A at
-// 900 (held for 20 retraces; default 8). With the GX layer's SDL window the
-// press goes through the real keyboard path: an SDL key event carrying the
-// control's first bound key is pushed with SDL_PushEvent. Without SDL the key
-// state is set directly.
-struct AutoPress {
-	int control;
-	u32 at, until;
-	bool down, done;
-};
-std::vector<AutoPress> g_auto;
-typedef int (*PushEventFn)(void* ev);
-PushEventFn g_push;
-
-void autopress_init()
-{
-	const char* e = getenv("SMS_AUTOPRESS");
-	if (!e || !*e)
-		return;
-	char buf[1024];
-	strncpy(buf, e, sizeof buf - 1);
-	buf[sizeof buf - 1] = 0;
-	for (char* tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
-		char* at = strchr(tok, '@');
-		if (!at)
-			continue;
-		*at        = 0;
-		u32 hold   = 8;
-		char* plus = strchr(at + 1, '+');
-		if (plus)
-			hold = (u32)atoi(plus + 1);
-		int c = -1;
-		for (int i = 0; i < C_COUNT; i++)
-			if (strcasecmp(kControlNames[i], tok) == 0)
-				c = i;
-		if (c < 0 || g_nbind[c] == 0) {
-			port_log("[pad] SMS_AUTOPRESS: unknown or unbound control '%s'\n", tok);
-			continue;
-		}
-		AutoPress a = { c, (u32)atoi(at + 1), 0, false, false };
-		a.until     = a.at + hold;
-		g_auto.push_back(a);
-	}
-	// Headless runs have no SDL event loop: set the key state directly.
-	if (!(GXPC_IsHeadless && GXPC_IsHeadless()))
-		g_push = (PushEventFn)dlsym(RTLD_DEFAULT, "SDL_PushEvent");
-	port_log("[pad] SMS_AUTOPRESS: %u scripted presses via %s\n", (unsigned)g_auto.size(),
-	         g_push ? "SDL_PushEvent (keyboard path)" : "direct key state");
-}
-
-void send_key(int scancode, bool down)
-{
-	if (g_push && scancode < kMouseBase) {
-		union {
-			sdl::KeyboardEvent k;
-			u8 raw[56];
-		} ev;
-		memset(&ev, 0, sizeof ev);
-		ev.k.type     = down ? sdl::KEYDOWN : sdl::KEYUP;
-		ev.k.state    = down ? 1 : 0;
-		ev.k.scancode = scancode;
-		if (g_push(&ev) >= 0)
-			return;
-	}
-	g_key[scancode] = down;
-}
-
-// Both keys of a two-key binding, the first pressed first.
-void send_binding(int bind, bool down)
-{
-	send_key(combo_first(bind), down);
-	if (combo_second(bind) >= 0)
-		send_key(combo_second(bind), down);
-}
-
-// --- Test input: SMS_AUTOMOUSE=dx:dy[:wheel]@field[+fields],... -------------
-// e.g. SMS_AUTOMOUSE=0:-12@900+20,0:0:-3@1200 moves the mouse 12 pixels up a
-// field for 20 fields from field 900 (as mouse look would read it, captured or
-// not), then scrolls the wheel 3 notches down (out) at 1200.
-struct AutoMouse {
-	int dx, dy, wheel;
-	u32 at, until;
-};
-std::vector<AutoMouse> g_autoMouse;
-
-void automouse_init()
-{
-	const char* e = getenv("SMS_AUTOMOUSE");
-	if (!e || !*e)
-		return;
-	char buf[1024];
-	strncpy(buf, e, sizeof buf - 1);
-	buf[sizeof buf - 1] = 0;
-	for (char* tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
-		AutoMouse m = {};
-		u32 fields  = 1;
-		if (sscanf(tok, "%d:%d:%d@%u+%u", &m.dx, &m.dy, &m.wheel, &m.at, &fields) < 4
-		    && sscanf(tok, "%d:%d@%u+%u", &m.dx, &m.dy, &m.at, &fields) < 3) {
-			port_log("[pad] SMS_AUTOMOUSE: cannot read '%s'\n", tok);
-			continue;
-		}
-		m.until = m.at + (fields ? fields : 1);
-		g_autoMouse.push_back(m);
-	}
-	port_log("[pad] SMS_AUTOMOUSE: %u scripted mouse moves\n", (unsigned)g_autoMouse.size());
-}
-
-// --- Test input: SMS_AUTOCONTROLLER=id:button@field[+fields],id:axis=value@field[+fields],...
-// e.g. SMS_AUTOCONTROLLER=7:6@4700,7:3@4800 presses Start, then Y, on a pretend
-// SDL controller with instance id 7: the events go through on_event as a real
-// controller's would (split-screen co-op's second player). Buttons and axes by
-// SDL number (A 0, B 1, X 2, Y 3, Start 6; axes 0-5). id:gone@field unplugs it.
-struct AutoCtlEvent {
-	s32 which;
-	int button, axis, value; // button >= 0, else axis and value
-	u32 at, until;
-	bool down, done;
-};
-std::vector<AutoCtlEvent> g_autoCtl;
-
-void autocontroller_init()
-{
-	const char* e = getenv("SMS_AUTOCONTROLLER");
-	if (!e || !*e)
-		return;
-	char buf[1024];
-	strncpy(buf, e, sizeof buf - 1);
-	buf[sizeof buf - 1] = 0;
-	for (char* tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
-		AutoCtlEvent a = {};
-		u32 hold       = 8;
-		int which      = 0;
-		if (sscanf(tok, "%d:gone@%u", &which, &a.at) == 2)
-			a.button = -2, hold = 1;
-		else if (sscanf(tok, "%d:%d=%d@%u+%u", &which, &a.axis, &a.value, &a.at, &hold) >= 4)
-			a.button = -1;
-		else if (sscanf(tok, "%d:%d@%u+%u", &which, &a.button, &a.at, &hold) < 3) {
-			port_log("[pad] SMS_AUTOCONTROLLER: cannot read '%s'\n", tok);
-			continue;
-		}
-		a.which = which;
-		a.until = a.at + (hold ? hold : 1);
-		g_autoCtl.push_back(a);
-	}
-	port_log("[pad] SMS_AUTOCONTROLLER: %u scripted controller inputs\n", (unsigned)g_autoCtl.size());
-}
-
-void autocontroller_field(u32 field)
-{
-	for (size_t i = 0; i < g_autoCtl.size(); i++) {
-		AutoCtlEvent& a = g_autoCtl[i];
-		if (a.done || field < a.at || (a.down && field < a.until))
-			continue;
-		const bool down = !a.down;
-		a.down          = true;
-		a.done          = !down;
-		if (a.button == -2) { // unplugged
-			a.done = true;
-			sdl::ControllerDeviceEvent ev = {};
-			ev.type  = sdl::CDEVICEREMOVED;
-			ev.which = a.which;
-			on_event((const union SDL_Event*)&ev);
-			port_log("[pad] autocontroller %d unplugged at field %u\n", (int)a.which, field);
-			continue;
-		}
-		if (a.button >= 0) {
-			sdl::ControllerButtonEvent ev = {};
-			ev.type   = down ? sdl::CBUTTONDOWN : sdl::CBUTTONUP;
-			ev.which  = a.which;
-			ev.button = (u8)a.button;
-			ev.state  = down ? 1 : 0;
-			on_event((const union SDL_Event*)&ev);
-		} else {
-			sdl::ControllerAxisEvent ev = {};
-			ev.type  = sdl::CAXIS;
-			ev.which = a.which;
-			ev.axis  = (u8)a.axis;
-			ev.value = (s16)(down ? a.value : 0);
-			on_event((const union SDL_Event*)&ev);
-		}
-		port_log("[pad] autocontroller %d %s %d %s at field %u\n", (int)a.which, a.button >= 0 ? "button" : "axis",
-		         a.button >= 0 ? a.button : a.axis, down ? "down" : "up", field);
-	}
-}
-
-void automouse_field(u32 field)
-{
-	for (size_t i = 0; i < g_autoMouse.size(); i++) {
-		const AutoMouse& m = g_autoMouse[i];
-		if (field < m.at || field >= m.until)
-			continue;
-		g_mouseDX += m.dx;
-		g_mouseDY += m.dy;
-		if (m.wheel && field == m.at) {
-			zoom_notches(m.wheel);
-			port_log("[pad] automouse wheel %+d at field %u: zoom %.2f\n", m.wheel, field, g_zoomGoal);
-		}
-	}
-}
-
-// --- Test input: SMS_AUTOTYPE=frame:text|frame:{KEY}|... --------------------
-// e.g. SMS_AUTOTYPE="5:Water judders|10:{TAB}|15:{ENTER}" types into the bug
-// report's form: {KEY} (a bindings.txt key name) as the key's press and
-// release, pushed with SDL_PushEvent as a keyboard's would be, and text as text
-// input events through the GX layer's event dispatch (GXPC_InjectTextInput: SDL
-// over sdl2-compat cannot push them). Frames are the form's (port_pad_held_frame).
-struct AutoType {
-	u32 at;
-	std::string text; // or the key below
-	int key;
-};
-std::vector<AutoType> g_autoType;
-PushEventFn g_typePush;
-bool g_autoTypeInited;
-
-void autotype_init()
-{
-	const char* e = getenv("SMS_AUTOTYPE");
-	if (!e || !*e)
-		return;
-	const std::string spec = e;
-	size_t start = 0;
-	while (start <= spec.size()) {
-		size_t end = spec.find('|', start);
-		if (end == std::string::npos)
-			end = spec.size();
-		const std::string item = spec.substr(start, end - start);
-		start = end + 1;
-		const size_t colon = item.find(':');
-		if (colon == std::string::npos) {
-			port_log("[pad] SMS_AUTOTYPE: cannot read '%s'\n", item.c_str());
-			continue;
-		}
-		AutoType a = { (u32)atoi(item.c_str()), item.substr(colon + 1), -1 };
-		if (a.text.size() > 2 && a.text[0] == '{' && a.text[a.text.size() - 1] == '}') {
-			a.key = key_code(a.text.substr(1, a.text.size() - 2).c_str());
-			if (a.key < 0 || a.key >= kMouseBase) {
-				port_log("[pad] SMS_AUTOTYPE: unknown key '%s'\n", a.text.c_str());
-				continue;
-			}
-		}
-		g_autoType.push_back(a);
-	}
-	if (!(GXPC_IsHeadless && GXPC_IsHeadless()))
-		g_typePush = (PushEventFn)dlsym(RTLD_DEFAULT, "SDL_PushEvent");
-	port_log("[pad] SMS_AUTOTYPE: %u scripted entries\n", (unsigned)g_autoType.size());
-}
-
-void autotype_key(int scancode, bool down)
-{
-	union {
-		sdl::KeyboardEvent k;
-		u8 raw[56];
-	} ev;
-	memset(&ev, 0, sizeof ev);
-	ev.k.type     = down ? sdl::KEYDOWN : sdl::KEYUP;
-	ev.k.state    = down ? 1 : 0;
-	ev.k.scancode = scancode;
-	g_typePush(&ev);
-}
-
-void autotype_text(const std::string& text)
-{
-	// SDL's text events carry up to 31 bytes; split between UTF-8 sequences
-	for (size_t at = 0; at < text.size();) {
-		size_t n = std::min<size_t>(31, text.size() - at);
-		while (n > 1 && at + n < text.size() && ((unsigned char)text[at + n] & 0xC0) == 0x80)
-			n--;
-		GXPC_InjectTextInput(text.substr(at, n).c_str());
-		at += n;
-	}
-}
-
 } // namespace
-
-extern "C" void port_pad_held_frame(unsigned frame)
-{
-	if (!g_autoTypeInited) {
-		g_autoTypeInited = true;
-		autotype_init();
-	}
-	if (!g_typePush || !GXPC_InjectTextInput)
-		return;
-	for (size_t i = 0; i < g_autoType.size(); i++) {
-		const AutoType& a = g_autoType[i];
-		if (a.at != frame)
-			continue;
-		port_log("[pad] autotype %s at held frame %u\n", a.text.c_str(), frame);
-		if (a.key >= 0) {
-			autotype_key(a.key, true);
-			autotype_key(a.key, false);
-		} else {
-			autotype_text(a.text);
-		}
-	}
-}
-
-extern "C" void port_pad_autopress_field(u32 field)
-{
-	automouse_field(field);
-	autocontroller_field(field);
-	for (size_t i = 0; i < g_auto.size(); i++) {
-		AutoPress& a = g_auto[i];
-		if (a.done)
-			continue;
-		if (!a.down && field >= a.at) {
-			a.down = true;
-			port_log("[pad] autopress %s down at field %u\n", kControlNames[a.control], field);
-			send_binding(g_bind[a.control][0], true);
-		} else if (a.down && field >= a.until) {
-			a.done = true;
-			send_binding(g_bind[a.control][0], false);
-		}
-	}
-}
 
 // SAVE_STATE's first binding as the pause menu's hint names it
 // (port_savestate.h): the keyboard's key names, or a controller's buttons as
@@ -1976,13 +1656,6 @@ extern "C" u32 PADRead(PADStatus* status)
 	port_fludd_aim_invert_y  = g_invertFluddY;
 	port_close_camera_cstick = g_closeCameraCStick;
 	port_close_camera_mouse  = g_closeCameraMouse;
-	static bool autoInited;
-	if (!autoInited) {
-		autoInited = true;
-		autopress_init();
-		automouse_init();
-		autocontroller_init();
-	}
 	g_reads++;
 	if (g_reads - g_mouseTaken > kMouseKeepReads)
 		g_mouseDX = g_mouseDY = 0;
