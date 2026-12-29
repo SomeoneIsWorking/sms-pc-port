@@ -930,6 +930,10 @@ static const struct {
 	{ "mouse_orbit", "SMS_MOUSE_ORBIT" },             // mouse up/down tilts the camera around Mario
 	{ "close_camera_mouse", "SMS_CLOSE_CAMERA_MOUSE" }, // mouse look turns (and aims in) the Y close-up camera
 	{ "raw_mouse", "SMS_MOUSE_RAW" },                 // raw mouse input; off follows the system's pointer speed
+	{ "gyro_aim", "SMS_GYRO_AIM" },                   // the controller's gyro aims FLUDD: on (default), off
+	{ "gyro_aim_when", "SMS_GYRO_AIM_WHEN" },         // aiming (default), always
+	{ "gyro_aim_speed", "SMS_GYRO_AIM_SPEED" },       // percent, 100 = as far as the controller turns
+	{ "gyro_aim_invert_y", "SMS_GYRO_AIM_INVERT_Y" },
 	{ "cstick_orbit", "SMS_CSTICK_ORBIT" },           // C-stick up/down tilts the camera around Mario
 	{ "background_input", "SMS_BACKGROUND_INPUT" },   // keep input while another window has focus
 	{ "rumble", "SMS_RUMBLE" },                       // controller rumble, on by default
@@ -1157,19 +1161,6 @@ int frame_rate_set(int i)
 	return 1;
 }
 
-// port_sleep_until (port_host.cpp) reads it at every sleep, so it counts from the next retrace. Only
-// Windows has the two ways of sleeping; elsewhere sleeps are always precise and the option is not shown.
-int precise_timer_available()
-{
-#ifdef _WIN32
-	return 1;
-#else
-	return 0;
-#endif
-}
-int precise_timer_get() { return port_precise_timer() != 0; }
-int precise_timer_set(int v) { port_set_precise_timer(v != 0); return 1; }
-
 const PortSetting kRuntimeSettings[] = {
 	{ "skipMovies", PORT_SETTINGS_PAGE_GAMEPLAY, 20, "Skip Cutscenes",
 	  "Skips story movies. Movies playing in the world, like the plaza's, still play.", 0, NULL, off_on_count,
@@ -1177,9 +1168,6 @@ const PortSetting kRuntimeSettings[] = {
 	{ "frameRate", PORT_SETTINGS_PAGE_DISPLAY, 80, "Frame Rate",
 	  "Gameplay frames per second, from the next area. 120 only if started at 120.", 1, NULL, frame_rate_count,
 	  frame_rate_name, frame_rate_get, frame_rate_set },
-	{ "preciseTimer", PORT_SETTINGS_PAGE_DISPLAY, 85, "Precise Frame Timing",
-	  "Steadier frame times and less judder, for a little more CPU use.", 0, precise_timer_available,
-	  off_on_count, off_on_name, precise_timer_get, precise_timer_set },
 	{ "heatHaze", PORT_SETTINGS_PAGE_GRAPHICS, 90, "Heat-Wave Effect",
 	  "The shimmer over hot, sunny areas. Off clears the picture and saves a little.", 0, NULL, off_on_count,
 	  off_on_name, heat_haze_get, heat_haze_set },

@@ -9,6 +9,8 @@ Direction: `decomp-patches` call `src/`; `src/` calls `platform/` through `src/p
 | `platform/gx/src/gx_texture.cpp` | texture decoding, swapping a disc picture for a button or controller | `promptTexture` |
 | `src/button_words.cpp` | buttons and sticks named in words in messages | `port_button_words`, `port_button_words_label` |
 | `platform/misc/menu_letters.cpp`, `letter_art.cpp` | the menu words' lettering, letter by letter; decoding and measuring word pictures | `port_menu_letter` |
+| `platform/pad/gyro_aim.*` | the controller's motion sensors as a turn: rest error, gravity, speed | `port_gyro_take` |
+| `src/gyro_fludd.cpp` | what the gyro's turn aims, by what Mario does | `port_gyro_fludd.h` |
 | `src/pause_item_art.cpp` | the pause menu's added words (OPTIONS, QUIT GAME) | `port_pause_item_art.h` |
 | `src/menu_draw.cpp` | drawing for menus made by the port: text, lettering, headings, art, fills, sounds | `PortMenu` |
 | `src/settings_menu.cpp` | OPTIONS: pages, rows, motion | `SettingsMenuOpen` |

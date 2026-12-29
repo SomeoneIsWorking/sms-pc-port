@@ -69,19 +69,10 @@ def check_readme() -> None:
             raise SystemExit(f"[release] README.md does not name the disc's {value} (packaging/product.json)")
 
 
-def default_settings() -> str:
-    """The checkout's settings.txt, drawing at the screen's own resolution."""
-    text = (ROOT / "settings.txt").read_text(encoding="utf-8")
-    changed = text.replace("# resolution = 1\n", "resolution = auto\n")
-    if changed == text:
-        raise SystemExit("[release] settings.txt has no '# resolution = 1' line to set")
-    return changed
-
-
 def beside_the_programs(folder: Path) -> None:
     """The files both systems' programs look for in their own folder."""
     check_readme()
-    (folder / "default-settings.txt").write_text(default_settings(), encoding="utf-8")
+    shutil.copy2(ROOT / "settings.txt", folder / "default-settings.txt")
     shutil.copy2(archives.unpack(archives.DEJAVU, build.DOWNLOADS) / "ttf" / "DejaVuSans.ttf", folder)
 
 

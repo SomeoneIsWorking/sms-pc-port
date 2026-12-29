@@ -326,6 +326,8 @@ target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/radar.cpp)
 target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/button_words.cpp)
 # A skips where Mario cannot be moved (port_fast_forward.h).
 target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/fast_forward.cpp)
+# What the controller's turn aims (port_gyro_fludd.h).
+target_sources(sms_game PRIVATE ${SMS_PORT_SRC}/gyro_fludd.cpp)
 # port_include must stay ahead of the game headers: its dolphin/types.h
 # overrides the decomp's (LP64 integer widths, weak AT_ADDRESS globals).
 if(DEFINED SMS_CP932_ROOT)
@@ -557,6 +559,15 @@ if(SMS_GX_BUILD_TESTS AND NOT WIN32)
   set_target_properties(sms_button_words_test PROPERTIES CXX_STANDARD 11)
   target_compile_options(sms_button_words_test PRIVATE -Wall -Wextra)
   add_test(NAME sms_button_words_test COMMAND sms_button_words_test)
+  # Gyro aim, from SDL's sensor events to the angle the game takes (platform/pad/tests/gyro_aim_test.cpp).
+  add_executable(sms_gyro_aim_test platform/pad/tests/gyro_aim_test.cpp platform/pad/pad.cpp platform/pad/gyro_aim.cpp)
+  target_include_directories(sms_gyro_aim_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/platform
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/pad ${CMAKE_CURRENT_SOURCE_DIR}/platform/paths
+    ${SMS_PORT_SRC} ${SMS_PORT_SRC}/port_include ${SMS_DECOMP_INCLUDE_DIRS})
+  target_compile_definitions(sms_gyro_aim_test PRIVATE ${SMS_COMMON_DEFS})
+  set_target_properties(sms_gyro_aim_test PROPERTIES CXX_STANDARD 11 CXX_EXTENSIONS ON)
+  target_link_libraries(sms_gyro_aim_test PRIVATE ${CMAKE_DL_LIBS})
+  add_test(NAME sms_gyro_aim_test COMMAND sms_gyro_aim_test)
 endif()
 if(APPLE)
   # Apple ld: -force_load pulls every member (like --whole-archive).

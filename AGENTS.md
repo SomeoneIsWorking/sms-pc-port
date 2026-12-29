@@ -10,7 +10,7 @@ The shared rules are the global `AGENTS.md`; this file holds the repository's fa
 - Build: `cmake -S . -B build/linux-64`, then `make -C build/linux-64 -j4 sms`. A patch or new file needs
   the configure step again.
 - Focused tests: configure with `-DSMS_GX_BUILD_TESTS=ON`; `sms_port_settings_test`,
-  `sms_button_words_test`. Scripted runs of the game are in `tools/regress/`.
+  `sms_button_words_test`, `sms_gyro_aim_test`. Scripted runs of the game are in `tools/regress/`.
 - A scripted run needs `SMS_HIDDEN_WINDOW=1`, its own `SMS_SAVE_DIR`, and a copy of
   `tools/regress/empty-settings.txt` as `SMS_SETTINGS`: the options menu writes to that file.
 - `SMS_WARP`, `SMS_AUTOPRESS`, `SMS_WINDOW_SHOTS` and the rest are in `docs/DEVELOPMENT.md`.

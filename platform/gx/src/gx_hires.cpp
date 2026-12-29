@@ -573,14 +573,11 @@ static void requestTexture(const std::string& name, uint32_t w, uint32_t h, int 
 // "Prefetch Custom Textures" does: the UHD pack takes about 4 GB of video
 // memory); 0 reads each texture when it is first drawn, showing the original
 // until it is ready.
-static std::atomic<int> s_mode{-1};  // 0, 1 or 2: the variable's, then the settings menu's; -1 not read yet
 static int configuredMode() {
-    int mode = s_mode.load();
-    if (mode < 0) {
+    static const int mode = [] {
         const char* e = getenv("SMS_TEXTURE_PACK_PRELOAD");
-        mode = !e || !*e ? 1 : !strcmp(e, "all") ? 2 : (atoi(e) != 0 || !strcmp(e, "on")) ? 1 : 0;
-        s_mode = mode;
-    }
+        return !e || !*e ? 1 : !strcmp(e, "all") ? 2 : (atoi(e) != 0 || !strcmp(e, "on")) ? 1 : 0;
+    }();
     return mode;
 }
 static int preloadMode() { return syncLoading() ? 0 : configuredMode(); }
@@ -1167,7 +1164,6 @@ static void worker() {
             std::lock_guard<std::mutex> lk(s_mu);
             (req.kind == DEMAND ? s_busy : s_busyPack) = false;
             if (s_stop) return;
-            if (req.kind == PACK && s_mode.load() != 2) req.kind = DEMAND;  // read as "all" ended (dropPack)
             s_decodedBytes += bytes;
             if (req.kind == DEMAND) s_decodedDemand++;
             if (req.kind == PACK) {
@@ -1227,25 +1223,6 @@ static void requestPack() {
         unsigned w = 0, h = 0;
         if (sscanf(kv.first.c_str(), "tex1_%ux%u", &w, &h) == 2 && w && h) requestTexture(kv.first, w, h, PACK);
     }
-}
-
-// Leaving "all" (the settings menu): the pack's textures not yet read are forgotten, so a draw asks
-// for its own as usual, and the ones read already are sent like any other, since nothing but a load
-// in "all" takes them as the pack's.
-static void dropPack() {
-    std::lock_guard<std::mutex> lk(s_mu);
-    for (const Request& r : s_packQueue)
-        if (s_packPending.count(r.name)) s_requested.erase(r.name);
-    s_packQueue.clear();
-    s_packPending.clear();
-    for (Decoded& d : s_decoded)
-        if (d.request.kind == PACK) {
-            d.request.kind = DEMAND;
-            s_decodedDemand++;
-            s_decodedPack--;
-            s_decodedPackBytes -= d.bytes;
-        }
-    s_cv.notify_all();
 }
 
 // The completion worker makes the compressed levels a replacement's file
@@ -1752,19 +1729,6 @@ bool hiresImage(const uint8_t* data, uint32_t fmt, uint32_t w, uint32_t h, std::
 }
 bool hiresHasPack() { return hiresEnabled() && s_packFiles > 0; }
 void hiresSetActive(bool on) { s_off = !on; }
-
-// 0 reads each texture as drawn, 1 prepares what a stage's resources name while it loads, 2 reads
-// and keeps the whole pack too.
-int hiresLoadMode() { return configuredMode(); }
-void hiresSetLoadMode(int mode) {
-    mode = mode >= 2 ? 2 : mode <= 0 ? 0 : 1;
-    const int was = configuredMode();
-    if (mode == was) return;
-    s_mode = mode;
-    if (s_state != 1) return;
-    if (mode == 2) requestPack();
-    else if (was == 2) dropPack();
-}
 
 HiresStats hiresStats() {
     std::lock_guard<std::mutex> lk(s_mu);

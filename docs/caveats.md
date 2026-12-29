@@ -14,3 +14,7 @@
   comment (`platform/port_runtime.cpp`). The game asks again each time. Lifted by quoting values.
 - 2026-12-22: RecompLauncher's `RECOMPLAUNCHER_PAD` is not read: only Xbox pictures come with the game. Lifted
   with the other sets (above).
+- 2026-12-29: in split screen the gyro aims for the first player only (`src/gyro_fludd.cpp`). Lifted by keeping a
+  turn for each controller.
+- 2026-12-29: with openSU's own "Gyro as mouse while held" mapped, mouse and gyro both turn the aim. Lifted by turning
+  one of them off.

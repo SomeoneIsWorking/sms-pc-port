@@ -313,8 +313,7 @@ const uint8_t* promptStartImage(int* size) {
 // The settings menu's choices (gx_settings_extra.cpp), changed while the game runs. Every bind of a
 // button picture and every glyph the font draws asks for the style again, so a change shows at the
 // next draw. The style is 0 the game's own (GameCube), 1 automatic, then Xbox, PlayStation, Steam
-// Deck, Nintendo and keyboard; the pad is 0 matched to the controller, then GameCube, Xbox,
-// PlayStation, Steam Deck and Nintendo.
+// Deck, Nintendo and keyboard.
 int promptsStyle() {
     init();
     if (s_auto) return 1;
@@ -326,11 +325,6 @@ bool promptsHasStyle(int style) {
     return style == 1 || (style >= 0 && style <= S_COUNT && drawable(style == 0 ? S_GAMECUBE : style - 1));
 }
 
-bool promptsHasPad(int pad) {
-    init();
-    return pad == 0 || (pad > 0 && pad <= S_NINTENDO + 1 && drawable(pad - 1));
-}
-
 // False when the style's pictures cannot be read (the old style stays).
 bool promptsSetStyle(int style) {
     if (!promptsHasStyle(style)) return false;
@@ -338,18 +332,6 @@ bool promptsSetStyle(int style) {
     if (style != 1) s_fixed = style == 0 ? S_GAMECUBE : style - 1;
     if (s_auto) logmsg("button prompts: automatic, controllers as %s", s_pad < 0 ? "matched" : kStyleNames[s_pad]);
     else logmsg("button prompts: %s", kStyleNames[s_fixed]);
-    return true;
-}
-
-int promptsPad() {
-    init();
-    return s_pad + 1;
-}
-
-bool promptsSetPad(int pad) {
-    if (!promptsHasPad(pad)) return false;
-    s_pad = pad - 1;
-    if (s_auto) logmsg("button prompts: automatic, controllers as %s", s_pad < 0 ? "matched" : kStyleNames[s_pad]);
     return true;
 }
 

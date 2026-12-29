@@ -28,7 +28,7 @@ const char* const kPageHints[PORT_SETTINGS_PAGE_COUNT] = {
     "How sharp and detailed the picture is.",
     "The window, the screen's shape, colours and frame rate.",
     "How loud the game, its music and its sounds are.",
-    "How the camera and FLUDD's aim turn, with the stick or the mouse.",
+    "How the camera and FLUDD's aim turn, with the stick, the mouse or the gyro.",
     "The triggers, the sticks, rumble and the buttons shown.",
     "Saving, cutscenes and who you play as.",
     "What is shown over the picture, and where.",
@@ -45,16 +45,16 @@ struct PresetValue {
 };
 struct Preset {
     const char* name;
-    PresetValue values[7];
+    PresetValue values[6];
 };
 const Preset kPresets[] = {
-    {"Low", {{"resolution", "Native"}, {"msaa", "Off"}, {"fxaa", "Off"}, {"anisotropic", "Off"}, {"sharpen", "Off"},
+    {"Low", {{"msaa", "Off"}, {"fxaa", "Off"}, {"anisotropic", "Off"}, {"sharpen", "Off"},
              {"presentFilter", "Bilinear"}, {"heatHaze", "Off"}}},
-    {"Medium", {{"resolution", "2x"}, {"msaa", "Off"}, {"fxaa", "On"}, {"anisotropic", "4x"}, {"sharpen", "Off"},
+    {"Medium", {{"msaa", "Off"}, {"fxaa", "On"}, {"anisotropic", "4x"}, {"sharpen", "Off"},
                 {"presentFilter", "Bilinear"}, {"heatHaze", "On"}}},
-    {"High", {{"resolution", "3x"}, {"msaa", "4x"}, {"fxaa", "On"}, {"anisotropic", "8x"}, {"sharpen", "Off"},
+    {"High", {{"msaa", "4x"}, {"fxaa", "On"}, {"anisotropic", "8x"}, {"sharpen", "Off"},
               {"presentFilter", "Bilinear"}, {"heatHaze", "On"}}},
-    {"Ultra", {{"resolution", "4x"}, {"msaa", "8x"}, {"fxaa", "On"}, {"anisotropic", "16x"}, {"sharpen", "Off"},
+    {"Ultra", {{"msaa", "8x"}, {"fxaa", "On"}, {"anisotropic", "16x"}, {"sharpen", "Off"},
                {"presentFilter", "Bilinear"}, {"heatHaze", "On"}}},
 };
 const int kPresetCount = int(sizeof kPresets / sizeof kPresets[0]);
@@ -126,7 +126,7 @@ int presetSet(int value) {
 
 const PortSetting kPreset = {
     "graphicsPreset", PORT_SETTINGS_PAGE_GRAPHICS, 5, "Graphics Preset",
-    "Sets resolution, smoothing and filtering together. Custom is your own mix.", 0, presetAvailable, presetCount,
+    "Sets smoothing, filtering and effects together. Custom is your own mix.", 0, presetAvailable, presetCount,
     presetName, presetGet, presetSet};
 
 void build() {
@@ -154,8 +154,6 @@ void build() {
     t = mp_port_settings(&n);
     add(t, n);
     t = port_character_settings(&n);
-    add(t, n);
-    t = port_card_settings(&n);
     add(t, n);
     t = autosave_port_settings(&n);
     add(t, n);
@@ -195,27 +193,21 @@ const Words kWords[] = {
     {"presentFilter", {{"Bilinear", "\"bilinear\""}, {"Sharp", "\"sharp\""}, {"Nearest", "\"nearest\""}, {"FSR 1", "\"fsr\""}, {"NIS", "\"nis\""}}},
     {"fsrMode", {{"Native", "\"native\""}, {"Quality", "\"quality\""}, {"Balanced", "\"balanced\""}, {"Performance", "\"performance\""},
                  {"Ultra Performance", "\"ultraperformance\""}}},
-    {"textureLoading", {{"Per Stage", "\"stage\""}, {"All At Once", "\"all\""}, {"While Playing", "\"play\""}}},
     {"fullscreenMode", {{"Borderless", "\"desktop\""}, {"Exclusive", "\"exclusive\""}}},
     {"widescreen", {{"Original (4 by 3)", "\"off\""}, {"16 by 10", "\"16:10\""}, {"16 by 9", "\"16:9\""}, {"21 by 9", "\"21:9\""}}},
-    {"aspect", {{"Keep", "\"keep\""}, {"Stretch", "\"stretch\""}, {"Whole Multiples", "\"integer\""}}},
-    {"colorSpace", {{"Off", "\"off\""}, {"NTSC-M", "\"ntsc-m\""}, {"NTSC-J", "\"ntsc-j\""}, {"PAL", "\"pal\""}}},
-    {"gameGamma", {{"Off", "\"off\""}, {"2.2", "\"2.2\""}, {"2.35", "\"2.35\""}, {"2.5", "\"2.5\""}, {"2.8", "\"2.8\""}}},
-    {"displayGamma", {{"sRGB", "\"srgb\""}, {"2.2", "\"2.2\""}, {"2.4", "\"2.4\""}}},
+    {"gyroAimWhen", {{"While Aiming", "\"aiming\""}, {"Always", "\"always\""}}},
     {"vsync", {{"Off", "\"off\""}, {"On", "\"on\""}, {"Adaptive", "\"adaptive\""}}},
     {"buttonPrompts", {{"GameCube", "\"gamecube\""}, {"Auto", "\"auto\""}, {"Xbox", "\"xbox\""}, {"PlayStation", "\"playstation\""},
                        {"Steam Deck", "\"steamdeck\""}, {"Nintendo", "\"nintendo\""}, {"Keyboard", "\"keyboard\""}}},
-    {"promptPad", {{"Match", "\"match\""}, {"GameCube", "\"gamecube\""}, {"Xbox", "\"xbox\""}, {"PlayStation", "\"playstation\""},
-                   {"Steam Deck", "\"steamdeck\""}, {"Nintendo", "\"nintendo\""}}},
 };
 // Off and On, as false and true.
-const char* const kSwitches[] = {"mpCollision", "fxaa", "heatHaze", "textures", "shaderWarmup", "fullscreen", "hudEdges", "overlay", "hdr",
+const char* const kSwitches[] = {"mpCollision", "fxaa", "heatHaze", "textures", "fullscreen", "hudEdges", "overlay", "hdr",
                                  "hdrCalibration", "skipMovies", "invertCameraX", "invertCameraY", "freeCamera", "mouseCamera",
-                                 "closeCameraMouse", "cstickOrbit", "rawMouse", "invertFluddAimY", "preciseTimer"};
+                                 "closeCameraMouse", "cstickOrbit", "gyroAim", "gyroAimInvertY", "rawMouse", "invertFluddAimY"};
 // Whole numbers, as shown; Off is 0.
-const char* const kNumbers[] = {"sharpen", "brightness", "frameRate", "hdrPaperWhite", "hdrPeak", "hdrContrast", "hdrSaturation",
-                                "hdrHighlights", "volume", "musicVolume", "sfxVolume", "cameraSpeed", "mouseSensitivity",
-                                "softTrigger", "stickDeadzone", "rumbleStrength", "fluddTrigger", "mpMaxPlayers"};
+const char* const kNumbers[] = {"sharpen", "brightness", "frameRate", "hdrPaperWhite", "hdrPeak",
+                                "volume", "musicVolume", "sfxVolume", "cameraSpeed", "mouseSensitivity", "gyroAimSpeed",
+                                "stickDeadzone", "rumbleStrength", "fluddTrigger", "mpMaxPlayers"};
 // 2x and so on as the number; Native is 1 and Off 0.
 const char* const kTimes[] = {"resolution", "msaa", "anisotropic"};
 
@@ -368,25 +360,26 @@ struct FileKey {
 const FileKey kFileKeys[] = {
     {"resolution", "SMS_GX_SCALE"}, {"msaa", "SMS_MSAA"}, {"fxaa", "SMS_FXAA"}, {"anisotropic", "SMS_ANISO"},
     {"sharpen", "SMS_SHARPEN"}, {"presentFilter", "SMS_PRESENT_FILTER"}, {"fsrMode", "SMS_FSR_MODE"},
-    {"textures", "SMS_TEXTURE_PACKS"}, {"shaderWarmup", "SMS_GX_SHADER_WARMUP"}, {"heatHaze", "SMS_HEAT_HAZE"},
-    {"widescreen", "SMS_WIDESCREEN"}, {"aspect", "SMS_ASPECT"}, {"colorSpace", "SMS_COLOR_SPACE"},
-    {"gameGamma", "SMS_GAME_GAMMA"}, {"displayGamma", "SMS_DISPLAY_GAMMA"}, {"frameRate", "SMS_FRAME_RATE"},
-    {"preciseTimer", "SMS_PRECISE_TIMER"}, {"vsync", "SMS_VSYNC"}, {"overlay", "SMS_OVERLAY"}, {"hdr", "SMS_HDR"},
-    {"hdrPaperWhite", "SMS_HDR_PAPER_WHITE"}, {"hdrPeak", "SMS_HDR_PEAK"}, {"hdrContrast", "SMS_HDR_CONTRAST"},
-    {"hdrSaturation", "SMS_HDR_SATURATION"}, {"hdrHighlights", "SMS_HDR_HIGHLIGHTS"},
-    {"buttonPrompts", "SMS_BUTTON_PROMPTS"}, {"promptPad", "SMS_BUTTON_PROMPT_PAD"}, {"skipMovies", "SMS_SKIP_MOVIES"},
+    {"textures", "SMS_TEXTURE_PACKS"}, {"heatHaze", "SMS_HEAT_HAZE"},
+    {"widescreen", "SMS_WIDESCREEN"},
+    {"frameRate", "SMS_FRAME_RATE"},
+    {"vsync", "SMS_VSYNC"}, {"overlay", "SMS_OVERLAY"}, {"hdr", "SMS_HDR"},
+    {"hdrPaperWhite", "SMS_HDR_PAPER_WHITE"}, {"hdrPeak", "SMS_HDR_PEAK"},
+    {"buttonPrompts", "SMS_BUTTON_PROMPTS"}, {"skipMovies", "SMS_SKIP_MOVIES"},
     {"volume", "SMS_VOLUME"}, {"musicVolume", "SMS_MUSIC_VOLUME"}, {"sfxVolume", "SMS_SFX_VOLUME"},
-    {"softTrigger", "SMS_SOFT_TRIGGER"}, {"stickDeadzone", "SMS_STICK_DEADZONE"}, {"fluddTrigger", "SMS_FLUDD_TRIGGER"},
+    {"stickDeadzone", "SMS_STICK_DEADZONE"}, {"fluddTrigger", "SMS_FLUDD_TRIGGER"},
     {"invertCameraX", "SMS_CAMERA_INVERT_X"}, {"invertCameraY", "SMS_CAMERA_INVERT_Y"},
     {"invertFluddAimY", "SMS_FLUDD_AIM_INVERT_Y"}, {"freeCamera", "SMS_FREE_CAMERA"}, {"cstickOrbit", "SMS_CSTICK_ORBIT"},
     {"cameraSpeed", "SMS_CAMERA_SPEED"}, {"mouseCamera", "SMS_MOUSE_CAMERA"}, {"closeCameraMouse", "SMS_CLOSE_CAMERA_MOUSE"},
     {"mouseSensitivity", "SMS_MOUSE_SENSITIVITY"}, {"rawMouse", "SMS_MOUSE_RAW"},
+    {"gyroAim", "SMS_GYRO_AIM"}, {"gyroAimWhen", "SMS_GYRO_AIM_WHEN"}, {"gyroAimSpeed", "SMS_GYRO_AIM_SPEED"},
+    {"gyroAimInvertY", "SMS_GYRO_AIM_INVERT_Y"},
     {"mpName", "SMS_MULTIPLAYER_NAME"}, {"mpMaxPlayers", "SMS_MULTIPLAYER_MAX_PLAYERS"},
     {"mpCollision", "SMS_MULTIPLAYER_COLLISION"},
 };
 // Off and On, which the launcher does not save: as off and on.
 const FileKey kFileSwitches[] = {
-    {"autoSave", "SMS_AUTO_SAVE"}, {"cardPrompts", "SMS_CARD_PROMPTS"}, {"instantSaves", "SMS_INSTANT_SAVES"},
+    {"autoSave", "SMS_AUTO_SAVE"},
 };
 // Options settings.txt has no line for: the preset's own settings are saved one by one, and the others
 // are only the launcher's.
@@ -451,8 +444,6 @@ void recordForFile(const PortSetting* s, int index, const char* text) {
         fileLine("SMS_RUMBLE_STRENGTH", out);
     } else if (!strcmp(id, "hudEdges")) {
         fileLine("SMS_WIDESCREEN_HUD", word == "true" ? "edges" : "centre");
-    } else if (!strcmp(id, "textureLoading")) {  // per stage, all at once, while playing
-        fileLine("SMS_TEXTURE_PACK_PRELOAD", word == "all" ? "all" : word == "play" ? "0" : "1");
     } else if (!strcmp(id, "exclusiveResolution")) {  // desktop: no size
         fileLine("SMS_FULLSCREEN_MODE", word == "desktop" ? "" : word);
     } else if (!strcmp(id, "fullscreenMode")) {  // and a fullscreen that is on goes to it

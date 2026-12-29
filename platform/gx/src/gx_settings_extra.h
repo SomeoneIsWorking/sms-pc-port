@@ -34,28 +34,16 @@ void hdrDisable();
 bool hdrCanEnable();
 
 // gx_prompts.cpp. The style is 0 the game's own (GameCube), 1 automatic, 2 Xbox, 3 PlayStation,
-// 4 Steam Deck, 5 Nintendo, 6 keyboard; the pad (for automatic) is 0 matched to the controller, then
-// GameCube, Xbox, PlayStation, Steam Deck, Nintendo. The setters are false where the style's pictures cannot be read.
+// 4 Steam Deck, 5 Nintendo, 6 keyboard. The setter is false where the style's pictures cannot be read.
 int promptsStyle();
 bool promptsHasStyle(int style);  // whether it has pictures (Auto and the game's own always)
 bool promptsSetStyle(int style);
-int promptsPad();
-bool promptsHasPad(int pad);
-bool promptsSetPad(int pad);
 
-// gx_hires.cpp. Whether the replacements are shown (the pack is found at the start: hiresEnabled),
-// and when they are read: 0 as drawn, 1 as a stage loads, 2 the whole pack.
+// gx_hires.cpp. Whether the replacements are shown (the pack is found at the start: hiresEnabled).
 bool hiresActive();
 void hiresSetActive(bool on);
 // Texture packs were found (not only Mario's look, SMS_MARIO_LOOK, which stays when they are off).
 bool hiresHasPack();
-int hiresLoadMode();
-void hiresSetLoadMode(int mode);
-
-// gx_shader.cpp. The warm-up when a stage loads: available where its tables are loaded.
-bool shaderWarmupAvailable();
-bool shaderWarmupWanted();
-void shaderSetWarmup(bool on);
 
 }  // namespace gx
 

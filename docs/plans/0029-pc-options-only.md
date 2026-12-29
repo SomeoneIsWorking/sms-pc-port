@@ -23,3 +23,5 @@ Asked for by the user on 2026-12-29 (Fedora desktop), for the next release.
   highlights, HD texture loading, shader warm-up, precise frame timing, prompt controller, soft trigger depth, memory
   card prompts, instant saves. The performance overlay shows only with `developer_tools`, as before. The list is the
   agent's; the user has not seen it.
+- 2026-12-29: built; `sms_port_settings_test` passes, and a game with no resolution set starts on Auto (1280x800 on
+  screen, scale 1.67).

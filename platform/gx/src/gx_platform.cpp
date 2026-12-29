@@ -1296,10 +1296,9 @@ uint32_t GXPC_FrameCount(void) { return s_frame; }
 
 int GXPC_InitAuto(float efbScale) {
     if (rendererReady()) return 1;
-    if (const char* e = getenv("SMS_GX_SCALE")) {
-        if (!strcmp(e, "auto")) setAutoResolution(true);  // set from the window once it is open
-        else efbScale = atof(e) >= 1.0 ? std::min(8.0f, float(atof(e))) : efbScale;
-    }
+    const char* scale = getenv("SMS_GX_SCALE");
+    if (!scale || !*scale || !strcmp(scale, "auto")) setAutoResolution(true);  // set from the window once it is open
+    else if (atof(scale) >= 1.0) efbScale = std::min(8.0f, float(atof(scale)));
     if (envTrue("SMS_VSYNC")) s_vsync = strcmp(getenv("SMS_VSYNC"), "adaptive") == 0 ? -1 : 1;
     // SMS_GX_BACKEND=none: no window, no context, nothing drawn (a dedicated
     // server: the game runs on, as on a computer with no OpenGL at all)
@@ -1474,6 +1473,22 @@ extern "C" int GXPC_ControllerType(int which) {
     return -1;
 }
 
+// Gyro aim's sensors (platform/pad): they run only while it wants them, on every controller that has them.
+static bool s_motionSensors;
+static void applyMotionSensors(const Pad& p) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    for (SDL_SensorType sensor : {SDL_SENSOR_ACCEL, SDL_SENSOR_GYRO})
+        if (SDL_GameControllerHasSensor(p.c, sensor) &&
+            SDL_GameControllerSetSensorEnabled(p.c, sensor, s_motionSensors ? SDL_TRUE : SDL_FALSE) != 0)
+            logmsg("controller %d: its motion sensor did not start: %s", int(p.id), SDL_GetError());
+#endif
+}
+extern "C" void GXPC_SetMotionSensors(int on) {
+    if (s_motionSensors == (on != 0)) return;
+    s_motionSensors = on != 0;
+    for (const Pad& p : s_pads) applyMotionSensors(p);
+}
+
 int GXPC_QuitPromptStep(void) {
 #ifdef SMS_GX_HAVE_SDL2
     if (quitPromptVisible()) heldPresent();
@@ -1538,7 +1553,13 @@ void dispatchEvent(SDL_Event& ev) {
                 s_pads.push_back({c, SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(c)),
                                   int(SDL_GameControllerGetType(c)), name ? name : ""});
                 // in the log, so one controller seen twice (a remapper's beside it) shows
-                logmsg("controller %d connected: %s", int(s_pads.back().id), name ? name : "(no name)");
+                bool gyro = false;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+                gyro = SDL_GameControllerHasSensor(c, SDL_SENSOR_GYRO) == SDL_TRUE;
+#endif
+                logmsg("controller %d connected: %s%s", int(s_pads.back().id), name ? name : "(no name)",
+                       gyro ? ", with a gyro" : "");
+                if (s_motionSensors) applyMotionSensors(s_pads.back());
                 if (s_rumblePad < 0) s_rumblePad = s_pads.back().id;
             }
         }

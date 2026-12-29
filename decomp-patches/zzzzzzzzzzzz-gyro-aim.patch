@@ -1,0 +1,153 @@
+Reason: port: gyro aim (src/gyro_fludd.cpp): the controller's turn adds to the close-up view, the coaster's aim view, the spray-in-place stance and the run while spraying, and to the camera when it is set to Always
+--- a/src/Camera/CameraNotice.cpp
++++ b/src/Camera/CameraNotice.cpp
+@@ -263,6 +263,7 @@
+ // does not jump by it when the close-up view closes.
+ extern "C" int port_close_camera_mouse;
+ extern "C" int port_camera_take_mouse(f32* dx, f32* dy);
++#include "port_gyro_fludd.h"
+ #endif
+ 
+ // TODO (closure batch 87): pure frame gap, 0x70 vs 0x40. The one named local
+@@ -296,6 +297,7 @@
+ 		stickX += MsClamp(mouseX, -8.0f, 8.0f);
+ 		stickY += MsClamp(mouseY, -8.0f, 8.0f);
+ 	}
++	const s16 gyroYaw = port_gyro_view_yaw();
+ #endif
+ 
+ 	if (mTargetFreezeFrames == 0) {
+@@ -307,7 +309,11 @@
+ 
+ 	if (mPosFreezeFrames == 0) {
+ 		if (unk64 & CAMERA_FLAG_NOTICE_ACTIVE) {
++#ifdef TARGET_PC
++			if (stickX != 0.0f || gyroYaw != 0) {
++#else
+ 			if (stickX != 0.0f) {
++#endif
+ 				rotateY_ByStickX_(stickX);
+ 			} else {
+ 				calcNoticeTargetYrot_(mNoticeActor->mPosition);
+@@ -315,6 +321,11 @@
+ 		} else {
+ 			rotateY_ByStickX_(stickX);
+ 		}
++#ifdef TARGET_PC
++		mCurrentTarget.mYaw += gyroYaw;
++		mCurrentTarget.unk28 = port_gyro_view_ratio(
++		    mCurrentTarget.unk28, mCurrentParams->mXAngleMin, mCurrentParams->mXAngleMax);
++#endif
+ 		({ typedef __typeof__(rotateX_ByStickY_(stickY)) sms_mod_r_; void* sms_mod_t_ = SMS_MOD_SITE(0x800293B4); if (sms_mod_t_) ((__typeof__(sms_mod_as_free(static_cast<sms_mod_r_ (CPolarSubCamera::*)(float)>(&CPolarSubCamera::rotateX_ByStickY_))))sms_mod_t_)(this, stickY); else rotateX_ByStickY_(stickY); });
+ 	}
+ 
+--- a/src/Camera/CameraJetCoaster.cpp
++++ b/src/Camera/CameraJetCoaster.cpp
+@@ -28,6 +28,7 @@
+ // close-up camera (zzz-camera-05), and in the view from behind the car it moves
+ // the camera as the C-stick does. The aim view's left/right stays the car's.
+ extern "C" int port_camera_take_mouse(f32* dx, f32* dy);
++#include "port_gyro_fludd.h"
+ #endif
+ 
+ // NOTE: it is weak but I don't want to put it in the header since it's pretty
+@@ -149,6 +150,10 @@
+ 			getNozzleTopPos_(&mCurrentTarget.mTarget);
+ 
+ 		if (mPosFreezeFrames == 0) {
++#ifdef TARGET_PC
++			mCurrentTarget.unk28 = port_gyro_view_ratio(
++			    mCurrentTarget.unk28, mCurrentParams->mXAngleMin, mCurrentParams->mXAngleMax);
++#endif
+ 			({ typedef __typeof__(rotateX_ByStickY_(stickY)) sms_mod_r_; void* sms_mod_t_ = SMS_MOD_SITE(0x80031104); if (sms_mod_t_) ((__typeof__(sms_mod_as_free(static_cast<sms_mod_r_ (CPolarSubCamera::*)(float)>(&CPolarSubCamera::rotateX_ByStickY_))))sms_mod_t_)(this, stickY); else rotateX_ByStickY_(stickY); });
+ 			mCurrentTarget.mPitch = calcAngleXFromXRotRatio_();
+ 			mCurrentTarget.mYaw   = gpMarioOriginal->mToroccoAngle;
+--- a/src/Camera/CameraNormal.cpp
++++ b/src/Camera/CameraNormal.cpp
+@@ -41,6 +41,7 @@
+ extern "C" int port_close_camera_mouse, port_camera_mouse_busy, port_coop_in_p2;
+ extern "C" int port_stance_mouse_turn;
+ extern "C" f32 port_stance_mouse_tilt, port_camera_speed_x;
++#include "port_gyro_fludd.h"
+ #endif
+ 
+ static const char* dummyMactorStringValue1 = "\0\0\0\0\0\0\0\0\0\0\0";
+@@ -230,7 +231,8 @@
+ 	// counts them), so a controller's player keeps the stance's own camera
+ 	const bool portMouseStance = portSquat && port_close_camera_mouse
+ 	                             && port_camera_mouse_busy > 0 && !port_coop_in_p2;
+-	const bool portStanceAim = portSquat && (port_close_camera_cstick || portMouseStance);
++	const bool portStanceAim
++	    = portSquat && (port_close_camera_cstick || portMouseStance || port_gyro_stance());
+ 	if (!portMouseStance && !port_coop_in_p2) {
+ 		port_stance_mouse_turn = 0;
+ 		port_stance_mouse_tilt = 0.0f;
+@@ -289,6 +291,14 @@
+ 		// L (or Y) swinging the camera behind Mario levels the tilt again
+ 		if (unk64 & CAMERA_FLAG_UNK4)
+ 			port_camera_mouse_pitch *= 0.8f;
++		const s16 gyroYaw = port_gyro_follow_yaw(), gyroPitch = port_gyro_follow_pitch();
++		if (mPosFreezeFrames == 0 && (gyroYaw != 0 || gyroPitch != 0)) {
++			// the tower camera's turn is where Mario stands
++			if (!isTowerCameraSpecifyMode(mMode))
++				mCurrentTarget.mYaw += gyroYaw;
++			port_camera_mouse_pitch += gyroPitch;
++			port_camera_mouse_busy = 8;
++		}
+ 	}
+ #endif
+ 
+--- a/src/Player/WaterGun.cpp
++++ b/src/Player/WaterGun.cpp
+@@ -298,6 +298,7 @@
+ // stays within mLAngleMin..mLAngleMax, +-0x2000, and mRButtonMult is 10000).
+ extern "C" f32 port_stance_mouse_tilt;
+ extern "C" int port_coop_in_p2;
++#include "port_gyro_fludd.h"
+ #endif
+ 
+ void TNozzleBase::calcGunAngle(const TMarioControllerWork& work)
+@@ -354,6 +355,10 @@
+ 
+ 	f32 diff = angle - unk36E;
+ 	unk36E += diff * mEmitParams.mLAngleChase.get();
++#ifdef TARGET_PC
++	unk36E = port_gyro_tilt(NozzleMario(this), unk36E, mEmitParams.mLAngleMin.get(),
++	                        mEmitParams.mLAngleMax.get());
++#endif
+ }
+ 
+ // Binding level over a raw member read, worth +8 of low region in
+--- a/src/Player/MarioMove.cpp
++++ b/src/Player/MarioMove.cpp
+@@ -1561,6 +1561,10 @@
+ // getLRLevel, getDizzyAngle and getDizzyPower bodies (all at map size), a
+ // single MsSqrtf (it carries its own `> 0` test), the camera's getUnk258()
+ // and an `int` (not `long`) jitter closed the instruction diffs.
++#ifdef TARGET_PC
++#include "port_gyro_fludd.h"
++#endif
++
+ void TMario::checkController(JDrama::TGraphics*)
+ {
+ 	unk108->mStickHS16 = (s16)(128.0f * getGamePad()->mCompSPos[0]);
+@@ -1658,6 +1662,9 @@
+ 	if (mIntendedMag > 0.0f) {
+ 		mIntendedYaw = matan(-unk108->mStickV, unk108->mStickH)
+ 		               + (gpCamera->getUnk258() + yawJitter);
++#ifdef TARGET_PC
++		mIntendedYaw += port_gyro_stick_yaw(this);
++#endif
+ 	} else {
+ 		mIntendedYaw = mFaceAngle.y;
+ 	}
+@@ -2823,6 +2830,9 @@
+ 		changePlayerStatus(MARIO_STATUS_READ_BILLBOARD, 0, false);
+ #endif
+ 
++#ifdef TARGET_PC
++	port_gyro_aim_tick(this);
++#endif
+ 	if (gpMarioOriginal == this) {
+ 		if (SMSGetCameraBound()->isLButtonCamera()
+ 		    && !((getStatus() & MARIO_STATUS_TYPE_AND_ID_MASK)

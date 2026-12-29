@@ -30,3 +30,6 @@ and movement stay as they are while the player is not aiming.
 - 2026-12-29 (Fedora desktop): the user expects to play multiplayer over LAN rather than in split screen. By the code,
   each game's own controller aims that game's own player there; not tried in a LAN game yet. The split-screen limit
   (`docs/caveats.md`) can wait.
+- 2026-12-29: built; `sms_gyro_aim_test` passes. Looked at in Bianco Hills on a hidden screen with motion events fed to
+  SDL: the close-up view, the stance and the run while spraying turn and tilt the way the pad does, and an idle Mario
+  and camera stay put. Not looked at: the coaster, Yoshi, "Always", a real pad's sensors, LAN. Open: the feel on the Ally.

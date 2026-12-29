@@ -152,7 +152,7 @@ int hdrToggleSet(int i) {
 
 // The lists are made when HDR is found on, with the values the game started with among them.
 struct HdrLists {
-    Values paper, peak, contrast, saturation, highlights;
+    Values paper, peak;
     bool built = false;
 };
 
@@ -163,9 +163,6 @@ const HdrLists& hdrLists() {
         const HdrLook now = hdrLook();
         lists.paper = numbers(steps(80, 500, 20), now.paperWhite, 0.5f, whole);
         lists.peak = numbers({400, 500, 600, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000}, now.peak, 0.5f, whole);
-        lists.contrast = numbers(steps(50, 150, 10), now.contrast, 0.5f, whole);
-        lists.saturation = numbers(steps(0, 200, 10), now.saturation, 0.5f, whole);
-        lists.highlights = numbers(steps(0, 100, 10), now.highlights, 0.5f, whole);
     }
     return lists;
 }
@@ -213,27 +210,6 @@ int peakSet(int i) {
     return hdrChange(hdrLists().peak, i, [](HdrLook& look, float v) { look.peak = v; });
 }
 
-int contrastCount() { return countOf(hdrLists().contrast); }
-const char* contrastName(int i) { return nameOf(hdrLists().contrast, i); }
-int contrastGet() { return nearest(hdrLists().contrast, hdrLook().contrast); }
-int contrastSet(int i) {
-    return hdrChange(hdrLists().contrast, i, [](HdrLook& look, float v) { look.contrast = v; });
-}
-
-int saturationCount() { return countOf(hdrLists().saturation); }
-const char* saturationName(int i) { return nameOf(hdrLists().saturation, i); }
-int saturationGet() { return nearest(hdrLists().saturation, hdrLook().saturation); }
-int saturationSet(int i) {
-    return hdrChange(hdrLists().saturation, i, [](HdrLook& look, float v) { look.saturation = v; });
-}
-
-int highlightsCount() { return countOf(hdrLists().highlights); }
-const char* highlightsName(int i) { return nameOf(hdrLists().highlights, i); }
-int highlightsGet() { return nearest(hdrLists().highlights, hdrLook().highlights); }
-int highlightsSet(int i) {
-    return hdrChange(hdrLists().highlights, i, [](HdrLook& look, float v) { look.highlights = v; });
-}
-
 // ------------------------------------------------------------------ button prompts
 // The styles with pictures, as the list shows them; `fallback` stands for one without.
 struct PromptChoices {
@@ -265,19 +241,12 @@ struct PromptChoices {
 };
 
 const char* const kStyleNames[] = {"GameCube", "Auto", "Xbox", "PlayStation", "Steam Deck", "Nintendo", "Keyboard"};
-const char* const kPadNames[] = {"Match", "GameCube", "Xbox", "PlayStation", "Steam Deck", "Nintendo"};
 const PromptChoices kStyles = {kStyleNames, 7, promptsHasStyle, 2};
-const PromptChoices kPads = {kPadNames, 6, promptsHasPad, 2};
 
 int promptStyleCount() { return kStyles.count(); }
 const char* promptStyleName(int i) { return kStyles.name(i); }
 int promptStyleGet() { return kStyles.placeOf(promptsStyle()); }
 int promptStyleSet(int i) { return promptsSetStyle(kStyles.at(i)) ? 1 : 0; }
-
-int promptPadCount() { return kPads.count(); }
-const char* promptPadName(int i) { return kPads.name(i); }
-int promptPadGet() { return kPads.placeOf(promptsPad()); }
-int promptPadSet(int i) { return promptsSetPad(kPads.at(i)) ? 1 : 0; }
 
 // ------------------------------------------------------------------ texture packs
 // Found at the start: a game started with HD textures off has no pack to turn on (Mario's look, which the
@@ -288,36 +257,6 @@ int texturesGet() { return hiresActive() ? 1 : 0; }
 int texturesSet(int i) {
     if (i < 0 || i > 1) return 0;
     hiresSetActive(i == 1);
-    return 1;
-}
-
-// the values are Per Stage, All At Once, While Playing: the loading modes 1, 2 and 0
-const int kLoadModes[3] = {1, 2, 0};
-int loadingCount() { return 3; }
-const char* loadingName(int i) {
-    static const char* const kNames[] = {"Per Stage", "All At Once", "While Playing"};
-    return i >= 0 && i < 3 ? kNames[i] : "";
-}
-
-int loadingGet() {
-    const int mode = hiresLoadMode();
-    for (int i = 0; i < 3; i++)
-        if (kLoadModes[i] == mode) return i;
-    return 0;
-}
-
-int loadingSet(int i) {
-    if (i < 0 || i >= 3) return 0;
-    hiresSetLoadMode(kLoadModes[i]);
-    return 1;
-}
-
-int warmupAvailable() { return shaderWarmupAvailable(); }
-int warmupGet() { return shaderWarmupWanted() ? 1 : 0; }
-
-int warmupSet(int i) {
-    if (i < 0 || i > 1) return 0;
-    shaderSetWarmup(i == 1);
     return 1;
 }
 
@@ -340,30 +279,12 @@ const PortSetting kSettings[] = {
     {"hdrPeak", PORT_SETTINGS_PAGE_DISPLAY, 140, "Peak Brightness",
      "The brightest a highlight can reach, in nits. Keep it within your display's.", 0, hdrManualAvailable, peakCount,
      peakName, peakGet, peakSet},
-    {"hdrContrast", PORT_SETTINGS_PAGE_DISPLAY, 150, "HDR Contrast",
-     "Contrast around middle grey. 100 leaves the picture as the game draws it.", 0, hdrAvailable, contrastCount,
-     contrastName, contrastGet, contrastSet},
-    {"hdrSaturation", PORT_SETTINGS_PAGE_DISPLAY, 160, "HDR Saturation",
-     "Strength of colour. 100 leaves it as the game draws it, 0 is black and white.", 0, hdrAvailable,
-     saturationCount, saturationName, saturationGet, saturationSet},
-    {"hdrHighlights", PORT_SETTINGS_PAGE_DISPLAY, 170, "HDR Highlights",
-     "How far the brightest parts reach toward the peak. 0 keeps white at paper white.", 0, hdrAvailable,
-     highlightsCount, highlightsName, highlightsGet, highlightsSet},
     {"buttonPrompts", PORT_SETTINGS_PAGE_CONTROLS, 30, "Button Prompts",
      "Which buttons the game's text shows. Auto follows the controller last used.", 0, nullptr,
      promptStyleCount, promptStyleName, promptStyleGet, promptStyleSet},
-    {"promptPad", PORT_SETTINGS_PAGE_CONTROLS, 40, "Prompt Controller",
-     "With Auto prompts, how every controller's buttons look. Match follows the pad.", 0, nullptr,
-     promptPadCount, promptPadName, promptPadGet, promptPadSet},
     {"textures", PORT_SETTINGS_PAGE_GRAPHICS, 100, "HD Textures",
      "Replaces the game's textures with the HD pack. Needs a lot of video memory.", 0, texturesAvailable,
      offOnCount, offOnName, texturesGet, texturesSet},
-    {"textureLoading", PORT_SETTINGS_PAGE_GRAPHICS, 110, "HD Texture Loading",
-     "Read per area, all at once (4 GB) or as drawn. Takes effect from the next area.", 1, texturesAvailable,
-     loadingCount, loadingName, loadingGet, loadingSet},
-    {"shaderWarmup", PORT_SETTINGS_PAGE_GRAPHICS, 120, "Shader Warm-up",
-     "Compiles an area's shaders as it loads, not as you play. From the next area.", 1, warmupAvailable,
-     offOnCount, offOnName, warmupGet, warmupSet},
 };
 
 }  // namespace

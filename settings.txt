@@ -42,9 +42,9 @@ frame_rate = 60
 # native_mods_disabled =
 
 # Internal resolution: 1 is the GameCube's 640x528, 2 twice that, and so on.
-# auto renders as wide as the picture is on screen, and follows the window
-# when it changes size (not with FSR 1 or NIS, whose mode sets it).
-# resolution = 1
+# auto (default) renders as wide as the picture is on screen, and follows the
+# window when it changes size (not with FSR 1 or NIS, whose mode sets it).
+# resolution = auto
 # Anisotropic filtering: keeps textures sharp at glancing angles. 0 (off), 2,
 # 4, 8 or 16, up to what the GPU supports.
 # anisotropic = 0
@@ -217,6 +217,14 @@ frame_rate = 60
 # close_camera_mouse = on
 # raw_mouse = on
 # cstick_orbit = off
+# Gyro aim: turning a controller that has a gyro aims FLUDD, along with the
+# stick: aiming (default) works in the close-up view and while spraying, always
+# turns the camera too. The speed is in percent; at 100 the aim turns as far as
+# the controller does.
+# gyro_aim = on
+# gyro_aim_when = aiming
+# gyro_aim_speed = 100
+# gyro_aim_invert_y = off
 
 # Keep reading the keyboard and controllers while another window has focus
 # (normally the game ignores them until it has focus again).

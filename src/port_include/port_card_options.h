@@ -2,8 +2,7 @@
 #define PORT_CARD_OPTIONS_H
 
 // The memory card's options (platform/card/card_options.cpp), read by patch zzzzzzzzzzz-card-01:
-// card_prompts (SMS_CARD_PROMPTS) and instant_saves (SMS_INSTANT_SAVES) in settings.txt, and the
-// settings menu's Gameplay page (port_card_settings, port_settings.h).
+// card_prompts (SMS_CARD_PROMPTS) and instant_saves (SMS_INSTANT_SAVES) in settings.txt.
 
 #ifdef __cplusplus
 extern "C" {

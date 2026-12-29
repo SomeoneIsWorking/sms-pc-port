@@ -17,6 +17,8 @@
 #include "pad.h"
 #include "port_character.h"
 #include "gc_adapter.h"
+#include "gyro_aim.h"
+#include "port_gyro_aim.h"
 #include "port_setting_list.h"
 #include "port_settings.h"
 #include "port_hud_settings.h"
@@ -37,7 +39,8 @@ namespace sdl {
 enum {
 	QUIT = 0x100, WINDOWEVENT = 0x200, KEYDOWN = 0x300, KEYUP = 0x301, MOUSEMOTION = 0x400,
 	MOUSEBUTTONDOWN = 0x401, MOUSEBUTTONUP = 0x402, MOUSEWHEEL = 0x403,
-	CAXIS = 0x650, CBUTTONDOWN = 0x651, CBUTTONUP = 0x652, CDEVICEREMOVED = 0x654
+	CAXIS = 0x650, CBUTTONDOWN = 0x651, CBUTTONUP = 0x652, CDEVICEREMOVED = 0x654,
+	CSENSOR = 0x659
 };
 enum { WINDOWEVENT_FOCUS_GAINED = 12, WINDOWEVENT_FOCUS_LOST = 13 };
 struct WindowEvent {
@@ -84,6 +87,13 @@ struct ControllerDeviceEvent {
 	u32 type, timestamp;
 	s32 which;
 };
+enum { SENSOR_ACCEL = 1, SENSOR_GYRO = 2 };
+struct ControllerSensorEvent {
+	u32 type, timestamp;
+	s32 which, sensor;
+	float data[3];
+	u64 timestamp_us; // the sensor's own clock, 0 without one
+};
 } // namespace sdl
 
 extern "C" {
@@ -96,6 +106,7 @@ __attribute__((weak)) int GXPC_IsHeadless(void);
 __attribute__((weak)) int GXPC_ControllerCount(void);
 __attribute__((weak)) int GXPC_ControllerType(int which);
 __attribute__((weak)) int GXPC_MouseCaptured(void);
+__attribute__((weak)) void GXPC_SetMotionSensors(int on);
 __attribute__((weak)) int GXPC_GameInputBlocked(void);
 __attribute__((weak)) void GXPC_InjectTextInput(const char* utf8);
 __attribute__((weak)) int GXPC_SettingsMenuIsOpen(void);
@@ -584,6 +595,41 @@ void parse_bindings(const char* text, const char* source)
 	}
 }
 
+// Gyro aim (gyro_aim.h): SMS_GYRO_AIM=0 off, SMS_GYRO_AIM_WHEN=aiming or always,
+// SMS_GYRO_AIM_SPEED percent, SMS_GYRO_AIM_INVERT_Y.
+pad::GyroAim g_gyro;
+u32 g_gyroTaken; // the PADRead at the game's last take
+
+void set_gyro_enabled(bool on)
+{
+	g_gyro.enabled = on;
+	g_gyro.drop();
+	if (GXPC_SetMotionSensors)
+		GXPC_SetMotionSensors(on);
+}
+
+void init_gyro()
+{
+	if (const char* e = getenv("SMS_GYRO_AIM_WHEN"))
+		g_gyro.always = strcasecmp(e, "always") == 0;
+	if (const char* e = getenv("SMS_GYRO_AIM_SPEED"))
+		if (*e)
+			g_gyro.speed = std::min(std::max(atoi(e), 10), 500);
+	g_gyro.invertY = env_on("SMS_GYRO_AIM_INVERT_Y");
+	const char* e  = getenv("SMS_GYRO_AIM");
+	set_gyro_enabled(!e || !*e || env_on("SMS_GYRO_AIM"));
+}
+
+bool feeds_p1(s32 which);
+
+void on_sensor(const sdl::ControllerSensorEvent& e)
+{
+	if (e.sensor == sdl::SENSOR_ACCEL)
+		g_gyro.accelerometer(e.which, e.data);
+	else if (e.sensor == sdl::SENSOR_GYRO && feeds_p1(e.which))
+		g_gyro.gyroscope(e.which, e.data, e.timestamp_us ? e.timestamp_us : (u64)e.timestamp * 1000);
+}
+
 void on_event(const union SDL_Event* ev)
 {
 	u32 type = *(const u32*)ev;
@@ -673,12 +719,18 @@ void on_event(const union SDL_Event* ev)
 			if (type == sdl::CBUTTONDOWN && b->button != kPadStart)
 				c->seen = g_reads;
 		}
+		if (type == sdl::CBUTTONDOWN && feeds_p1(b->which))
+			g_gyro.used(b->which);
 		break;
 	}
+	case sdl::CSENSOR:
+		on_sensor(*(const sdl::ControllerSensorEvent*)ev);
+		break;
 	case sdl::CDEVICEREMOVED: {
 		const sdl::ControllerDeviceEvent* d = (const sdl::ControllerDeviceEvent*)ev;
 		if (Ctl* c = ctl_of(d->which, false))
 			c->used = false;
+		g_gyro.removed(d->which);
 		break;
 	}
 	}
@@ -852,6 +904,7 @@ void init()
 		port_log("[pad] camera inverted:%s%s\n", g_invert_cx ? " X" : "", g_invert_cy ? " Y" : "");
 	if (g_invertFluddY)
 		port_log("[pad] FLUDD's aim in place inverted: Y\n");
+	init_gyro();
 	const char* chosen     = getenv("SMS_BINDINGS");
 	const std::string path = chosen ? std::string(chosen) : port_paths::playerFile("bindings.txt");
 	FILE* f                = fopen(path.c_str(), "r");
@@ -1916,6 +1969,7 @@ extern "C" u32 PADRead(PADStatus* status)
 		port_close_camera_cstick = 0;
 		port_close_camera_mouse  = 0;
 		port_cstick_orbit        = 0;
+		g_gyro.drop();
 		return PAD_CHAN0_BIT;
 	}
 	init();
@@ -1934,6 +1988,8 @@ extern "C" u32 PADRead(PADStatus* status)
 		g_mouseDX = g_mouseDY = 0;
 	if (g_reads - g_lookTaken > kMouseKeepReads)
 		g_lookDX = g_lookDY = 0;
+	if (g_reads - g_gyroTaken > kMouseKeepReads)
+		g_gyro.drop();
 	if (sms_gx_pump_events)
 		sms_gx_pump_events();
 	// GameCube adapter (gc_adapter.cpp): its first and second ports with a controller
@@ -2005,8 +2061,10 @@ extern "C" u32 PADRead(PADStatus* status)
 		port_bug_report_request();
 	wasBugReport = bugReportKey;
 	update_fludd_trigger(blocked);
-	if (blocked)
+	if (blocked) {
+		g_gyro.drop();
 		return PAD_CHAN0_BIT;
+	}
 	// controller 1: the keyboard and every controller but the second player's,
 	// with the GameCube adapter's first port (its second, when the first is
 	// the second player's)
@@ -2074,6 +2132,14 @@ extern "C" int port_mouse_take_look(float* dx, float* dy)
 	return GXPC_MouseCaptured && GXPC_MouseCaptured() && !port_coop_in_p2 ? 1 : 0;
 }
 
+extern "C" void port_gyro_take(int* right, int* up)
+{
+	g_gyroTaken = g_reads;
+	g_gyro.take(right, up);
+}
+
+extern "C" int port_gyro_always(void) { return g_gyro.always; }
+
 extern "C" int port_camera_take_mouse(f32* dx, f32* dy)
 {
 	*dx = *dy = 0.0f;
@@ -2118,12 +2184,10 @@ const char* percent_name(const PortValueList& l, int i)
 }
 
 // The launcher's values come from the standard steps, plus the one the game started with.
-PortValueList g_cameraSpeedList, g_mouseSensList, g_softTriggerList, g_deadzoneList, g_rumbleList, g_fluddTriggerList;
+PortValueList g_cameraSpeedList, g_mouseSensList, g_deadzoneList, g_rumbleList, g_fluddTriggerList;
 
 int camera_speed_percent() { return (int)(port_camera_speed_x * 100.0f + 0.5f); }
 int mouse_sens_percent() { return (int)(g_mouseSens * 100.0f + 0.5f); }
-// The press depth is kept as 0..255, from percent * 255 / 100; this undoes that rounding.
-int soft_trigger_percent() { return (g_softTrigger * 100 + 127) / 255; }
 // In the launcher's units: half of SMS_RUMBLE_STRENGTH's percent, so 50 is the console's rumble and
 // 100 runs the motor twice as often (port_rumble_boost). 0 is off (SMS_RUMBLE=0 starts with the
 // strength at 0 too, so one number says both).
@@ -2152,16 +2216,6 @@ const PortValueList& mouse_sens_list()
 		g_mouseSensList.build(steps, (int)(sizeof steps / sizeof steps[0]), mouse_sens_percent());
 	}
 	return g_mouseSensList;
-}
-
-const PortValueList& soft_trigger_list()
-{
-	static const int steps[] = { 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95 };
-	if (!g_softTriggerList.built) {
-		init();
-		g_softTriggerList.build(steps, (int)(sizeof steps / sizeof steps[0]), soft_trigger_percent());
-	}
-	return g_softTriggerList;
 }
 
 const PortValueList& deadzone_list()
@@ -2232,18 +2286,6 @@ int mouse_sens_set(int i)
 	return 1;
 }
 
-int soft_trigger_count() { return soft_trigger_list().n; }
-const char* soft_trigger_name(int i) { return percent_name(soft_trigger_list(), i); }
-int soft_trigger_get() { return soft_trigger_list().indexOf(soft_trigger_percent()); }
-int soft_trigger_set(int i)
-{
-	const PortValueList& l = soft_trigger_list();
-	if (i < 0 || i >= l.n)
-		return 0;
-	g_softTrigger = l.v[i] * 255 / 100; // as init() does
-	return 1;
-}
-
 int deadzone_count() { return deadzone_list().n; }
 const char* deadzone_name(int i) { return percent_name(deadzone_list(), i); }
 int deadzone_get() { return deadzone_list().indexOf(g_stickDeadzone); }
@@ -2281,6 +2323,35 @@ int deadzone_set(int i)
 	return 1;
 }
 
+int gyro_get() { init(); return g_gyro.enabled; }
+int gyro_set(int v) { set_gyro_enabled(v != 0); return 1; }
+const char* gyro_when_name(int i) { return i ? "Always" : "While Aiming"; }
+int gyro_when_get() { init(); return g_gyro.always; }
+int gyro_when_set(int v) { g_gyro.always = v != 0; return 1; }
+int gyro_invert_get() { init(); return g_gyro.invertY; }
+int gyro_invert_set(int v) { g_gyro.invertY = v != 0; return 1; }
+PortValueList g_gyroSpeedList;
+const PortValueList& gyro_speed_list()
+{
+	static const int steps[] = { 25, 50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400 };
+	if (!g_gyroSpeedList.built) {
+		init();
+		g_gyroSpeedList.build(steps, (int)(sizeof steps / sizeof steps[0]), g_gyro.speed);
+	}
+	return g_gyroSpeedList;
+}
+int gyro_speed_count() { return gyro_speed_list().n; }
+const char* gyro_speed_name(int i) { return percent_name(gyro_speed_list(), i); }
+int gyro_speed_get() { return gyro_speed_list().indexOf(g_gyro.speed); }
+int gyro_speed_set(int i)
+{
+	const PortValueList& l = gyro_speed_list();
+	if (i < 0 || i >= l.n)
+		return 0;
+	g_gyro.speed = l.v[i];
+	return 1;
+}
+
 int rumble_count() { return rumble_list().n; }
 const char* rumble_name(int i)
 {
@@ -2304,9 +2375,6 @@ int rumble_set(int i)
 }
 
 const PortSetting kPadSettings[] = {
-	{ "softTrigger", PORT_SETTINGS_PAGE_CONTROLS, 10, "Soft Trigger Depth",
-	  "How far the soft L and R keys press, out of 100. Only if they are bound.", 0, NULL, soft_trigger_count,
-	  soft_trigger_name, soft_trigger_get, soft_trigger_set },
 	{ "stickDeadzone", PORT_SETTINGS_PAGE_CONTROLS, 15, "Stick Dead Zone",
 	  "How far a controller's sticks go before they move anything, out of 100. 15 is the console's.", 0, NULL,
 	  deadzone_count, deadzone_name, deadzone_get, deadzone_set },
@@ -2340,6 +2408,18 @@ const PortSetting kPadSettings[] = {
 	{ "mouseSensitivity", PORT_SETTINGS_PAGE_CAMERA, 85, "Mouse Sensitivity",
 	  "How fast mouse look turns the camera, when mouse look is on. 100 is normal.", 0, NULL, mouse_sens_count,
 	  mouse_sens_name, mouse_sens_get, mouse_sens_set },
+	{ "gyroAim", PORT_SETTINGS_PAGE_CAMERA, 90, "Gyro Aim",
+	  "Turn the controller to aim FLUDD, along with the stick. For controllers with a gyro.", 0, NULL, off_on_count,
+	  off_on_name, gyro_get, gyro_set },
+	{ "gyroAimWhen", PORT_SETTINGS_PAGE_CAMERA, 91, "Gyro Works",
+	  "While Aiming is in the close-up view and as you spray. Always turns the camera too.", 0, NULL, off_on_count,
+	  gyro_when_name, gyro_when_get, gyro_when_set },
+	{ "gyroAimSpeed", PORT_SETTINGS_PAGE_CAMERA, 92, "Gyro Speed",
+	  "At 100 the aim turns as far as you turn the controller.", 0, NULL, gyro_speed_count, gyro_speed_name,
+	  gyro_speed_get, gyro_speed_set },
+	{ "gyroAimInvertY", PORT_SETTINGS_PAGE_CAMERA, 93, "Invert Gyro Y",
+	  "On, tilting the controller up aims down.", 0, NULL, off_on_count, off_on_name, gyro_invert_get,
+	  gyro_invert_set },
 };
 
 } // namespace
