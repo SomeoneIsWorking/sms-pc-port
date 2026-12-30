@@ -25,6 +25,7 @@ LICENCES = {
     "port-assets.txt": ROOT / "port-assets" / "LICENSE",
     "Noto-Sans.txt": ROOT / "port-assets" / "fonts" / "OFL.txt",
     "lucent.txt": ROOT / "lucent" / "LICENSE",
+    "self-update.txt": ROOT / "self-update" / "LICENSE",
 }
 LIBRARY_LICENCES = {
     "SDL3.txt": (archives.SDL3, "LICENSE.txt"),

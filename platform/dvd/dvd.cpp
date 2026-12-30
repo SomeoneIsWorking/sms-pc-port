@@ -783,26 +783,72 @@ static GCDisc* sunshine_disc(std::string* name)
 	return nullptr;
 }
 
-static void apply_sunshine_movies(const char* pack)
+// A disc movie the HD cutscenes have, and the entry its HD file gets. The FST does not list that one: a movie
+// opened while the pack is on opens it (hd_movie).
+struct HdMovie {
+	u32 disc;
+	u32 hd;
+	std::string file; // in the pack
+	std::string host; // the disc entry's before the mods, whose own movies win
+};
+static std::vector<HdMovie> g_hd_movies;
+
+static void add_hd_movie(s32 disc, const char* file)
+{
+	Entry d;
+	d.dir       = false;
+	d.name      = g_fst[disc].name;
+	d.from_host = true;
+	d.parent    = g_fst[disc].parent;
+	d.next      = 0;
+	d.length    = 0;
+	d.fd        = -1;
+	d.mem       = NULL;
+	g_hd_movies.push_back({ (u32)disc, (u32)g_fst.size(), file, g_fst[disc].host });
+	g_fst.push_back(d);
+}
+
+static void drop_modded_hd_movies()
+{
+	g_hd_movies.erase(std::remove_if(g_hd_movies.begin(), g_hd_movies.end(),
+	                                 [](const HdMovie& m) { return g_fst[m.disc].host != m.host; }),
+	                  g_hd_movies.end());
+}
+
+// What opening `entry` opens: the movie's HD file while the pack is on, else the entry itself.
+static u32 hd_movie(u32 entry)
+{
+	for (const HdMovie& m : g_hd_movies) {
+		if (m.disc != entry)
+			continue;
+		const char* pack = port_hd_cutscene_directory();
+		struct stat st;
+		const std::string host = pack ? std::string(pack) + "/files" + m.file : std::string();
+		if (!pack || stat(host.c_str(), &st) != 0)
+			return entry;
+		Entry& d = g_fst[m.hd];
+		if (d.host != host) {
+			d.host   = host;
+			d.length = (u32)st.st_size;
+			d.fd     = -1;
+		}
+		port_log("[dvd] HD cutscene %s\n", host.c_str());
+		return m.hd;
+	}
+	return entry;
+}
+
+static void apply_sunshine_movies()
 {
 	std::string disc_name;
 	GCDisc* disc = sunshine_disc(&disc_name);
-	int hd = 0, sunshine = 0;
+	int sunshine = 0;
 	for (const SunshineMovie& m : k_sunshine_movies) {
 		s32 e = lookup_disc(m.eclipse);
 		if (e < 0 || g_fst[e].dir || g_fst[e].from_host || g_fst[e].length != m.eclipse_length)
 			continue; // not Eclipse v1.1.0's copy
+		add_hd_movie(e, m.sunshine);
 		Entry& d = g_fst[e];
-		struct stat st;
-		std::string h = pack ? std::string(pack) + "/files" + m.sunshine : std::string();
-		if (pack && stat(h.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
-			d.host      = h;
-			d.length    = (u32)st.st_size;
-			d.fd        = -1;
-			d.from_host = true;
-			hd++;
-			continue;
-		}
 		s32 s = disc ? gcdisc_lookup(disc, m.sunshine) : -1;
 		GCDiscEntry se;
 		if (s < 0 || !gcdisc_entry(disc, (u32)s, &se) || se.is_dir || se.size != m.sunshine_length)
@@ -814,8 +860,6 @@ static void apply_sunshine_movies(const char* pack)
 		d.length      = se.size;
 		sunshine++;
 	}
-	if (hd)
-		port_log("[dvd] Eclipse: %d of its movies are Sunshine's, played from the HD cutscenes (%s)\n", hd, pack);
 	if (sunshine)
 		port_log("[dvd] Eclipse: %d of its movies are Sunshine's, played from your Sunshine disc (%s)\n",
 		         sunshine, disc_name.c_str());
@@ -827,12 +871,14 @@ static void apply_mods()
 {
 	if (is_eclipse_disc()) {
 		// Not every movie on Eclipse's disc is the one the pack is made of.
-		apply_sunshine_movies(port_hd_cutscene_directory());
-	} else if (const char* pack = port_hd_cutscene_directory()) {
-		int replaced = 0, added = 0, inside = 0;
-		std::string files = std::string(pack) + "/files";
-		overlay_dir(files, std::string(), &replaced, &added, &inside);
-		port_log("[dvd] HD cutscenes: %d movies replaced (%s)\n", replaced, pack);
+		apply_sunshine_movies();
+	} else {
+		for (int i = 0; const char* name = port_hd_movie_name(i); i++) {
+			const std::string file = std::string("/data/") + name + ".thp";
+			const s32 e            = lookup_disc(file.c_str());
+			if (e >= 0 && !g_fst[e].dir)
+				add_hd_movie(e, file.c_str());
+		}
 	}
 	// The language pack, before explicit mods so that a mod's own files win.
 	if (const char* pack = port_language_pack_dir()) {
@@ -843,6 +889,7 @@ static void apply_mods()
 	}
 	// Explicit mods may provide their own story movies or other assets.
 	apply_user_mods();
+	drop_modded_hd_movies();
 	for (auto& p : g_patches) {
 		p.second.orig_mem = g_fst[p.first].mem;
 		p.second.orig_len = g_fst[p.first].length;
@@ -905,6 +952,21 @@ extern "C" void* port_dvd_read_file(const char* path, size_t* size)
 	return buf;
 }
 
+extern "C" void* port_dvd_read_pressed(const char* path, size_t* size)
+{
+	const s32 e = g_disc ? gcdisc_lookup(g_disc, path) : -1;
+	GCDiscEntry d;
+	if (e < 0 || !gcdisc_entry(g_disc, (u32)e, &d) || d.is_dir)
+		return NULL;
+	void* buf = malloc(d.size ? d.size : 1);
+	if (buf && gcdisc_read_file(g_disc, (u32)e, 0, buf, d.size) != d.size) {
+		free(buf);
+		return NULL;
+	}
+	*size = d.size;
+	return buf;
+}
+
 // Serve `path` (an existing disc file) from memory instead of the disc.
 extern "C" int port_dvd_override(const char* path, const void* data, u32 size)
 {
@@ -932,6 +994,7 @@ extern "C" BOOL DVDFastOpen(s32 entry, DVDFileInfo* fi)
 		return FALSE;
 	if (!g_patches.empty())
 		prepare_patched((u32)entry);
+	entry = (s32)hd_movie((u32)entry);
 	memset(fi, 0, sizeof *fi);
 	fi->startAddr = (u32)entry;
 	fi->length    = g_fst[entry].length;

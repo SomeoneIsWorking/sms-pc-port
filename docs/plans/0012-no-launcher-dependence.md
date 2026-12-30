@@ -47,20 +47,23 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
   Nintendo from `port-assets`, the keyboard's with the keys bound. Under RecompLauncher the style starts as the controller it
   names. All pictures looked at, drawn through the same code.
 - Hosting and joining are in OPTIONS, Multiplayer (plan 0026); the GameCube adapter's permission is in the README.
-- Left: the HD movies, which `tools/media/install_cutscenes.py` installs from a source checkout but a package cannot; Discord
-  Rich Presence, which only the launcher forwards.
+- Left: Discord Rich Presence, which only the launcher forwards.
 
-### HD movies installed by the game (design, 2026-12-30)
+### HD movies installed by the game (2026-12-30)
 
-- OPTIONS, Graphics gets a row "HD Movies": Install, then how far it is, then On or Off. Choosing it says the size first
-  (5.7 GB to download, 5.8 GB kept) and refuses when the drive has less than it needs. Choosing it again stops it.
-- The work runs on its own thread while the game goes on. Each movie is taken from the disc image in use (`.rvz` too, which the
-  Python tool does not read), checked against `tools/media/cutscene-release.json` built into the game, patched, and checked again.
-- A movie that is done stays done: a stopped or failed install goes on from there, and the pack is used only once all 21 are there
-  (`platform/thp/hd_movie_pack.cpp`, as now). One patch is on the disk at a time, the largest 968 MB.
-- Needs: a download written to a file as it comes, in Lucent (`lucent::http::fetch` keeps a whole answer in memory), and
-  `lucent::online` with OpenSSL in the Linux and Windows packages, which the game does not link today.
-- Steps: the download in Lucent; the patching with a test against the Python tool; the installer; the row; the packages.
+- OPTIONS, Graphics has "HD Movies", Off or On (`platform/thp/install`, `docs/HD-CUTSCENES.md`). On installs the pack when there
+  is none: its hint names the 5.7 GB, it refuses when the drive has less than it needs, and the value shows how far it is. Off
+  stops it.
+- It runs on its own thread while the game goes on. Each movie comes from the disc image in use (`.rvz` too, which the Python tool
+  does not read), is checked against `tools/media/cutscene-release.json`, built into the game, patched and checked again. One
+  patch is on the disk at a time, the largest 968 MB.
+- A movie that is done stays done: a stopped or failed install goes on from there, in the middle of a patch too, also at the next start. The pack plays only once
+  all 21 are there, from the next movie opened (`platform/dvd/dvd.cpp` `hd_movie`), with no restart.
+- The download is self-update's `self_update::transport` (libcurl from the system, WinHTTP on Windows), so no OpenSSL is linked.
+- Shown on 2026-12-30 with the two smallest movies from the real release and stand-ins for the others: turned on, off and on
+  again, continued at a start, finished, and one of them played in the game. A whole 5.7 GB install was not run.
+- `sms_movie_installer_test` compares it with the Python tools' result, and covers a damaged download, a line that breaks and
+  another disc.
 
 Discord Rich Presence needs an application registered with Discord, which only the user can make; the port would then talk to
 Discord on the same computer itself.

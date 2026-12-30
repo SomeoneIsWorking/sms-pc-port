@@ -10,7 +10,7 @@ The shared rules are the global `AGENTS.md`; this file holds the repository's fa
 - Build: `cmake -S . -B build/linux-64`, then `make -C build/linux-64 -j4 sms`. A patch or new file needs
   the configure step again.
 - Focused tests: configure with `-DSMS_GX_BUILD_TESTS=ON`; `sms_port_settings_test`,
-  `sms_button_words_test`, `sms_gyro_aim_test`. Checks that run the game are in `tools/regress/`.
+  `sms_button_words_test`, `sms_gyro_aim_test`, `sms_movie_installer_test`. Checks that run the game are in `tools/regress/`.
 - Nothing here simulates input: a run starts in its stage (`SMS_WARP` with `SMS_WARP_DIRECT=1`) or loads a state
   (`SMS_LOAD_STATE`), and a check sets the game's own data under gdb.
 - A run needs `SMS_HIDDEN_WINDOW=1`, its own `SMS_SAVE_DIR`, and a copy of

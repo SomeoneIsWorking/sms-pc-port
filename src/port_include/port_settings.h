@@ -72,6 +72,7 @@ const PortSetting* port_hud_settings(int* count);      // the HUD page (port_hud
 const PortSetting* port_cheat_settings(int* count);    // the Cheats page (platform/misc/port_cheats.cpp)
 const PortSetting* mp_port_settings(int* count);       // the Multiplayer page (ext/multiplayer/sync/mp_settings.cpp)
 const PortSetting* port_character_settings(int* count); // the character (platform/misc/port_character.cpp)
+const PortSetting* port_movie_settings(int* count);    // HD Movies (platform/thp/install/hd_movie_rows.cpp)
 const PortSetting* autosave_port_settings(int* count);  // auto save (ext/autosave/game/autosave_game.cpp)
 
 // The menu's view (platform/port_settings.cpp): the pages in order, and on each the available

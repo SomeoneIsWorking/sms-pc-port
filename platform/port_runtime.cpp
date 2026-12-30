@@ -18,6 +18,7 @@
 #include <pthread.h>
 #include <signal.h>
 #include "port_settings.h"
+#include "sms_hd_movies.h"
 #include <execinfo.h>
 #include "port_host.h"
 #include "disc/gcdisc.h"
@@ -850,7 +851,7 @@ static const struct {
 	{ "texture_pack_pending_mb", "SMS_TEXTURE_PACK_PENDING_MB" },
 	{ "texture_pack_upload_mb", "SMS_TEXTURE_PACK_UPLOAD_MB" },
 	{ "shader_warmup", "SMS_GX_SHADER_WARMUP" },
-	{ "hd_cutscenes", "SMS_HD_CUTSCENES" }, // a pack folder (plays without HD textures too); 0 disables
+	{ "hd_cutscenes", "SMS_HD_CUTSCENES" }, // on (installs them when missing), off, or a pack's folder
 	{ "eclipse_sunshine_movies", "SMS_ECLIPSE_SUNSHINE_MOVIES" }, // Sunshine disc for Eclipse's movies; 0 for none
 	{ "widescreen", "SMS_WIDESCREEN" },
 	{ "widescreen_hud", "SMS_WIDESCREEN_HUD" }, // centre or edges
@@ -1108,6 +1109,7 @@ extern "C" void port_init(int argc, char** argv)
 		map_hw_sink();
 	port_os_init();
 	port_dvd_init();
+	port_hd_movies_resume();
 	port_window_icon_init();
 	port_window_title_init();
 	port_noaudio_init();
