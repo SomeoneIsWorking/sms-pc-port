@@ -27,3 +27,12 @@ Asked for by the user on 2026-12-29 (Fedora desktop), for the next release.
   screen, scale 1.67).
 - 2026-12-29: released in 1.1.0. OPTIONS looked at in the Linux package: Resolution shows Auto and the pages hold the
   shorter lists. Open: the user's word on what was taken out.
+- 2026-12-31: with two players in split screen, Frame Rate (30, 60, 120), Screen Format (4 by 3, 16 by 9, 21 by 9) and
+  Anti-Aliasing took effect at once and both views stayed right. Character is not offered on the user's computers: it shows
+  only with a character pack in `mods/characters`, and no change of character was looked at.
+
+## For the user (2026-12-31)
+
+Is anything missed in OPTIONS? Taken out, still in `settings.txt`: aspect ratio, colour correction, TV and display gamma, HDR
+contrast, saturation and highlights, HD texture loading, shader warm-up, precise frame timing, prompt controller, soft
+trigger depth, memory card prompts, instant saves.

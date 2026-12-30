@@ -66,3 +66,8 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
   again, continued at a start, finished, and one of them played in the game. A whole 5.7 GB install was not run.
 - `sms_movie_installer_test` compares it with the Python tools' result, and covers a damaged download, a line that breaks and
   another disc.
+
+## For the user (2026-12-31)
+
+Nothing is left to build. One answer closes this plan: does the HD Movies option stay in OPTIONS, or is it taken out? No
+version with it is released before that.

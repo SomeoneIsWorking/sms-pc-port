@@ -36,3 +36,14 @@ and movement stay as they are while the player is not aiming.
 - 2026-12-29: released in 1.1.0 and installed on the Ally. The user judges the feel there.
 - 2026-12-30: `sms_gyro_aim_test` checks the arithmetic of `pad::GyroAim` alone; nothing feeds pretend sensor events or
   presses any more, by the user's rule that no test simulates input. A real pad is for the user to see.
+- 2026-12-31: with the turn set in the game's own data, 9,600 units to the right: "Always" turned the camera by 9,596 and left Mario
+  still; the coaster's view turned by 9,600; on Yoshi, Mario turned by 9,600 and the camera followed. Yoshi himself was not
+  drawn, as he was mounted without his egg, so only the aim was seen there.
+
+## For the user (2026-12-31)
+
+Only a real pad can answer these, on the Ally:
+
+- Do the speed and the directions feel right without touching the options?
+- Does the aim stay still with the Ally lying on a table?
+- In a LAN game, does each pad aim only its own player? By the code it does.

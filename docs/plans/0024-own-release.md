@@ -42,3 +42,11 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
   Windows one was not run, as nothing only Windows uses changed but its settings file.
 - 2026-12-30: 1.4.0 is out (button pictures of every style, the goop strands, the news line). The Linux package was looked at;
   the Windows one was not run, as nothing only Windows uses changed.
+
+## For the user (2026-12-31)
+
+Nothing is left to build. #432, #433 and #434 are open with no answer from upstream.
+
+- May the `.rvz` pull request go to upstream now, or does it keep waiting for an answer there?
+- 1.5.0 is built but not released; it waits for the answer in plan 0012.
+- The RecompLauncher listing is the coordinator's.
