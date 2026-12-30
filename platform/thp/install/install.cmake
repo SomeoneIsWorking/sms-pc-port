@@ -2,6 +2,7 @@
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/self-update/CMakeLists.txt)
   message(FATAL_ERROR "self-update/ is not checked out: git submodule update --init self-update")
 endif()
+set(SELF_UPDATE_TRANSPORT_ONLY ON CACHE BOOL "" FORCE)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/self-update ${CMAKE_BINARY_DIR}/self-update EXCLUDE_FROM_ALL)
 set(SMS_CUTSCENE_RELEASE ${CMAKE_CURRENT_SOURCE_DIR}/tools/media/cutscene-release.json)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SMS_CUTSCENE_RELEASE})
