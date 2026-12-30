@@ -31,7 +31,7 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
   named Łukasz: the disc window, the choice remembered, Delfino Plaza played. Not checked on Windows itself.
 - The analyzer run (`tidy_cache.py release`) flags 24 of 51 changed files: third-party headers, the first
   version's own code, and places in this fork's files that their callers guard. None was changed for it.
-- 2026-12-22: [1.0.0](https://github.com/SomeoneIsWorking/sms-pc-port/releases/tag/v1.0.0) is out. Left: the listing, and the two pull requests.
+- 2026-12-22: [1.0.0](https://github.com/SomeoneIsWorking/sms-pc-port/releases/tag/v1.0.0) is out. Left then: the listing, and the two pull requests.
 - macOS and Android have no package: neither can be built and checked from the machine releases are made on.
 - 2026-12-23: 1.0.1 is out. No new pull request yet: the scaled Wayland window was tried on upstream's main and left
   out, as its window there is sharp and only opens small (a 960x720 probe window in a headless KWin at 250% draws
@@ -42,6 +42,7 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
   Windows one was not run, as nothing only Windows uses changed but its settings file.
 - 2026-12-30: 1.4.0 is out (button pictures of every style, the goop strands, the news line). The Linux package was looked at;
   the Windows one was not run, as nothing only Windows uses changed.
+- 2026-12-31: listed on RecompLauncher since 2026-12-24, as the coordinator reports.
 
 ## For the user (2026-12-31)
 
@@ -49,4 +50,4 @@ Nothing is left to build. #432, #433 and #434 are open with no answer from upstr
 
 - May the `.rvz` pull request go to upstream now, or does it keep waiting for an answer there?
 - 1.5.0 is built but not released; it waits for the answer in plan 0012.
-- The RecompLauncher listing is the coordinator's.
+- Until then the pull request waits.
