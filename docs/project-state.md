@@ -27,7 +27,7 @@ Plan 0028: gyro aim.
 | S010 | More cutscenes skippable | verified: A fast-forwards where Mario cannot move: Sirena's hotel rise, Shine Get, a stage's entry, a portal, a warp pipe, a lost life | plan 0009, plan 0014 | G001 |
 | S011 | In-game feedback (Lucent) | verified: B, the window with one text area, the report folder and its replay | plans 0010, 0017 | G001 |
 | S012 | Works fully without SMS Launcher | partial: prompts, settings, hosting and joining, Linux player installs; HD movies in a package and Discord presence still need it | plan 0012 | G001 |
-| S013 | The port's menus look and move like the game's own | verified: OPTIONS, the quit window, feedback, notices, names and co-op's card in the game's lettering and font; the look taken as accepted until the user says otherwise; issue 0023 open | plan 0015 | G001 |
+| S013 | The port's menus look and move like the game's own | verified: OPTIONS, the quit window, feedback, notices, names and co-op's card in the game's lettering and font; the look taken as accepted until the user says otherwise | plan 0015 | G001 |
 | S014 | The level portals show the level in high definition | verified: Bianco, Ricco and Gelato, drawn live (`ext/portals`) | plan 0016 | G001 |
 | S015 | The plaza's Shines hum quietly and only close by | verified: about 9 dB lower beside them | issue 0022 | G001 |
 | S016 | Released as its own version, listed on RecompLauncher | partial: 1.3.0 is out for Linux (looked at) and Windows (1.0.1 was checked under Wine, 1.3.0 not run); no macOS or Android package, as neither can be built and checked from the release machine; not listed yet | plan 0024 | G001, G002 |

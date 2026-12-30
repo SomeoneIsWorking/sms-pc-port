@@ -910,20 +910,23 @@ const float kHealthDown = 80.0f / 448.0f; // side by side: under the lives' row
 void drawHuds(TGCConsole2* own, JDrama::TGraphics* g)
 {
 	const unsigned meters = PORT_HUD_HEALTH | PORT_HUD_WATER;
-	hudPass(own, g, PORT_HUD_EVERYTHING & ~meters, 0.0f, 0.0f, 1.0f, 1.0f);
 	if (s_layout == 1) {
 		hudPass(own, g, meters, 0.5f, 0.0f, 0.5f, 0.5f);
 	} else {
 		hudPass(own, g, PORT_HUD_HEALTH, -0.5f, kHealthDown, 1.0f, 1.0f);
 		hudPass(own, g, PORT_HUD_WATER, -0.5f, 0.0f, 1.0f, 1.0f);
 	}
-	InP2 in;
-	if (s_layout == 1) {
-		hudPass(s_console2, g, meters, 0.5f, 0.5f, 0.5f, 0.5f);
-	} else {
-		hudPass(s_console2, g, PORT_HUD_HEALTH, 0.0f, kHealthDown, 1.0f, 1.0f);
-		hudPass(s_console2, g, PORT_HUD_WATER, 0.0f, 0.0f, 1.0f, 1.0f);
+	{
+		InP2 in;
+		if (s_layout == 1) {
+			hudPass(s_console2, g, meters, 0.5f, 0.5f, 0.5f, 0.5f);
+		} else {
+			hudPass(s_console2, g, PORT_HUD_HEALTH, 0.0f, kHealthDown, 1.0f, 1.0f);
+			hudPass(s_console2, g, PORT_HUD_WATER, 0.0f, 0.0f, 1.0f, 1.0f);
+		}
 	}
+	// over the meters: the news runs across player 1's gauge
+	hudPass(own, g, PORT_HUD_EVERYTHING & ~meters, 0.0f, 0.0f, 1.0f, 1.0f);
 }
 
 // Sounds player 2's HUD makes as it runs: those of their health and FLUDD
