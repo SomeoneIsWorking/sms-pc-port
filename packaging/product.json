@@ -1,6 +1,6 @@
 {
   "name": "Super Mario Sunshine Revamped",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "repository": "SomeoneIsWorking/sms-pc-port",
   "summary": "Native PC port of Super Mario Sunshine, played from a disc image",
   "disc": {
