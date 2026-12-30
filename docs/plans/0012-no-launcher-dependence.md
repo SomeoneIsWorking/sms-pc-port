@@ -47,7 +47,9 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
   Nintendo from `port-assets`, the keyboard's with the keys bound. Under RecompLauncher the style starts as the controller it
   names. All pictures looked at, drawn through the same code.
 - Hosting and joining are in OPTIONS, Multiplayer (plan 0026); the GameCube adapter's permission is in the README.
-- Left: Discord Rich Presence, which only the launcher forwards.
+- 2026-12-30: the user said that neither Discord nor HD movies was ever asked for; both came from the audit above. Discord
+  Rich Presence is dropped. HD Movies is on `main` and in the two installed copies, not released; whether it stays is the
+  user's word.
 
 ### HD movies installed by the game (2026-12-30)
 
@@ -64,6 +66,3 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
   again, continued at a start, finished, and one of them played in the game. A whole 5.7 GB install was not run.
 - `sms_movie_installer_test` compares it with the Python tools' result, and covers a damaged download, a line that breaks and
   another disc.
-
-Discord Rich Presence needs an application registered with Discord, which only the user can make; the port would then talk to
-Discord on the same computer itself.

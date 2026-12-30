@@ -9,7 +9,7 @@ cutscenes skippable.
 
 ## Current focus
 
-Plan 0026: LAN play between two computers, shown with two copies of one version.
+none
 
 ## Capability inventory
 
@@ -26,14 +26,14 @@ Plan 0026: LAN play between two computers, shown with two copies of one version.
 | S009 | Auto resolution option | verified: follows the window (`SMS_GX_SCALE=auto`, menu Auto) | plan 0008 | G001 |
 | S010 | More cutscenes skippable | verified: A fast-forwards where Mario cannot move: Sirena's hotel rise, Shine Get, a stage's entry, a portal, a warp pipe, a lost life | plan 0009, plan 0014 | G001 |
 | S011 | In-game feedback (Lucent) | verified: B, the window with one text area, the report folder and its replay | plans 0010, 0017 | G001 |
-| S012 | Works fully without SMS Launcher | partial: prompts, settings, hosting and joining, Linux player installs, HD movies installed from OPTIONS; Discord presence still needs it | plan 0012 | G001 |
+| S012 | Works fully without SMS Launcher | partial: prompts, settings, hosting and joining, Linux player installs, HD movies installed from OPTIONS (not asked for, the user decides whether it stays); Discord presence dropped | plan 0012 | G001 |
 | S013 | The port's menus look and move like the game's own | verified: OPTIONS, the quit window, feedback, notices, names and co-op's card in the game's lettering and font; the look taken as accepted until the user says otherwise | plan 0015 | G001 |
 | S014 | The level portals show the level in high definition | verified: Bianco, Ricco and Gelato, drawn live (`ext/portals`) | plan 0016 | G001 |
 | S015 | The plaza's Shines hum quietly and only close by | verified: about 9 dB lower beside them | issue 0022 | G001 |
 | S016 | Released as its own version, listed on RecompLauncher | partial: 1.4.0 is out for Linux (looked at) and Windows (1.0.1 was checked under Wine, 1.4.0 not run); no macOS or Android package, as neither can be built and checked from the release machine; not listed yet | plan 0024 | G001, G002 |
 | S017 | The HUD sits at the screen's sides in widescreen | verified: the default (`widescreen_hud = edges`) | plan 0025 | G001 |
 | S018 | Online play holds up whatever another player's game sends | verified: `mp_net_test`, `mp_flags_test` | issue 0027 | G001 |
-| S019 | Games on the local network are found by themselves | verified: hosted from the menu, found, joined and played by a second copy, on one computer; not tried between two | plan 0026 | G001 |
+| S019 | Games on the local network are found by themselves | verified: hosted from the menu, found, joined and played by a second copy, on one computer; found and joined between two computers | plan 0026 | G001 |
 | S020 | Turning the pad aims the water | partial: seen with fed motion events; not with a real pad | plan 0028 | G001 |
 | S021 | Resolution is Auto by default, OPTIONS has only a PC game's options, and each takes effect while the game runs | partial: rate, screen format and HD Textures seen changing in a stage; Character and co-op not looked at, and the user has not judged the list | plan 0029, issue 0031 | G001 |
 | S022 | OPTIONS lists each device and the player it plays for, and changes it | partial: seen with two pretend controllers; real ones, the GameCube adapter and Windows not looked at | plan 0033 | G001 |
