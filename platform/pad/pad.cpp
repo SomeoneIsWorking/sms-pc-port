@@ -107,6 +107,7 @@ __attribute__((weak)) int GXPC_ControllerCount(void);
 __attribute__((weak)) int GXPC_ControllerType(int which);
 __attribute__((weak)) int GXPC_ControllerAt(int index, const char** name);
 __attribute__((weak)) int GXPC_MouseCaptured(void);
+__attribute__((weak)) int GXPC_MouseLook(void); // whether the mouse turns the camera
 __attribute__((weak)) void GXPC_SetMotionSensors(int on);
 __attribute__((weak)) int GXPC_GameInputBlocked(void);
 __attribute__((weak)) int GXPC_SettingsMenuIsOpen(void);
@@ -968,6 +969,22 @@ extern "C" int port_pad_savestate_labels(int style, char labels[2][16])
 			snprintf(labels[i], 16, "#%d", parts[i]);
 	}
 	return n;
+}
+
+// The key a button's prompt shows (gx_prompts.cpp), as bindings.txt names it: glyph is
+// A B X Y Z L R, then the C-stick, which the mouse is while it turns the camera.
+extern "C" const char* port_pad_prompt_key(int glyph)
+{
+	static const int kControls[8] = { C_A, C_B, C_X, C_Y, C_Z, C_L, C_R, C_CUP };
+	init();
+	const int c = kControls[glyph & 7];
+	if (c == C_CUP && GXPC_MouseLook && GXPC_MouseLook())
+		return "MOUSE";
+	const int key = g_nbind[c] ? combo_first(g_bind[c][0]) : -1;
+	for (const KeyName& k : kKeys)
+		if (k.code == key)
+			return k.name;
+	return "?";
 }
 
 // The control bindings.txt binds a key (an SDL scancode) to, alone or as

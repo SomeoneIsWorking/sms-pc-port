@@ -5,7 +5,7 @@ Direction: `decomp-patches` call `src/`; `src/` calls `platform/` through `src/p
 
 | Module | Owns | Entry point |
 |---|---|---|
-| `platform/gx/src/gx_prompts.cpp`, `gx_prompt_art.cpp` | button prompts: style, device in use, pictures from `port-assets` | `port_button_glyph`, `gx::promptImage` |
+| `platform/gx/src/gx_prompts.cpp`, `gx_prompt_art.cpp`, `gx_key_art.cpp` | button prompts: style, device in use, pictures from `port-assets` | `port_button_glyph`, `gx::promptImage` |
 | `platform/gx/src/gx_texture.cpp` | texture decoding, swapping a disc picture for a button or controller | `promptTexture` |
 | `src/button_words.cpp` | buttons and sticks named in words in messages | `port_button_words`, `port_button_words_label` |
 | `platform/misc/menu_letters.cpp`, `letter_art.cpp` | the menu words' lettering, letter by letter; decoding and measuring word pictures | `port_menu_letter` |

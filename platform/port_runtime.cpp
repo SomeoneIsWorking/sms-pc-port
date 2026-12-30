@@ -1051,6 +1051,9 @@ extern "C" void port_init(int argc, char** argv)
 		if (strcmp(mode, "bigpicture") == 0)
 			port_setenv("SMS_FULLSCREEN", "1", 0);
 	load_settings();
+	if (const char* pad = getenv("RECOMPLAUNCHER_PAD")) // the player's own setting wins
+		if (strcmp(pad, "playstation") == 0)
+			port_setenv("SMS_BUTTON_PROMPTS", "playstation", 0);
 	pick_glx_vendor();
 	if (const char* m = getenv("SMS_SKIP_MOVIES"))
 		port_skip_movies = *m && strcmp(m, "0") != 0;

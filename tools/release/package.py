@@ -23,6 +23,7 @@ LICENCES = {
     "LICENSE": ROOT / "LICENSE",
     "zstd.txt": ROOT / "zstd" / "LICENSE",
     "port-assets.txt": ROOT / "port-assets" / "LICENSE",
+    "Noto-Sans.txt": ROOT / "port-assets" / "fonts" / "OFL.txt",
     "lucent.txt": ROOT / "lucent" / "LICENSE",
 }
 LIBRARY_LICENCES = {

@@ -522,7 +522,7 @@ void showVulkanNotice() {
     s_vulkanNotice = s_vulkanMissing == "this build has no Vulkan backend"
         ? "Vulkan isn't built into this game, so it is drawing with OpenGL, which can be much slower.\n"
           "Build the game again for Vulkan: in SMS Launcher, Settings > Manage game > Rebuild game."
-        : "The game is drawing with OpenGL, which can be slower than the Vulkan you chose.\n" + s_vulkanMissing.substr(0, 160);
+        : "The game is drawing with OpenGL, which can be slower than Vulkan.\n" + s_vulkanMissing.substr(0, 160);
     GXPC_ExtOverlaySet(GXPC_EXT_OVERLAY_NOTICE, s_vulkanNotice.c_str());
     s_vulkanNoticeUntil = nowSeconds() + kVulkanNoticeSeconds;
 }
@@ -1141,6 +1141,7 @@ bool platformMouseLook() {
     return false;
 #endif
 }
+extern "C" int GXPC_MouseLook(void) { return platformMouseLook(); }
 void platformRequestMouseLook(bool on) { s_mouseLookRequest = on ? 1 : 0; }
 
 // Raw mouse input (SMS_MOUSE_RAW), and whether it makes a difference here (Windows, X11).
@@ -1327,7 +1328,7 @@ int GXPC_InitAuto(float efbScale) {
             // still run without a window.
             char msg[512];
             snprintf(msg, sizeof msg,
-                     "Super Mario Sunshine could not open its window (%s).\n\nUpdating your graphics drivers, or "
+                     "Super Mario Sunshine could not open its window (%s).\n\nUpdating the graphics drivers, or "
                      "setting SDL_VIDEODRIVER=x11 or =wayland, may help.",
                      s_windowError);
             logmsg("no window could be opened on this display (%s); exiting", s_windowError);

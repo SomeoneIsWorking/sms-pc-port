@@ -21,6 +21,7 @@ set(SMS_GX_SOURCES
     src/gx_path.cpp
     src/gx_platform.cpp
     src/gx_prompt_art.cpp
+    src/gx_key_art.cpp
     src/gx_prompts.cpp
     src/gx_radar_maps.cpp
     src/gx_render.cpp
@@ -55,23 +56,48 @@ if(DEFINED SMS_PORT_SRC)
     set(SMS_GX_TYPES_INCLUDE ${SMS_PORT_SRC}/port_include)
 endif()
 
-# The Xbox button prompts: port-assets' gamepad-xbox360 SVGs (the port-assets
-# submodule), embedded in the order of the prompt glyphs A B X Y Z L R C-stick,
-# then the picture of the controller.
+# The controllers' button prompts: port-assets' SVGs (the port-assets submodule),
+# embedded set after set, each in the order of the prompt glyphs A B X Y Z L R
+# C-stick, the picture of the controller, then the other buttons.
 set(SMS_PORT_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../port-assets" CACHE PATH "Path to port-assets")
 set(_prompt_svgs "")
-foreach(_glyph gamepad-xbox360/face_a gamepad-xbox360/face_b gamepad-xbox360/face_x gamepad-xbox360/face_y
-        gamepad-xbox360/rb gamepad-xbox360/lt gamepad-xbox360/rt gamepad-xbox360/rs devices/gamepad_picture
-        gamepad-xbox360/lb gamepad-xbox360/back gamepad-xbox360/start gamepad-xbox360/dpad_up gamepad-xbox360/dpad_down
-        gamepad-xbox360/dpad_left gamepad-xbox360/dpad_right)
-    set(_svg "${SMS_PORT_ASSETS_DIR}/sets/${_glyph}.svg")
-    if(NOT EXISTS "${_svg}")
-        message(FATAL_ERROR "${_svg} is missing: run `git submodule update --init port-assets`")
+foreach(_set gamepad-xbox360 gamepad-playstation gamepad-steamdeck gamepad-nintendo)
+    set(_pad controllers/xbox)
+    set(_faces face_a face_b face_x face_y)
+    if(_set STREQUAL gamepad-playstation)
+        set(_pad controllers/playstation)
+    elseif(_set STREQUAL gamepad-nintendo)
+        set(_pad controllers/switch_pro)
+        set(_faces face_b face_a face_y face_x)  # by letter; the sets go by place
     endif()
+    list(TRANSFORM _faces PREPEND ${_set}/)
+    foreach(_glyph ${_faces} ${_set}/rb ${_set}/lt ${_set}/rt
+            ${_set}/rs ${_pad} ${_set}/lb ${_set}/back ${_set}/start ${_set}/dpad_up ${_set}/dpad_down
+            ${_set}/dpad_left ${_set}/dpad_right)
+        set(_svg "${SMS_PORT_ASSETS_DIR}/sets/${_glyph}.svg")
+        if(NOT EXISTS "${_svg}")
+            message(FATAL_ERROR "${_svg} is missing: run `git submodule update --init port-assets`")
+        endif()
+        file(READ "${_svg}" _text)
+        string(APPEND _prompt_svgs "R\"svg(${_text})svg\",\n")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_svg}")
+    endforeach()
+endforeach()
+# The keyboard prompts: the blank cap, the arrow keys and the mouse, in the order gx_key_art.cpp
+# names them, and the typeface the caps are lettered in.
+set(_key_svgs "")
+foreach(_glyph cap arrow_up arrow_down arrow_left arrow_right mouse_left mouse_middle mouse_right mouse)
+    set(_svg "${SMS_PORT_ASSETS_DIR}/sets/keyboard/${_glyph}.svg")
     file(READ "${_svg}" _text)
-    string(APPEND _prompt_svgs "R\"svg(${_text})svg\",\n")
+    string(APPEND _key_svgs "R\"svg(${_text})svg\",\n")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_svg}")
 endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gx_key_svgs.inc.new" "${_key_svgs}")
+configure_file("${CMAKE_CURRENT_BINARY_DIR}/gx_key_svgs.inc.new" "${CMAKE_CURRENT_BINARY_DIR}/gx_key_svgs.inc" COPYONLY)
+file(READ "${SMS_PORT_ASSETS_DIR}/fonts/NotoSans-Bold-keys.ttf" _font HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _font "${_font}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gx_key_font.inc.new" "${_font}")
+configure_file("${CMAKE_CURRENT_BINARY_DIR}/gx_key_font.inc.new" "${CMAKE_CURRENT_BINARY_DIR}/gx_key_font.inc" COPYONLY)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc.new" "${_prompt_svgs}")
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc.new" "${CMAKE_CURRENT_BINARY_DIR}/gx_prompt_svgs.inc" COPYONLY)
 

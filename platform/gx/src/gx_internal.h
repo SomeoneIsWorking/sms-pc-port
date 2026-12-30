@@ -371,14 +371,20 @@ int heldPresentNumber();
 // id in *style; null to keep the game's own picture.
 inline constexpr int kPromptPad = 8;
 const uint8_t* promptImage(int glyph, int* style, int* size);
-// The picture of the controller's Start in the style shown now (an Xbox controller's Menu button), with its
+// The picture of the controller's Start in the style shown now (Xbox's Menu, PlayStation's Options, Nintendo's +), with its
 // side in *size; null where the style has none and Start is named in words.
 const uint8_t* promptStartImage(int* size);
 // The glyph a character of the system font stands for ('@' is A's, 0), -1 for others.
 int promptGlyphOf(int chr);
-// The port's own Xbox prompt picture of button glyph (as above), port-assets'
-// SVG, into size x size row-major RGBA (gx_prompt_art.cpp); false if it fails.
-bool drawXboxPrompt(int glyph, int size, uint8_t* rgba);
+// The port's own prompt picture of button glyph (as above), port-assets' SVG,
+// into size x size row-major RGBA (gx_prompt_art.cpp); false if it fails.
+enum class PromptArt { Xbox, PlayStation, SteamDeck, Nintendo };
+inline constexpr int kPromptArts = 4;
+bool drawPrompt(PromptArt art, int glyph, int size, uint8_t* rgba);
+// A key as bindings.txt names it ("LSHIFT", "UP", "MOUSE_LEFT"; "MOUSE" the mouse moved), the same way (gx_key_art.cpp).
+bool drawKeyPrompt(const char* key, int size, uint8_t* rgba);
+// An SVG, whole and centred, into size x size row-major RGBA.
+bool drawSvg(const char* svg, int size, uint8_t* rgba);
 // SMS_NINTENDO_LAYOUT: every controller has Nintendo's letters (A right, B
 // bottom), so SDL controllers other than Switch ones (nintendoController, an
 // SDL_GameControllerType) have A and B, and X and Y, swapped as they are read.

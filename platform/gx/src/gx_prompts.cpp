@@ -13,7 +13,8 @@
 // printed like Nintendo's (A right, B bottom, X top, Y left), as some
 // controllers that SDL reads as an Xbox pad are: their A and B, and X and Y,
 // are swapped as they are read (gx_platform.cpp), and match shows Nintendo
-// prompts for them too. The Xbox images are port-assets' SVGs (gx_prompt_art.cpp).
+// prompts for them too. The images are port-assets' SVGs (gx_prompt_art.cpp), and
+// so are the keyboard's, lettered with the keys bound (gx_key_art.cpp).
 // SMS_BUTTON_PROMPT_DIR/<style>.png, when it holds one, replaces a style's:
 // eight 64x64 cells in a row, in the
 // order A B X Y Z L R C, then (from newer launchers) the one or two keys or
@@ -48,6 +49,7 @@
 // GXTexObj holds whole pointers, so this weak one stands in there.
 extern "C" __attribute__((weak)) void* port_low_alloc(unsigned long size) { return malloc(size); }
 extern "C" __attribute__((weak)) int port_pad_savestate_labels(int style, char labels[2][16]);  // platform/pad
+extern "C" __attribute__((weak)) const char* port_pad_prompt_key(int glyph);  // platform/pad
 
 namespace {
 
@@ -61,6 +63,7 @@ const int kPadSize = 480;  // the picture of the controller
 
 struct Atlas {
     bool tried = false, ok = false;
+    bool ownKeys = false;               // the port's keyboard pictures
     int cells = 0;                      // kGlyphs, or kCells with the save state cells
     uint8_t* tex[kCells] = {};          // GX RGBA8, kCell square with kMips levels, below 4 GiB
     std::vector<uint8_t> rgba[kCells];  // the same, row-major RGBA
@@ -180,11 +183,29 @@ bool keepCells(Atlas& a, std::vector<std::vector<uint8_t>> cells, const char* wh
     return true;
 }
 
-// The style's pictures from SMS_BUTTON_PROMPT_DIR, or else the port's own
-// (port-assets' SVGs, gx_prompt_art.cpp), which Xbox has; null when there are none.
+// Whether the port has pictures of its own for a style (port-assets' SVGs, gx_prompt_art.cpp).
+bool ownArt(int style, gx::PromptArt& art) {
+    art = gx::PromptArt(style - S_XBOX);  // the same order
+    return style >= S_XBOX && style <= S_NINTENDO;
+}
+
+// The keyboard's C-stick picture follows mouse look, which can be turned on and off while the game runs.
+void followMouseLook(Atlas& a) {
+    static std::string shown;
+    const std::string key = port_pad_prompt_key(kGlyphs - 1);
+    if (key == shown) return;
+    if (!shown.empty() && gx::drawKeyPrompt(key.c_str(), kCell, a.rgba[kGlyphs - 1].data()))
+        toGxImage(a.rgba[kGlyphs - 1], a.tex[kGlyphs - 1]);
+    shown = key;
+}
+
+// The style's pictures from SMS_BUTTON_PROMPT_DIR, or else the port's own; null when there are none.
 const Atlas* atlas(int style) {
     Atlas& a = s_atlas[style];
-    if (a.tried) return a.ok ? &a : nullptr;
+    if (a.tried) {
+        if (a.ok && a.ownKeys) followMouseLook(a);
+        return a.ok ? &a : nullptr;
+    }
     a.tried = true;
     const std::string path = s_dir.empty() ? std::string() : s_dir + "/" + kStyleNames[style] + ".png";
     int w = 0, h = 0, n = 0;
@@ -205,12 +226,17 @@ const Atlas* atlas(int style) {
         if (a.ok) gx::logmsg("button prompts: loaded %s", path.c_str());
         return a.ok ? &a : nullptr;
     }
-    if (style != S_XBOX) return nullptr;
+    gx::PromptArt art;
+    if (style == S_KEYBOARD ? !port_pad_prompt_key : !ownArt(style, art)) return nullptr;
     std::vector<std::vector<uint8_t>> cells(kGlyphs, std::vector<uint8_t>(size_t(kCell) * kCell * 4));
     for (int g = 0; g < kGlyphs; g++)
-        if (!gx::drawXboxPrompt(g, kCell, cells[g].data())) return nullptr;
-    keepCells(a, std::move(cells), "the xbox prompts");
-    if (a.ok) gx::logmsg("button prompts: xbox pictures from port-assets");
+        if (style == S_KEYBOARD ? !gx::drawKeyPrompt(port_pad_prompt_key(g), kCell, cells[g].data())
+                                : !gx::drawPrompt(art, g, kCell, cells[g].data()))
+            return nullptr;
+    keepCells(a, std::move(cells), kStyleNames[style]);
+    a.ownKeys = a.ok && style == S_KEYBOARD;
+    if (a.ownKeys) followMouseLook(a);
+    if (a.ok) gx::logmsg("button prompts: %s pictures from port-assets", kStyleNames[style]);
     return a.ok ? &a : nullptr;
 }
 
@@ -239,25 +265,47 @@ int currentStyle() {
     return drawable(style) ? style : S_XBOX;
 }
 
-const int kXboxMenu = 11;  // drawXboxPrompt's Menu button
+const int kStartPicture = 11;  // drawPrompt's Menu or Options button
 
-// Pictures by the names port_pad_savestate_labels gives an Xbox controller's buttons.
+// Pictures by the names port_pad_savestate_labels gives each controller's buttons, in PromptArt's order.
 const struct {
-    const char* label;
-    int picture;  // of drawXboxPrompt
-} kBindings[] = {{"A", 0},  {"B", 1},     {"X", 2},     {"Y", 3},   {"RB", 4},    {"LT", 5},    {"RT", 6},
-                 {"LB", 9}, {"View", 10}, {"Menu", kXboxMenu}, {"Up", 12}, {"Down", 13}, {"Left", 14}, {"Right", 15}};
+    const char* label[gx::kPromptArts];
+    int picture;  // of drawPrompt
+} kBindings[] = {{{"A", "Cross", "A", "A"}, 0},
+                 {{"B", "Circle", "B", "B"}, 1},
+                 {{"X", "Square", "X", "X"}, 2},
+                 {{"Y", "Triangle", "Y", "Y"}, 3},
+                 {{"RB", "R1", "R1", "R"}, 4},
+                 {{"LT", "L2", "L2", "ZL"}, 5},
+                 {{"RT", "R2", "R2", "ZR"}, 6},
+                 {{"LB", "L1", "L1", "L"}, 9},
+                 {{"View", "Create", "View", "-"}, 10},
+                 {{"Menu", "Options", "Menu", "+"}, kStartPicture},
+                 {{"Up", "Up", "Up", "Up"}, 12},
+                 {{"Down", "Down", "Down", "Down"}, 13},
+                 {{"Left", "Left", "Left", "Left"}, 14},
+                 {{"Right", "Right", "Right", "Right"}, 15}};
 
-// The picture of one part of SAVE_STATE's binding on an Xbox controller; null for a button without one.
-const uint8_t* bindingImage(int part) {
-    static std::map<int, uint8_t*> made;
+// The picture of one part of SAVE_STATE's binding on a style's controller; null for a button without one.
+const uint8_t* bindingImage(int style, int part) {
+    static std::map<std::pair<int, int>, uint8_t*> made;
+    gx::PromptArt art;
     char labels[2][16];
-    if (!port_pad_savestate_labels || port_pad_savestate_labels(1, labels) <= part) return nullptr;
-    for (const auto& b : kBindings) {
-        if (strcmp(b.label, labels[part])) continue;
-        uint8_t*& image = made[b.picture];
+    if (style == S_KEYBOARD) {
+        if (!port_pad_savestate_labels || port_pad_savestate_labels(0, labels) <= part) return nullptr;
+        uint8_t*& image = made[{style, part}];
         std::vector<uint8_t> rgba(size_t(kCell) * kCell * 4);
-        if (!image && gx::drawXboxPrompt(b.picture, kCell, rgba.data()) && (image = (uint8_t*)port_low_alloc(gxImageBytes())))
+        if (!image && gx::drawKeyPrompt(labels[part], kCell, rgba.data()) && (image = (uint8_t*)port_low_alloc(gxImageBytes())))
+            toGxImage(std::move(rgba), image);
+        return image;
+    }
+    if (!ownArt(style, art) || !port_pad_savestate_labels || port_pad_savestate_labels(int(art) + 1, labels) <= part)
+        return nullptr;
+    for (const auto& b : kBindings) {
+        if (strcmp(b.label[int(art)], labels[part])) continue;
+        uint8_t*& image = made[{style, b.picture}];
+        std::vector<uint8_t> rgba(size_t(kCell) * kCell * 4);
+        if (!image && gx::drawPrompt(art, b.picture, kCell, rgba.data()) && (image = (uint8_t*)port_low_alloc(gxImageBytes())))
             toGxImage(std::move(rgba), image);
         return image;
     }
@@ -283,11 +331,13 @@ const uint8_t* promptImage(int glyph, int* style, int* size) {
     const int s = currentStyle();
     if (s == S_GAMECUBE || glyph < 0 || glyph > kPromptPad) return nullptr;
     if (glyph == kPromptPad) {
-        if (s != S_XBOX) return nullptr;  // the only controller drawn
-        static std::vector<uint8_t> pad;
+        PromptArt art;
+        if (!ownArt(s, art)) return nullptr;
+        static std::vector<uint8_t> pads[S_COUNT];
+        std::vector<uint8_t>& pad = pads[s];
         if (pad.empty()) {
             pad.resize(size_t(kPadSize) * kPadSize * 4);
-            drawXboxPrompt(kPromptPad, kPadSize, pad.data());
+            drawPrompt(art, kPromptPad, kPadSize, pad.data());
         }
         *style = s;
         *size = kPadSize;
@@ -301,11 +351,16 @@ const uint8_t* promptImage(int glyph, int* style, int* size) {
 }
 
 const uint8_t* promptStartImage(int* size) {
-    if (currentStyle() != S_XBOX) return nullptr;
-    static const std::vector<uint8_t> image = [] {
-        std::vector<uint8_t> px(size_t(kCell) * kCell * 4);
-        return drawXboxPrompt(kXboxMenu, kCell, px.data()) ? px : std::vector<uint8_t>();
-    }();
+    const int style = currentStyle();
+    PromptArt art;
+    if (!ownArt(style, art)) return nullptr;
+    static std::map<int, std::vector<uint8_t>> made;
+    const auto [entry, fresh] = made.try_emplace(style);
+    std::vector<uint8_t>& image = entry->second;
+    if (fresh) {
+        image.resize(size_t(kCell) * kCell * 4);
+        if (!drawPrompt(art, kStartPicture, kCell, image.data())) image.clear();
+    }
     *size = kCell;
     return image.empty() ? nullptr : image.data();
 }
@@ -411,7 +466,7 @@ const void* port_button_glyph(int chr) {
         const int style = hintStyle();
         const Atlas* a = atlas(style);
         if (a && a->cells == kCells) return a->tex[kGlyphs + (chr - 0x10000)];
-        return style == S_XBOX ? bindingImage(chr - 0x10000) : nullptr;
+        return bindingImage(style, chr - 0x10000);
     }
     const int g = glyphIndex(chr);
     if (g < 0) return nullptr;

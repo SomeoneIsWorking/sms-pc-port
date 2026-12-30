@@ -1,7 +1,7 @@
 ---
 id: 0012
 title: Every feature works without SMS Launcher
-status: planned
+status: in-progress
 created: 2026-12-15
 ---
 
@@ -20,11 +20,8 @@ files, pictures, settings or setup. The launcher may stay an optional convenienc
 Audit each place the port takes something only the launcher provides, and give the port its own
 source for it. Known so far (from `git grep -i launcher`):
 
-- Button prompt pictures (`SMS_BUTTON_PROMPT_DIR`): drawn by the launcher. Xbox ones now come from
-  port-assets (plan 0006); PlayStation, Steam Deck, Nintendo and keyboard still need the folder.
-- Settings saved from the in-game menu: written only to the file `SMS_SETTINGS_SAVE` names, which
-  the launcher sets. Without the launcher, menu changes are lost when the game closes
-  (platform/misc/port_settings.cpp `save`).
+- Button prompt pictures (`SMS_BUTTON_PROMPT_DIR`): drawn by the launcher.
+- Settings saved from the in-game menu: written only to the file `SMS_SETTINGS_SAVE` names.
 - HD movie patches: installed by the launcher from the player's disc.
 - Discord Rich Presence (`SMS_PRESENCE`): printed for the launcher to forward.
 - Multiplayer host/join: the launcher's button, otherwise environment variables only.
@@ -46,3 +43,9 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
   resolution saves as `resolution = auto`. Player collision and HDR calibration have no
   `settings.txt` line and are not saved. Asked for on 2026-12-17 after the user's menu changes on
   the handheld reset each start; checked by `sms_port_settings_test`.
+- 2026-12-30: every prompt style is drawn by the port (`gx_prompt_art.cpp`, `gx_key_art.cpp`): PlayStation, Steam Deck and
+  Nintendo from `port-assets`, the keyboard's with the keys bound. Under RecompLauncher the style starts as the controller it
+  names. All pictures looked at, drawn through the same code.
+- Hosting and joining are in OPTIONS, Multiplayer (plan 0026); the GameCube adapter's permission is in the README.
+- Left: the HD movies, which `tools/media/install_cutscenes.py` installs from a source checkout but a package cannot; Discord
+  Rich Presence, which only the launcher forwards.

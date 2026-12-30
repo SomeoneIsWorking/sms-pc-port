@@ -1,7 +1,7 @@
 ---
 id: 0034
 title: The Xbox style's controller drawing does not fit the others
-status: investigating
+status: resolved
 symptom: The picture of the controller among the Xbox prompts is tilted and drawn like a cartoon, beside the plain, straight PlayStation one
 state_items: [S012]
 tags: [prompts, art]
