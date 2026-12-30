@@ -1,0 +1,64 @@
+Reason: port: split-screen co-op (ext/coop) - a player no longer takes what the other holds (a boss's mouth or tail, a ball, a gate that has them), and a player who pulls or is carried and loses hold of it lets go instead of reading a null actor (port_coop_other_has)
+--- a/src/Player/MarioCollision.cpp
++++ b/src/Player/MarioCollision.cpp
+@@ -125,8 +125,18 @@
+ 	}
+ }
+ 
++#ifdef TARGET_PC
++// Split-screen co-op (ext/coop): whether the other player holds this actor or
++// is held by it.
++extern "C" int port_coop_other_has(const void* player, const void* actor);
++#endif
++
+ bool TMario::isTakeSituation(THitActor* object)
+ {
++#ifdef TARGET_PC
++	if (port_coop_other_has(this, object))
++		return false;
++#endif
+ 	if (mInvincibilityFrames > 0)
+ 		return false;
+ 
+@@ -579,6 +589,18 @@
+ 	if (mHolder != nullptr && mHolder->mHeldObject != this)
+ 		mHolder = nullptr;
+ 
++#ifdef TARGET_PC
++	// These states read what they hold, or their holder, without a check.
++	if (mHeldObject == nullptr) {
++		if (mStatus == MARIO_STATUS_PULL_JUMP)
++			changePlayerStatus(MARIO_STATUS_LANDING, 0, false);
++		else if (mStatus == MARIO_STATUS_PULLING || mStatus == MARIO_STATUS_OIL_PULLING)
++			changePlayerStatus(mInput & 0x4 ? MARIO_STATUS_LANDING : 0x0C00022F, 0, false);
++	}
++	if (mHolder == nullptr && mStatus == MARIO_STATUS_TAKEN)
++		changePlayerStatus(MARIO_STATUS_LANDING, 0, false);
++#endif
++
+ 	if (MarioCollisionHeld(this) != nullptr && !check) {
+ 		MarioCollisionHeld(this)->receiveMessage(this, HIT_MESSAGE_THROWN);
+ 		MarioCollisionHeld(this)->receiveMessage(this, HIT_MESSAGE_UNK8);
+--- a/src/Player/MarioReceiveMsg.cpp
++++ b/src/Player/MarioReceiveMsg.cpp
+@@ -17,6 +17,9 @@
+ #include <MSound/MSoundBGM.hpp>
+ 
+ #ifdef TARGET_PC
++// Split-screen co-op (ext/coop): whether the other player holds this actor or
++// is held by it.
++extern "C" int port_coop_other_has(const void* player, const void* actor);
+ #include <sms_modhook.h>
+ #ifdef TARGET_PC
+ #include "port_ext.h"
+@@ -1020,6 +1023,10 @@
+ 		break;
+ 
+ 	case 0x080000C0:
++#ifdef TARGET_PC
++		if (port_coop_other_has(this, sender))
++			break;
++#endif
+ 		if (getStatus() != MARIO_STATUS_WARP_IN && message == HIT_MESSAGE_TAKE) {
+ 			mHolder = (TTakeActor*)sender;
+ 			if (!checkStatusType(MARIO_STATUS_FLAG_JUMPING)) {

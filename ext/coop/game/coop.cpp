@@ -2145,6 +2145,16 @@ extern "C" int port_coop_carrying(const void* player, const void* other)
 	return (const void*)a->mHeldObject == other || (const void*)a->mHolder == other;
 }
 
+// decomp-patches/zzzzzzzzzz-coop-held: whether the other player holds this
+// actor or is held by it. Many actors let a second taker take them from the first.
+extern "C" int port_coop_other_has(const void* player, const void* actor)
+{
+	if (!s_active || !s_made || !s_p1.mario || !s_p2.mario)
+		return 0;
+	const TMario* other = player == s_p1.mario ? s_p2.mario : player == s_p2.mario ? s_p1.mario : nullptr;
+	return other && (other->mHeldObject == actor || other->mHolder == actor);
+}
+
 // decomp-patches/zzzzzz-coop-02: the camera a controller's player sees
 // through, for the controller's meanings (TMarioGamePad::updateMeaning reads
 // whether it is in the close-up view Y opens). Controller 2 is player 2's,
