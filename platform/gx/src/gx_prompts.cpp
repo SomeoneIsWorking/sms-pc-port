@@ -63,6 +63,7 @@ const int kPadSize = 480;  // the picture of the controller
 
 struct Atlas {
     bool tried = false, ok = false;
+    std::string stickKey;  // the key shown for the C-stick
     bool ownKeys = false;               // the port's keyboard pictures
     int cells = 0;                      // kGlyphs, or kCells with the save state cells
     uint8_t* tex[kCells] = {};          // GX RGBA8, kCell square with kMips levels, below 4 GiB
@@ -185,18 +186,22 @@ bool keepCells(Atlas& a, std::vector<std::vector<uint8_t>> cells, const char* wh
 
 // Whether the port has pictures of its own for a style (port-assets' SVGs, gx_prompt_art.cpp).
 bool ownArt(int style, gx::PromptArt& art) {
+    if (style < S_XBOX || style > S_NINTENDO) {
+        return false;
+    }
     art = gx::PromptArt(style - S_XBOX);  // the same order
-    return style >= S_XBOX && style <= S_NINTENDO;
+    return true;
 }
 
 // The keyboard's C-stick picture follows mouse look, which can be turned on and off while the game runs.
 void followMouseLook(Atlas& a) {
-    static std::string shown;
     const std::string key = port_pad_prompt_key(kGlyphs - 1);
-    if (key == shown) return;
-    if (!shown.empty() && gx::drawKeyPrompt(key.c_str(), kCell, a.rgba[kGlyphs - 1].data()))
+    if (key == a.stickKey) {
+        return;
+    }
+    if (!a.stickKey.empty() && gx::drawKeyPrompt(key.c_str(), kCell, a.rgba[kGlyphs - 1].data()))
         toGxImage(a.rgba[kGlyphs - 1], a.tex[kGlyphs - 1]);
-    shown = key;
+    a.stickKey = key;
 }
 
 // The style's pictures from SMS_BUTTON_PROMPT_DIR, or else the port's own; null when there are none.
@@ -226,7 +231,7 @@ const Atlas* atlas(int style) {
         if (a.ok) gx::logmsg("button prompts: loaded %s", path.c_str());
         return a.ok ? &a : nullptr;
     }
-    gx::PromptArt art;
+    gx::PromptArt art = gx::PromptArt::Xbox;
     if (style == S_KEYBOARD ? !port_pad_prompt_key : !ownArt(style, art)) return nullptr;
     std::vector<std::vector<uint8_t>> cells(kGlyphs, std::vector<uint8_t>(size_t(kCell) * kCell * 4));
     for (int g = 0; g < kGlyphs; g++)
