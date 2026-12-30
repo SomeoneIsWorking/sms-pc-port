@@ -1,0 +1,60 @@
+Reason: port: at 60 and 120 fps the strands of goop hanging from the Polluted Piranha Plant's mouth flipped between two shapes every frame: a drop is born every second particle step, and a 30 fps frame is two steps; at the higher rates a drop is born at every step, so every frame shows the same chain
+--- a/src/Enemy/gatekeeper.cpp
++++ b/src/Enemy/gatekeeper.cpp
+@@ -667,6 +667,22 @@
+ 	return gatekeeper_bastable;
+ }
+ 
++#ifdef TARGET_PC
++#include "port_framerate.h"
++
++// Port: a strand is a chain of drops, one born every second 1/60 s step. At 30 fps
++// each frame shows the same chain; at 60 it would flip between two, so a drop is
++// born at every step.
++static void portSteadyStrand(JPABaseEmitter* emitter)
++{
++	if (port_high_fps_active) {
++		emitter->mEmitInterval = 0;
++		emitter->mEmitRate     = 1.0f;
++		emitter->setRate(1.0f);
++	}
++}
++#endif
++
+ void TBiancoGateKeeper::emitParticles()
+ {
+ 	const TNerveBase<TLiveActor>* sleep = &TNerveBGKSleep::theNerve();
+@@ -682,18 +698,30 @@
+ 			emitter = gpMarioParticleManager->emitAndBindToMtxPtr(
+ 			    GATEKEEPER_JPA_MS_GKPA_YODARE_L, model->getAnmMtx(9), 1,
+ 			    (u8*)this + 1);
+-			if (emitter)
++			if (emitter) {
+ 				SMSSetEmitterPolColor(emitter, 6);
++#ifdef TARGET_PC
++				portSteadyStrand(emitter);
++#endif
++			}
+ 			emitter = gpMarioParticleManager->emitAndBindToMtxPtr(
+ 			    GATEKEEPER_JPA_MS_GKPA_YODARE_L, model->getAnmMtx(5), 1,
+ 			    (u8*)this + 2);
+-			if (emitter)
++			if (emitter) {
+ 				SMSSetEmitterPolColor(emitter, 6);
++#ifdef TARGET_PC
++				portSteadyStrand(emitter);
++#endif
++			}
+ 			emitter = SMSGetParticleManagerBound()->emitAndBindToMtxPtr(
+ 			    GATEKEEPER_JPA_MS_GKPA_YODARE_S, model->getAnmMtx(8), 1,
+ 			    (u8*)this + 3);
+-			if (emitter)
++			if (emitter) {
+ 				SMSSetEmitterPolColor(emitter, 6);
++#ifdef TARGET_PC
++				portSteadyStrand(emitter);
++#endif
++			}
+ 		}
+ 	}
+ }
