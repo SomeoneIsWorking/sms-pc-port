@@ -40,3 +40,5 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
   It waits until upstream answers the email or one of #432 to #434.
 - 2026-12-29: 1.1.0 is out, both packages built whole with `recomplauncher.json` in them. The Linux one was played; the
   Windows one was not run, as nothing only Windows uses changed but its settings file.
+- 2026-12-30: 1.4.0 is out (button pictures of every style, the goop strands, the news line). The Linux package was looked at;
+  the Windows one was not run, as nothing only Windows uses changed.
