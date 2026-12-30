@@ -72,7 +72,7 @@ foreach(_set gamepad-xbox360 gamepad-playstation gamepad-steamdeck gamepad-ninte
     endif()
     list(TRANSFORM _faces PREPEND ${_set}/)
     foreach(_glyph ${_faces} ${_set}/rb ${_set}/lt ${_set}/rt
-            ${_set}/rs ${_pad} ${_set}/lb ${_set}/back ${_set}/start ${_set}/dpad_up ${_set}/dpad_down
+            ${_set}/rs ${_pad} ${_set}/lb ${_set}/view ${_set}/menu ${_set}/dpad_up ${_set}/dpad_down
             ${_set}/dpad_left ${_set}/dpad_right)
         set(_svg "${SMS_PORT_ASSETS_DIR}/sets/${_glyph}.svg")
         if(NOT EXISTS "${_svg}")
