@@ -7,7 +7,7 @@
     {
       "id": "game",
       "label": "Super Mario Sunshine (North America, GMSE01)",
-      "help": "Your own disc image: .iso, .gcm, .ciso or .rvz.",
+      "help": "A disc image: .iso, .gcm, .ciso or .rvz.",
       "formats": [{ "type": "file", "extensions": ["iso", "gcm", "ciso", "rvz"] }],
       "check": { "ids": ["GMSE01"] },
       "dumps": [{ "name": "North America", "size": 1459978240, "crc32": "771AD977" }]
@@ -27,12 +27,12 @@
     { "id": "mods", "label": "Open Mods Folder", "help": "Mods, HD textures and characters go here.", "open": "mods" }
   ],
   "exit_codes": {
-    "3": "Your Super Mario Sunshine disc image couldn't be read. Pick it again on the game's page."
+    "3": "The Super Mario Sunshine disc image couldn't be read. Pick it again on the game's page."
   },
   "settings": [
     {
       "id": "resolution", "label": "Resolution", "group": "Picture",
-      "help": "What the game draws at. Automatic matches your screen or window; Original is the GameCube's own.",
+      "help": "What the game draws at. Automatic matches the screen or window; Original is the GameCube's own.",
       "choices": [
         { "label": "Automatic", "set": { "resolution": "auto" } },
         { "label": "Original", "set": { "resolution": "1" } },

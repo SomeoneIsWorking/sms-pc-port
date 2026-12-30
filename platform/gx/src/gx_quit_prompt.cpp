@@ -18,7 +18,7 @@ const float kChoiceY = 130, kChoiceCap = 24, kChoiceApart = 170;
 const float kLegendY = 188, kLegendCap = 11, kLegendButton = 27;
 
 const char* const kTitle = "QUIT GAME";
-const char* const kBody = "Progress since your last save will be lost.";
+const char* const kBody = "Progress since the last save will be lost.";
 const char* const kChoices[2] = {"YES", "NO"};
 
 enum { QUIT, CANCEL };  // YES and NO

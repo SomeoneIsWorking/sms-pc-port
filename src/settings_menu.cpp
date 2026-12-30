@@ -306,7 +306,7 @@ void drawFooter(f32 width, f32 height, u8 alpha)
 	// what the choice does, or what went wrong
 	const PortSetting* option = onPages() ? nullptr : optionAt(sSelected);
 	PortLanRow game;
-	const char* hint = sSelected < sGameRows ? (port_lan_row(sSelected, &game) ? game.hint : "") : !onPages() ? (option ? option->hint : "") : onStates(sSelected) ? "Go back to a moment you saved." : port_settings_page_hint(sPages[sSelected]);
+	const char* hint = sSelected < sGameRows ? (port_lan_row(sSelected, &game) ? game.hint : "") : !onPages() ? (option ? option->hint : "") : onStates(sSelected) ? "Go back to a saved moment." : port_settings_page_hint(sPages[sSelected]);
 	const f32 top    = footer(width, height, sNote[0] ? sNote : hint, sNote[0] ? kNoteColour : kWhite, alpha);
 	if (sPage == PORT_SETTINGS_PAGE_GRAPHICS || sPage == PORT_SETTINGS_PAGE_DISPLAY) {
 		char described[96];

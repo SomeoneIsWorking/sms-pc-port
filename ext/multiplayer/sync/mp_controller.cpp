@@ -1927,11 +1927,11 @@ void begin(const MpConfig& cfg, bool fromMenu, const std::string& host)
 		return;
 	}
 	if (fromMenu)
-		notice("Hosting. Players on your network find this game in OPTIONS, Multiplayer.");
+		notice("Hosting. Players on this network find the game in OPTIONS, Multiplayer.");
 	else if (!roomCode().empty())
-		notice("Hosting room " + roomCode() + ". Friends join with this code, and come to the level you are in.");
+		notice("Hosting room " + roomCode() + ". Friends join with this code, and come to the host's level.");
 	else
-		notice("Hosting on port " + std::to_string(cfg.port) + ". Players who join come to the level you are in.");
+		notice("Hosting on port " + std::to_string(cfg.port) + ". Players who join come to the host's level.");
 	mp_set_host_status(fromMenu ? "" : "the title screen");
 	if (g.collisionSetting)
 		notice("Players collide with each other (the host's Player Collision setting).");

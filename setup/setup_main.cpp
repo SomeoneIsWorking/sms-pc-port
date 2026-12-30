@@ -71,10 +71,10 @@ setup_ui::Config screen(const std::string& reason)
 {
 	setup_ui::Config config;
 	config.title            = SMS_PRODUCT_NAME;
-	config.message          = reason.empty() ? "Choose your own copy of Super Mario Sunshine to start playing." : reason;
+	config.message          = reason.empty() ? "Choose a disc image of Super Mario Sunshine to start playing." : reason;
 	config.hint             = ".iso, .gcm, .ciso or .rvz of the " SMS_DISC_EDITION " disc (" SMS_DISC_ID ")\n"
 	                          "CRC32 of the full .iso or .gcm: " SMS_DISC_CRC32;
-	config.footer           = "The disc image is only read, where it is. You are asked once.";
+	config.footer           = "The disc image is only read, where it is. This is asked once.";
 	config.files            = { { "disc", "", "Super Mario Sunshine disc image" } };
 	config.placement        = setup_ui::Placement::Adopt;
 	config.browse_label     = "Choose disc image";

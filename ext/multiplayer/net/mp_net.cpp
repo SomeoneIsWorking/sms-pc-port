@@ -1144,7 +1144,7 @@ extern "C" const char* mp_join_refusal(const MpConfig* cfg, uint16_t minApi, uin
 		return why;
 	}
 	if (eclipse(build) != eclipse(cfg->build)) {
-		snprintf(why, (size_t)whySize, "The host has Super Mario Eclipse %s and you have it %s. Both players need the same Eclipse setting.",
+		snprintf(why, (size_t)whySize, "Super Mario Eclipse is %s in the host's game and %s in this one. Both need the same setting.",
 		         eclipse(cfg->build) ? "on" : "off", eclipse(build) ? "on" : "off");
 		return why;
 	}
@@ -1153,17 +1153,17 @@ extern "C" const char* mp_join_refusal(const MpConfig* cfg, uint16_t minApi, uin
 		return why;
 	}
 	if (cfg->minVersion[0] && (!version[0] || mp_version_compare(version, cfg->minVersion) < 0)) {
-		snprintf(why, (size_t)whySize, "This game needs game version %s or newer (you have %s). Update your game to join.",
+		snprintf(why, (size_t)whySize, "The host's game needs version %s or newer. This is %s: update it to join.",
 		         cfg->minVersion, version[0] ? version : "an older one that doesn't say");
 		return why;
 	}
 	if (cfg->minLauncher[0] && (!launcher[0] || mp_version_compare(launcher, cfg->minLauncher) < 0)) {
-		snprintf(why, (size_t)whySize, "This game needs launcher %s or newer (you have %s). Update your launcher to join.",
+		snprintf(why, (size_t)whySize, "The host's game needs launcher %s or newer. This is %s: update it to join.",
 		         cfg->minLauncher, launcher[0] ? launcher : "an older one, or none");
 		return why;
 	}
 	if (minApi && api < minApi) {
-		snprintf(why, (size_t)whySize, "This game's mode needs mod API %d.%d or newer (you have %d.%d). Update your game to join.",
+		snprintf(why, (size_t)whySize, "The host's mode needs mod API %d.%d or newer. This game has %d.%d: update it to join.",
 		         minApi >> 8, minApi & 0xFF, api >> 8, api & 0xFF);
 		return why;
 	}

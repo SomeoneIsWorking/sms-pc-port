@@ -1197,8 +1197,8 @@ void skipTitle(TMarDirector* dir)
 // no host to take it along, its file select shows that card's files, three
 // new ones as a rule: the player is told whose they are, for as long as it is
 // there, rather than taking them for their own saves gone.
-const char kGuestCard[] = "Not in the host's game: these files are on the multiplayer card, not your own. "
-                          "For your own saves, close the game and press Play.";
+const char kGuestCard[] = "Not in the host's game: these files are on the multiplayer card. "
+                          "The usual saves are back once the game is started again.";
 
 // Why the host's game ended for us (mpg_host_left), told again at the title.
 char s_leftWhy[128];
@@ -4604,7 +4604,7 @@ int saveHeld(int kind)
 	(void)kind;
 	if (s_role != MPG_ROLE_CLIENT || !s_fromMenu || s_waiting)
 		return 0;
-	showNotice("Not saved: this is the host's game. Your own save is as you left it.");
+	showNotice("Not saved: this is the host's game. This player's own save is unchanged.");
 	return 1;
 }
 
