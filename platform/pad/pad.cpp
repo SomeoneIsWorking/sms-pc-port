@@ -22,6 +22,8 @@
 #include "port_settings.h"
 #include "port_hud_settings.h"
 #include "port_coop.h"
+#include "device_rows.h"
+#include "player_devices.h"
 #include <dolphin/pad.h>
 #include <string.h>
 #include <strings.h>
@@ -103,6 +105,7 @@ __attribute__((weak)) int sms_gx_fludd_trigger(int level);
 __attribute__((weak)) int GXPC_IsHeadless(void);
 __attribute__((weak)) int GXPC_ControllerCount(void);
 __attribute__((weak)) int GXPC_ControllerType(int which);
+__attribute__((weak)) int GXPC_ControllerAt(int index, const char** name);
 __attribute__((weak)) int GXPC_MouseCaptured(void);
 __attribute__((weak)) void GXPC_SetMotionSensors(int on);
 __attribute__((weak)) int GXPC_GameInputBlocked(void);
@@ -1096,7 +1099,7 @@ void fill_status(PADStatus& s, bool haveGc, const GcAdapterInput& gc)
 // controller 2 (channel 1).
 //
 // Whose controller is whose. The first player has the keyboard and mouse and
-// at most one controller, theirs (g_owner): the first one used, in the menus
+// at most one controller, theirs (owner_ctl): the first one used, in the menus
 // (the title, the file select) or a stage, while the keyboard has not been
 // used yet. Once the keyboard has, it is the first player's device and
 // controllers are guests, so one player on the keyboard and mouse and one on
@@ -1129,7 +1132,7 @@ void fill_status(PADStatus& s, bool haveGc, const GcAdapterInput& gc)
 // the first's twin, plays as it does and never joins.
 // The GameCube adapter's ports are controllers of their own, the same way
 // (twins aside).
-const s32 kNoCtl = -1000, kGcFirst = -3, kGcSecond = -2, kVirtual = -4; // SDL instance ids are >= 0
+const s32 kNoCtl = PlayerDevices::kNone, kGcFirst = -3, kGcSecond = -2, kVirtual = -4; // SDL instance ids are >= 0
 const double kHold      = 1.5;  // seconds a Start is held to leave, or to take over
 const double kHoldShown = 0.25; // seconds held before the card shows it
 const double kP2Grace   = 10.0; // seconds the second player's place waits for a controller
@@ -1138,7 +1141,9 @@ const double kTwinWindow = 0.15; // seconds apart two controllers' presses are o
 const double kBothInUse = 5.0;   // seconds apart the keyboard and a controller look like two players
 const double kHintShown = 6.0;   // seconds that says so on the card
 const double kHintAgain = 60.0;  // seconds before it says so again
-s32 g_p2 = kNoCtl;
+PlayerDevices g_devices; // whose each controller is
+s32 owner_ctl() { return g_devices.first(); }   // the first player's (kNoCtl: the keyboard and mouse alone)
+s32 second_ctl() { return g_devices.second(); } // the second player's, or the one they lost
 double g_p2StartAt;   // when its Start went down (0: up, or the press that joined)
 bool g_p2StartWas;
 double g_p2GoneAt;    // when their controller went (0: it is there)
@@ -1146,10 +1151,8 @@ int g_injectStart;     // PADReads left in which controller 1 has Start held for
 unsigned g_coopEvents; // PORT_COOP_EVENT_* since port_coop_take_events
 int g_mode;            // port_coop_set_mode: 0 the menus, 1 a stage not taking players now, 2 one played
 int g_built;           // ...and whether this stage has a second player made
-bool g_keyUsed;        // the keyboard has been used (a game control's key, in the menus or a stage)
 double g_ownerPlayedAt; // when the first player's controller was last played with
 double g_ownerHintAt;   // when the keyboard and that controller were last seen in use together
-s32 g_owner = kNoCtl;  // the first player's controller (kNoCtl: the keyboard and mouse alone)
 bool g_ownerLost;      // theirs was unplugged: the next controller used is theirs
 s32 g_queued = kNoCtl; // a guest whose Start asked to join while the stage could not take them
 s32 g_guest = kNoCtl;  // the guest last touched (the join card's)
@@ -1189,6 +1192,7 @@ Seat* seat_of(s32 id, bool make)
 		return nullptr;
 	for (int i = 0; i < kMaxSeats; i++)
 		if (!g_seats[i].used) {
+			g_devices.arrived(id);
 			memset(&g_seats[i], 0, sizeof g_seats[i]);
 			g_seats[i].used   = true;
 			g_seats[i].id     = id;
@@ -1246,16 +1250,16 @@ struct Dev {
 // The first player's controller: theirs from now on.
 void claim(s32 id, const char* why)
 {
-	if (g_owner == id)
+	if (owner_ctl() == id)
 		return;
 	port_log("[pad] co-op: player 1 has controller %d now (%s)\n", (int)id, why);
-	g_owner     = id;
+	g_devices.give(id, 0);
 	g_ownerLost = false;
 }
 
 void coop_join(s32 which)
 {
-	g_p2          = which;
+	g_devices.give(which, 1);
 	g_p2StartAt   = 0; // the press that joined is not a pause
 	g_p2StartWas  = true;
 	g_p2GoneAt    = 0;
@@ -1263,17 +1267,17 @@ void coop_join(s32 which)
 	if (g_queued == which)
 		g_queued = kNoCtl;
 	port_log("[pad] co-op: controller %d joined as player 2 (player 1 has %s)\n", (int)which,
-	         g_owner == kNoCtl ? "the keyboard" : "another controller");
+	         owner_ctl() == kNoCtl ? "the keyboard" : "another controller");
 }
 
 void coop_leave(const char* why, unsigned event)
 {
-	if (g_p2 == kNoCtl)
+	if (second_ctl() == kNoCtl)
 		return;
 	port_log("[pad] co-op: player 2 left (%s)\n", why);
-	if (Seat* s = seat_of(g_p2, false))
+	if (Seat* s = seat_of(second_ctl(), false))
 		s->waitRelease = true; // their Start that left is no join
-	g_p2       = kNoCtl;
+	g_devices.give(second_ctl(), -1);
 	g_p2GoneAt = 0;
 	g_coopEvents |= PORT_COOP_EVENT_LEFT | event;
 }
@@ -1281,7 +1285,7 @@ void coop_leave(const char* why, unsigned event)
 // A guest's Start, pressed and let go: in now, or as soon as the stage takes them.
 void ask_to_join(s32 id)
 {
-	if (g_p2 != kNoCtl)
+	if (second_ctl() != kNoCtl)
 		return;
 	if (g_mode == 2 && g_built) {
 		coop_join(id);
@@ -1312,8 +1316,8 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 		return;
 	const double t = now_seconds();
 	const bool keysPlay = keys_play();
-	if (!g_keyUsed && keysPlay) {
-		g_keyUsed = true;
+	if (!g_devices.keyboard_used() && keysPlay) {
+		g_devices.use_keyboard();
 		port_log("[pad] co-op: the keyboard is in use: it is player 1's, and other controllers join\n");
 	}
 
@@ -1340,8 +1344,15 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 		return id == kVirtual;
 	};
 	for (int i = 0; i < kMaxSeats; i++) // seats of controllers gone
-		if (g_seats[i].used && !here(g_seats[i].id))
+		if (g_seats[i].used && !here(g_seats[i].id)) {
 			g_seats[i].used = false;
+			if (g_seats[i].id == owner_ctl()) {
+				port_log("[pad] co-op: player 1's controller %d is gone; the next controller used is theirs\n", (int)owner_ctl());
+				g_ownerLost = true;
+				g_coopEvents |= PORT_COOP_EVENT_OWNER_LOST;
+			}
+			g_devices.left(g_seats[i].id);
+		}
 
 	// twins: the same buttons going down on two controllers at once
 	for (int i = 0; i < n; i++) {
@@ -1357,7 +1368,7 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 				continue;
 			if (o->edgeMask == devs[i].buttons && t - o->edgeAt < kTwinWindow && o->edgeAt > 0) {
 				// the second sight is whichever is not the first player's (else the later)
-				Seat* twin = devs[j].id == g_owner || devs[j].id == g_p2 ? s : o;
+				Seat* twin = devs[j].id == owner_ctl() || devs[j].id == second_ctl() ? s : o;
 				twin->twinOf = twin == s ? devs[j].id : devs[i].id;
 				port_log("[pad] co-op: controller %d presses as controller %d does: one controller seen twice "
 				         "(DS4Windows, BetterJoy, Steam Input)? It plays as that one and never joins\n",
@@ -1368,14 +1379,16 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 		}
 	}
 
-	// the first player's controller and the second player's gone?
-	if (g_owner != kNoCtl && !here(g_owner)) {
-		port_log("[pad] co-op: player 1's controller %d is gone; the next controller used is theirs\n", (int)g_owner);
-		g_owner     = kNoCtl;
-		g_ownerLost = true;
-		g_coopEvents |= PORT_COOP_EVENT_OWNER_LOST;
+	// the first player's controller back, the second player's gone or back? (the adapter's ports keep their ids)
+	if (g_ownerLost && owner_ctl() != kNoCtl) {
+		g_ownerLost = false;
+		g_coopEvents |= PORT_COOP_EVENT_OWNER_BACK;
 	}
-	if (g_p2 != kNoCtl && !here(g_p2) && g_p2GoneAt == 0) {
+	if (g_p2GoneAt > 0 && here(second_ctl())) {
+		g_p2GoneAt = 0;
+		g_coopEvents |= PORT_COOP_EVENT_P2_BACK;
+	}
+	if (second_ctl() != kNoCtl && !here(second_ctl()) && g_p2GoneAt == 0) {
 		port_log("[pad] co-op: player 2's controller is gone; their place waits %.0f seconds\n", kP2Grace);
 		g_p2GoneAt = t;
 		g_coopEvents |= PORT_COOP_EVENT_P2_GONE;
@@ -1384,7 +1397,7 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 		coop_leave("its controller is gone", PORT_COOP_EVENT_LEFT_GONE);
 	if (g_queued != kNoCtl && !here(g_queued))
 		g_queued = kNoCtl;
-	if (g_queued != kNoCtl && g_p2 != kNoCtl)
+	if (g_queued != kNoCtl && second_ctl() != kNoCtl)
 		g_queued = kNoCtl;
 
 	// each guest: claimed, a join, a take-over, the card
@@ -1396,10 +1409,10 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 		const bool pressed   = d.id >= 0 ? (d.buttons & ~s->btnWas & ~(1u << kPadStart)) != 0 : d.held;
 		if (!d.start)
 			s->waitRelease = false;
-		if (d.id == g_owner && g_focused) { // their Start, held, gives the keyboard the first player
+		if (d.id == owner_ctl() && g_focused) { // their Start, held, gives the keyboard the first player
 			if (d.held)
 				g_ownerPlayedAt = t;
-			if (startDown && g_keyUsed && g_p2 == kNoCtl && g_mode == 2) {
+			if (startDown && g_devices.keyboard_used() && second_ctl() == kNoCtl && g_mode == 2) {
 				s->holdBack = true;
 				s->startAt  = t;
 			}
@@ -1412,19 +1425,19 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 				s->startAt     = 0;
 				s->waitRelease = true;
 				port_log("[pad] co-op: controller %d leaves player 1 to the keyboard (held Start)\n", (int)d.id);
-				g_owner = kNoCtl;
+				g_devices.give(d.id, -1);
 				ask_to_join(d.id);
 			}
 			continue;
 		}
-		if (d.id == g_owner || d.id == g_p2 || s->twinOf != kNoCtl || !g_focused)
+		if (d.id == owner_ctl() || d.id == second_ctl() || s->twinOf != kNoCtl || !g_focused)
 			continue;
 		if (g_mode == 0) { // the menus: the first player's, if they have none and the keyboard isn't it
-			if (g_owner == kNoCtl && (g_ownerLost || !g_keyUsed) && (pressed || startDown))
+			if (owner_ctl() == kNoCtl && (g_ownerLost || !g_devices.keyboard_used()) && (pressed || startDown))
 				claim(d.id, g_ownerLost ? "theirs was unplugged" : "used in the menus");
 			continue;
 		}
-		if (g_owner == kNoCtl && (g_ownerLost || !g_keyUsed) && (pressed || startDown) && g_p2GoneAt == 0
+		if (owner_ctl() == kNoCtl && (g_ownerLost || !g_devices.keyboard_used()) && (pressed || startDown) && g_p2GoneAt == 0
 		    && d.id != g_queued) {
 			if (g_ownerLost)
 				g_coopEvents |= PORT_COOP_EVENT_OWNER_BACK;
@@ -1433,7 +1446,7 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 		}
 		if (g_p2GoneAt > 0 && (pressed || startDown)) { // the second player back, on this one
 			port_log("[pad] co-op: controller %d takes player 2's place\n", (int)d.id);
-			g_p2       = d.id;
+			g_devices.give(d.id, 1);
 			g_p2GoneAt = 0;
 			g_p2StartAt = 0;
 			g_p2StartWas = d.start;
@@ -1466,10 +1479,10 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 			g_guestAt = t;
 		}
 	}
-	if (g_queued != kNoCtl && g_p2 == kNoCtl && g_mode == 2 && g_built)
+	if (g_queued != kNoCtl && second_ctl() == kNoCtl && g_mode == 2 && g_built)
 		coop_join(g_queued);
 	// two players on the keyboard and the first player's controller, it looks like
-	if (keysPlay && g_owner != kNoCtl && g_p2 == kNoCtl && g_mode == 2 && g_ownerPlayedAt > 0
+	if (keysPlay && owner_ctl() != kNoCtl && second_ctl() == kNoCtl && g_mode == 2 && g_ownerPlayedAt > 0
 	    && t - g_ownerPlayedAt < kBothInUse && (g_ownerHintAt == 0 || t - g_ownerHintAt >= kHintAgain))
 		g_ownerHintAt = t;
 	for (int i = 0; i < n; i++) {
@@ -1480,10 +1493,10 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 		g_gcStartWas[p] = start[p];
 
 	// the second player's Start: held, they leave; pressed briefly, the pause menu
-	if (g_p2 == kNoCtl || g_p2GoneAt > 0)
+	if (second_ctl() == kNoCtl || g_p2GoneAt > 0)
 		return;
-	const Ctl* c    = g_p2 >= 0 ? ctl_of(g_p2, false) : nullptr;
-	const bool down = c ? c->btn[kPadStart] : g_p2 == kGcFirst ? start[0] : g_p2 == kGcSecond ? start[1] : false;
+	const Ctl* c    = second_ctl() >= 0 ? ctl_of(second_ctl(), false) : nullptr;
+	const bool down = c ? c->btn[kPadStart] : second_ctl() == kGcFirst ? start[0] : second_ctl() == kGcSecond ? start[1] : false;
 	if (down && !g_p2StartWas)
 		g_p2StartAt = t;
 	if (down && g_p2StartAt > 0 && t - g_p2StartAt >= kHold) {
@@ -1502,12 +1515,12 @@ void coop_update(const bool gcHave[2], const GcAdapterInput gc[2])
 // (and its twin); in the menus every controller but the second player's.
 bool feeds_p1(s32 which)
 {
-	if (which == g_p2)
+	if (which == second_ctl())
 		return false;
-	if (!g_coop || g_mode == 0 || which == g_owner)
+	if (!g_coop || g_mode == 0 || which == owner_ctl())
 		return true;
 	const Seat* s = seat_of(which, false);
-	return s && s->twinOf != kNoCtl && s->twinOf == g_owner;
+	return s && s->twinOf != kNoCtl && s->twinOf == owner_ctl();
 }
 
 // Whether a controller's Start, still held, did something of co-op's already
@@ -1557,7 +1570,7 @@ double hold_of(s32 id, double t)
 // What ext/coop asks of the controllers (port_coop.h).
 extern "C" int port_coop_enabled(void) { return g_coop; }
 extern "C" void port_coop_set_online(int online) { g_coop = g_coopWanted && !online; }
-extern "C" int port_coop_player2(void) { return g_p2 != kNoCtl; }
+extern "C" int port_coop_player2(void) { return second_ctl() != kNoCtl; }
 extern "C" void port_coop_set_mode(int mode, int built)
 {
 	if (g_coop && (mode != g_mode || built != g_built))
@@ -1581,11 +1594,11 @@ extern "C" void port_coop_status(PortCoopStatus* out)
 		return;
 	const double t = now_seconds();
 	const Seat* guest = seat_of(g_guest, false);
-	if (guest && g_guest != g_owner && g_guest != g_p2 && g_guest != g_queued && guest->twinOf == kNoCtl
+	if (guest && g_guest != owner_ctl() && g_guest != second_ctl() && g_guest != g_queued && guest->twinOf == kNoCtl
 	    && t - g_guestAt < kGuestShown) {
 		out->guest     = 1;
 		out->guestHold = (float)hold_of(g_guest, t);
-		out->guestOwnerless = g_owner == kNoCtl;
+		out->guestOwnerless = owner_ctl() == kNoCtl;
 		snprintf(out->guestStart, sizeof out->guestStart, "%s", start_label(g_guest));
 	}
 	if (g_queued != kNoCtl) {
@@ -1593,19 +1606,19 @@ extern "C" void port_coop_status(PortCoopStatus* out)
 		out->queuedHold = (float)hold_of(g_queued, t);
 		snprintf(out->guestStart, sizeof out->guestStart, "%s", start_label(g_queued));
 	}
-	if (g_p2 != kNoCtl) {
-		snprintf(out->p2Start, sizeof out->p2Start, "%s", start_label(g_p2));
+	if (second_ctl() != kNoCtl) {
+		snprintf(out->p2Start, sizeof out->p2Start, "%s", start_label(second_ctl()));
 		if (g_p2GoneAt > 0)
 			out->p2Gone = (float)std::max(0.0, kP2Grace - (t - g_p2GoneAt));
 		else if (g_p2StartWas && g_p2StartAt > 0 && t - g_p2StartAt >= kHoldShown)
 			out->p2Hold = (float)std::min(1.0, (t - g_p2StartAt) / kHold);
 	}
 	out->ownerLost = g_ownerLost;
-	if (g_owner != kNoCtl) {
-		const Seat* owner = seat_of(g_owner, false);
-		snprintf(out->ownerStart, sizeof out->ownerStart, "%s", start_label(g_owner));
-		out->ownerHold = owner && owner->holdBack ? (float)hold_of(g_owner, t) : 0;
-		out->ownerHint = g_p2 == kNoCtl && g_ownerHintAt > 0 && t - g_ownerHintAt < kHintShown;
+	if (owner_ctl() != kNoCtl) {
+		const Seat* owner = seat_of(owner_ctl(), false);
+		snprintf(out->ownerStart, sizeof out->ownerStart, "%s", start_label(owner_ctl()));
+		out->ownerHold = owner && owner->holdBack ? (float)hold_of(owner_ctl(), t) : 0;
+		out->ownerHint = second_ctl() == kNoCtl && g_ownerHintAt > 0 && t - g_ownerHintAt < kHintShown;
 	}
 }
 // Whether a controller other than the first player's is there, so a stage
@@ -1615,7 +1628,7 @@ extern "C" int port_coop_armed(void)
 {
 	if (!g_coop)
 		return 0;
-	if (g_p2 != kNoCtl || g_queued != kNoCtl)
+	if (second_ctl() != kNoCtl || g_queued != kNoCtl)
 		return 1;
 	// connected (pressed yet or not), or known here by their input (a test's pretend ones too)
 	int controllers = GXPC_ControllerCount ? GXPC_ControllerCount() : 0, known = 0;
@@ -1626,18 +1639,101 @@ extern "C" int port_coop_armed(void)
 		if (g_seats[i].used && g_seats[i].id >= 0 && g_seats[i].twinOf != kNoCtl)
 			controllers--;
 	// the keyboard in use is a seat too: one player on it, one on the only controller
-	if (controllers > (g_owner >= 0 && !g_keyUsed ? 1 : 0))
+	if (controllers > (owner_ctl() >= 0 && !g_devices.keyboard_used() ? 1 : 0))
 		return 1;
 	GcAdapterInput gc;
-	return (gc_adapter_read(&gc) && (g_keyUsed || g_owner != kGcFirst))
-	       || (gc_adapter_read_second(&gc) && (g_keyUsed || g_owner != kGcSecond));
+	return (gc_adapter_read(&gc) && (g_devices.keyboard_used() || owner_ctl() != kGcFirst))
+	       || (gc_adapter_read_second(&gc) && (g_devices.keyboard_used() || owner_ctl() != kGcSecond));
 }
 // A test's second player (SMS_COOP_TEST_JOIN): joined without a controller,
 // its input given by the padRead hook.
 extern "C" void port_coop_join_virtual(void)
 {
-	if (g_coop && g_p2 == kNoCtl)
+	if (g_coop && second_ctl() == kNoCtl) {
+		g_devices.arrived(kVirtual);
 		coop_join(kVirtual);
+	}
+}
+
+// OPTIONS, Devices (device_rows.cpp)
+bool pad_devices_shown() { return g_coop; }
+
+int pad_devices(PadDeviceRow* out)
+{
+	int n = 0;
+	auto add = [&](s32 id, const char* name, bool inUse) {
+		PadDeviceRow& row = out[n++];
+		row.id     = id;
+		row.inUse  = inUse;
+		row.player = id == kPadKeyboardRow || id == owner_ctl() ? 0 : id == second_ctl() || id == g_queued ? 1 : 2;
+		int length = 0; // the letters the menu can draw
+		for (const char* c = name; *c && length < 26; c++)
+			if (isalnum((unsigned char)*c) || strchr(" .,-()'", *c))
+				row.name[length++] = *c;
+		row.name[length] = 0;
+		if (!length)
+			strcpy(row.name, "Controller");
+		int same = 1; // two of a kind are numbered
+		for (int i = 0; i < n - 1; i++)
+			same += !strncmp(out[i].name, row.name, strlen(row.name)) ? 1 : 0;
+		if (same > 1)
+			snprintf(row.name + strlen(row.name), 4, " %d", same);
+	};
+	add(kPadKeyboardRow, "Keyboard and Mouse", keys_play());
+	const char* name = nullptr;
+	for (int i = 0; i < kMaxCtl && GXPC_ControllerAt; i++) {
+		const int id = GXPC_ControllerAt(i, &name);
+		if (id < 0)
+			break;
+		const Seat* s = seat_of(id, false);
+		if (s && s->twinOf != kNoCtl)
+			continue;
+		const Ctl* c = ctl_of(id, false);
+		add(id, name, c && (ctl_held(*c) || c->btn[kPadStart]));
+	}
+	for (int p = 0; p < 2; p++)
+		if (seat_of(p ? kGcSecond : kGcFirst, false))
+			add(p ? kGcSecond : kGcFirst, "GameCube Controller", gc_held(g_gcLast[p]) || g_gcStartWas[p]);
+	return n;
+}
+
+bool pad_device_give(int id, int player)
+{
+	Seat* seat = nullptr;
+	if (id >= 0 && !ctl_of(id, true)) // one not used yet has no state so far
+		return false;
+	if (id == kPadKeyboardRow || !(seat = seat_of(id, true)))
+		return false;
+	const bool first = id == owner_ctl(), second = id == second_ctl();
+	if (first && player != 0 && !g_devices.keyboard_used() && !(player == 1 && second_ctl() != kNoCtl))
+		return false; // it is all they have
+	seat->startAt     = 0;
+	seat->holdBack    = false;
+	seat->waitRelease = true;
+	if (g_queued == id)
+		g_queued = kNoCtl;
+	if (player == 1 && !second) {
+		if (second_ctl() == kNoCtl) {
+			if (first)
+				g_devices.give(id, -1);
+			ask_to_join(id);
+			return true;
+		}
+	} else if (second && (player == 2 || owner_ctl() == kNoCtl)) {
+		coop_leave("the Devices page", PORT_COOP_EVENT_LEFT_PAGE);
+		if (player == 0)
+			claim(id, "the Devices page");
+		return true;
+	}
+	if (!g_devices.give(id, player == 2 ? -1 : player))
+		return false;
+	port_log("[pad] co-op: Devices page: controller %d for %s; player 1 has %d, player 2 %d\n", id,
+	         player == 0 ? "player 1" : player == 1 ? "player 2" : "nobody", (int)owner_ctl(), (int)second_ctl());
+	g_ownerLost  = g_ownerLost && owner_ctl() == kNoCtl;
+	g_p2GoneAt   = 0;
+	g_p2StartAt  = 0; // a Start held over the change is no pause
+	g_p2StartWas = true;
+	return true;
 }
 
 extern "C" u32 PADRead(PADStatus* status)
@@ -1741,7 +1837,7 @@ extern "C" u32 PADRead(PADStatus* status)
 	// controller 1: the keyboard and every controller but the second player's,
 	// with the GameCube adapter's first port (its second, when the first is
 	// the second player's)
-	const bool p2On  = g_p2 != kNoCtl;
+	const bool p2On  = second_ctl() != kNoCtl;
 	const int p1Port = feeds_p1(kGcFirst) ? 0 : feeds_p1(kGcSecond) ? 1 : -1;
 	fill_status(status[0], p1Port >= 0 && gcHave[p1Port], gc[p1Port >= 0 ? p1Port : 0]);
 	if (p1Port >= 0 && start_spent(p1Port ? kGcSecond : kGcFirst))
@@ -1764,11 +1860,11 @@ extern "C" u32 PADRead(PADStatus* status)
 		memset(g_padMasked, 0, sizeof g_padMasked);
 		memset(g_cbtn, 0, sizeof g_cbtn);
 		memset(g_axis, 0, sizeof g_axis);
-		if (const Ctl* c = g_p2 >= 0 ? ctl_of(g_p2, false) : nullptr) {
+		if (const Ctl* c = second_ctl() >= 0 ? ctl_of(second_ctl(), false) : nullptr) {
 			memcpy(g_cbtn, c->btn, sizeof g_cbtn);
 			memcpy(g_axis, c->axis, sizeof g_axis);
 		}
-		const int port = g_p2 == kGcFirst ? 0 : g_p2 == kGcSecond ? 1 : -1;
+		const int port = second_ctl() == kGcFirst ? 0 : second_ctl() == kGcSecond ? 1 : -1;
 		fill_status(status[1], port >= 0 && gcHave[port], port >= 0 ? gc[port] : gc[0]);
 		status[1].button &= ~PAD_BUTTON_START; // its Start leaves, or pauses through controller 1
 		status[1].err = PAD_ERR_NONE;

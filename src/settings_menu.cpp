@@ -224,7 +224,7 @@ void change(int delta, bool wrap)
 		sValueTicks = 0;
 		sound(MSD_SE_SY_DECIDE);
 	} else {
-		snprintf(sNote, sizeof sNote, "This computer cannot do that");
+		snprintf(sNote, sizeof sNote, "%s", option->refusal ? option->refusal() : "This computer cannot do that");
 		sound(MSD_SE_SY_CANCEL_COMMON);
 	}
 	recount(); // another option may now apply, or not
@@ -277,7 +277,7 @@ void drawRow(int index, f32 y, u8 alpha)
 	const PortSetting* option = optionAt(index);
 	if (!option)
 		return;
-	lettering(option->name, x, y, cap, colour, LEFT, alpha, kLabelW);
+	lettering(option->name, x, y, cap, option->lit && option->lit() ? kValue : colour, LEFT, alpha, kLabelW);
 	const int count  = option->count();
 	const int value  = option->get();
 	const f32 pop    = selected ? 1.0f + 0.3f * (1.0f - ease(sValueTicks / 24.0f)) : 1.0f;

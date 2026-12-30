@@ -34,6 +34,7 @@ enum {
 	PORT_SETTINGS_PAGE_SOUND,
 	PORT_SETTINGS_PAGE_CAMERA,
 	PORT_SETTINGS_PAGE_CONTROLS,
+	PORT_SETTINGS_PAGE_DEVICES, // not saved: which player each device plays for now
 	PORT_SETTINGS_PAGE_GAMEPLAY,
 	PORT_SETTINGS_PAGE_HUD,
 	PORT_SETTINGS_PAGE_MULTIPLAYER, // its rows for games come first (port_lan.h)
@@ -56,12 +57,15 @@ typedef struct PortSetting {
 	// Applies a value now; 1 done, 0 refused (the old value stays), as when the picture's
 	// buffers at a new resolution do not fit in the graphics card's memory.
 	int (*set)(int value);
+	int (*lit)(void);              // whether its name is lit now (a device being used). NULL: never
+	const char* (*refusal)(void);  // why set() refused, when it is not the computer's limit. NULL: it is
 } PortSetting;
 
 // Each module's table; *count is its length. The tables are static.
 const PortSetting* gx_port_settings(int* count);        // the picture and the window (gx_settings.cpp)
 const PortSetting* gx_port_settings_extra(int* count);  // widescreen, HDR, prompts, texture packs (gx_settings_extra.cpp)
 const PortSetting* port_pad_settings(int* count);
+const PortSetting* port_device_settings(int* count);    // the Devices page (platform/pad/device_rows.cpp)
 const PortSetting* port_audio_settings(int* count);
 const PortSetting* port_runtime_settings(int* count);
 const PortSetting* port_hud_settings(int* count);      // the HUD page (port_hud_settings.cpp)

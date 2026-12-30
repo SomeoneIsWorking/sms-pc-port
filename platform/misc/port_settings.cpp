@@ -23,13 +23,14 @@ extern "C" void port_log(const char* fmt, ...);
 namespace {
 
 const char* const kPageNames[PORT_SETTINGS_PAGE_COUNT] = {"Graphics", "Display", "Sound", "Camera",
-                                                              "Controls", "Gameplay", "HUD", "Multiplayer", "Cheats"};
+                                                              "Controls", "Devices", "Gameplay", "HUD", "Multiplayer", "Cheats"};
 const char* const kPageHints[PORT_SETTINGS_PAGE_COUNT] = {
     "How sharp and detailed the picture is.",
     "The window, the screen's shape, colours and frame rate.",
     "How loud the game, its music and its sounds are.",
     "How the camera and FLUDD's aim turn, with the stick, the mouse or the gyro.",
     "The triggers, the sticks, rumble and the buttons shown.",
+    "Which player each controller and the keyboard play for.",
     "Saving, cutscenes and the character.",
     "What is shown over the picture, and where.",
     "Play on the local network: host a game, or join one found here.",
@@ -127,7 +128,7 @@ int presetSet(int value) {
 const PortSetting kPreset = {
     "graphicsPreset", PORT_SETTINGS_PAGE_GRAPHICS, 5, "Graphics Preset",
     "Sets smoothing, filtering and effects together. Custom is any other mix.", presetAvailable, presetCount,
-    presetName, presetGet, presetSet};
+    presetName, presetGet, presetSet, nullptr, nullptr};
 
 void build() {
     if (s_built) return;
@@ -142,6 +143,8 @@ void build() {
     t = gx_port_settings_extra(&n);
     add(t, n);
     t = port_pad_settings(&n);
+    add(t, n);
+    t = port_device_settings(&n);
     add(t, n);
     t = port_audio_settings(&n);
     add(t, n);
@@ -280,7 +283,7 @@ bool forLauncher() {
 void recordForFile(const PortSetting* s, int index, const char* text);
 
 void record(const PortSetting* s, int index, const char* text) {
-    if (!s->id || s->page == PORT_SETTINGS_PAGE_CHEATS) return;
+    if (!s->id || s->page == PORT_SETTINGS_PAGE_CHEATS || s->page == PORT_SETTINGS_PAGE_DEVICES) return;
     if (!forLauncher()) {
         recordForFile(s, index, text);
         return;

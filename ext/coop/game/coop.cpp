@@ -1081,7 +1081,7 @@ void takeEvents()
 	PortCoopStatus st;
 	port_coop_status(&st);
 	const unsigned e = port_coop_take_events();
-	if (e & PORT_COOP_EVENT_LEFT) {
+	if ((e & PORT_COOP_EVENT_LEFT) && !(e & PORT_COOP_EVENT_LEFT_PAGE)) {
 		if (e & PORT_COOP_EVENT_LEFT_GONE)
 			notice(2, kNoticeFrames, "Player 2 left", "Their controller didn't come back");
 		else

@@ -1,6 +1,6 @@
 # The in-game bug report (platform/bugreport): Lucent's report folder, from the
 # pinned lucent/ submodule. Built as C++20 apart from the game's C++11 platform
-# layer; the only code that includes Lucent.
+# layer; platform/pad/player_devices.cmake uses Lucent too.
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/lucent/CMakeLists.txt)
   message(FATAL_ERROR "lucent/ is not checked out: git submodule update --init lucent")
 endif()

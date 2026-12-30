@@ -36,3 +36,4 @@ Plan 0028: gyro aim.
 | S019 | Games on the local network are found by themselves | verified: hosted from the menu, found, joined and played by a second copy, on one computer; not tried between two | plan 0026 | G001 |
 | S020 | Turning the pad aims the water | partial: seen with fed motion events; not with a real pad | plan 0028 | G001 |
 | S021 | Resolution is Auto by default, OPTIONS has only a PC game's options, and each takes effect while the game runs | partial: rate, screen format and HD Textures seen changing in a stage; Character and co-op not looked at, and the user has not judged the list | plan 0029, issue 0031 | G001 |
+| S022 | OPTIONS lists each device and the player it plays for, and changes it | partial: seen with two pretend controllers; real ones, the GameCube adapter and Windows not looked at | plan 0033 | G001 |

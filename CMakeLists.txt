@@ -404,6 +404,8 @@ list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/paths/")
 list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/mods/eclipse/")
 # platform/bugreport is C++20 with Lucent: platform/bugreport/bugreport.cmake builds it.
 list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/bugreport/")
+# platform/pad/player_devices.cpp is too: platform/pad/player_devices.cmake.
+list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/pad/player_devices\\.cpp$")
 list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/tests/")
 if(WIN32 OR APPLE)
   list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/trace/trace\\.cpp$")
@@ -414,6 +416,7 @@ target_link_libraries(sms PRIVATE sms_zstd sms_paths)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/product.cmake)
 target_include_directories(sms PRIVATE ${CMAKE_BINARY_DIR}/product)
 include(${CMAKE_CURRENT_SOURCE_DIR}/platform/bugreport/bugreport.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/platform/pad/player_devices.cmake)
 # MSL's maths and the MTX/VEC library round every operation to single or
 # double as the Gekko does: SSE on x86 (never x87 extended precision) and no
 # contraction (their fused multiply-adds are explicit), on every host.

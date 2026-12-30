@@ -36,6 +36,7 @@ enum {
 	PORT_COOP_EVENT_OWNER_BACK = 1 << 8, // ...and another controller is theirs now
 	PORT_COOP_EVENT_P2_GONE    = 1 << 9, // player 2's controller went: their place waits
 	PORT_COOP_EVENT_P2_BACK    = 1 << 10, // ...and a controller took it
+	PORT_COOP_EVENT_LEFT_PAGE  = 1 << 11, // player 2 left by OPTIONS, Devices, whose row says so
 };
 
 // What the controllers are doing now, for the join card.
