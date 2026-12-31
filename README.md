@@ -32,7 +32,7 @@ Everything is set in the game: pause and pick OPTIONS.
 Added by this version to the port it is made from:
 
 - **OPTIONS in the pause menu**, drawn like the game's own menus, with cheats and save states in it. Changes are kept without a launcher.
-- **The buttons of an Xbox, PlayStation, Switch or Steam Deck controller, or the keyboard's keys,** in dialogue, signs, subtitles and menus, by name and by shape.
+- **The buttons of an Xbox, PlayStation, Switch or Steam Deck controller, or the keyboard's keys,** in dialogue, signs, subtitles and menus, by name and by shape. The pictures are Kenney's, Zacksly's or outlined ones.
 - **Automatic resolution**, the default: the game draws at the window's or screen's own resolution and follows it.
 - **Gyro aim**: turning a controller that has a gyro aims FLUDD, along with the stick.
 - **Saves by itself** after Shines and blue coins, at once and without stopping play. No memory card questions.
@@ -50,6 +50,7 @@ From the port itself: widescreen and ultrawide, 60 and 120 frames per second, an
 
 - [chasem-dev](https://github.com/chasem-dev) and the contributors of [sms-pc-port](https://github.com/chasem-dev/sms-pc-port): the port this version is made from (MIT, SoftwareAura LLC). It is also on [Android](https://github.com/chasem-dev/sms-android), [Switch](https://github.com/chasem-dev/sms-switch) and [iPhone and iPad](https://github.com/chasem-dev/sms-iphone-ipad), and has a [Discord server](https://discord.gg/97sVPsbxsY).
 - The [Super Mario Sunshine decompilation](https://github.com/chasem-dev/sms-english) and the people who work on it: the game's code (CC0).
+- Button pictures: [Input Prompts](https://kenney.nl/assets/input-prompts) by [Kenney](https://kenney.nl) (CC0), and Button Icons and Controls by Zacksly (CC BY 3.0, https://zacksly.itch.io), shown on a dark ground.
 - [SDL](https://libsdl.org), [RmlUi](https://github.com/mikke89/RmlUi), [FreeType](https://freetype.org), [Zstandard](https://github.com/facebook/zstd) and the libraries named in the packages' `licenses` folder.
 
 Super Mario Sunshine is Nintendo's. This project is not made or endorsed by Nintendo.
@@ -133,6 +134,7 @@ Options can be kept in [`settings.txt`](settings.txt) (`resolution = 2`, `textur
 | `SMS_PAUSE_TRACKER=0` | hide the pause menu's [Shine and blue coin tracker](#pause-menu-tracker) |
 | `SMS_RADAR=1` | show the [radar](#radar): the stage around Mario with its Shines and blue coins; `SMS_RADAR_ZOOM` (game units, default 2500) and `SMS_RADAR_SIZE` (percent) |
 | `SMS_BUTTON_PROMPTS=style` | the buttons shown in dialogue, signs, subtitles and menus, over characters to talk to and on the FLUDD gauge, also where the English text names them in words ("press the R Button"): `xbox` (the default, drawn by the game itself), `gamecube` (the game's own), `playstation`, `steamdeck`, `nintendo`, `keyboard`, or `auto` (keyboard and mouse or the controller in use) |
+| `SMS_BUTTON_ART=name` | who drew those buttons: `kenney` (the default), `zacksly` (with Kenney's keys and Steam Deck) or `outlined` (`button_art`) |
 | `SMS_BUTTON_PROMPT_PAD=style` | with `auto`, how every controller's prompts look: `xbox`, `playstation`, `steamdeck`, `nintendo` or `gamecube` (default: match the controller, Nintendo for Switch controllers) |
 | `SMS_NINTENDO_LAYOUT=1` | controllers are printed like Nintendo's (A on the right, B at the bottom, X on top, Y on the left): A and B, and X and Y, are swapped for controllers the game reads as another kind, so each button does what its letter says, and matched prompts are Nintendo's. Switch controllers go by their letters already (`nintendo_layout`) |
 | `SMS_BUTTON_PROMPT_DIR=dir` | the prompt images, `<style>.png` (eight 64x64 icons in a row: A B X Y Z L R C-stick), in place of the port's own |
@@ -291,7 +293,7 @@ Changes apply at once, behind the menu. They are the options of the same names i
 - **Display:** fullscreen, its type, resolution and monitor, screen format, screen icons at the edges, brightness, frame rate, V-Sync, and HDR with its paper white and peak (HDR can be turned on only where Windows HDR is on for the display).
 - **Sound:** volume, separate music and sound effect volumes (`SMS_MUSIC_VOLUME`, `SMS_SFX_VOLUME`, or `music_volume` and `sfx_volume` in `settings.txt`; music is every tune the game's music sequences play, jingles included, and movie sound, and everything else is sound effects).
 - **Camera:** invert, free camera, speed, mouse look and its sensitivity, and [gyro aim](#gyro-aim).
-- **Controls:** rumble strength and the button prompts. The styles are GameCube, Auto, Xbox, PlayStation, Steam Deck, Nintendo and keyboard, the last with the keys bound in `bindings.txt`.
+- **Controls:** rumble strength and the button prompts. The styles are GameCube, Auto, Xbox, PlayStation, Steam Deck, Nintendo and keyboard, the last with the keys bound in `bindings.txt`. Button Art picks who drew them: Kenney, Zacksly, or the outlined ones.
 - **Devices:** the keyboard and mouse, each controller and the GameCube adapter's controllers, each with the player it plays for: Player 1, Player 2 or Nobody. The name of a device being used turns gold. A controller given to Player 2 joins once play resumes. Joining and leaving with Start work as before.
 - **Gameplay:** skipping cutscenes and saving by itself.
 - **HUD:** Hide HUD hides the game's HUD, the parts switched on below it (the coin, Shine, blue coin, lives and red coin counters, the health meter, FLUDD's water gauge): only from the picture, so the HUD's animations, sounds and FLUDD's messages carry on, and the counters' sparkles go with them. While the pause menu is up the HUD shows, so the counters can be read there, and it hides again as the menu closes. **H** (`HUD_TOGGLE` in `bindings.txt`) switches Hide HUD while playing. The launcher has no such settings, so they are kept in `hud.txt` beside the memory card's folder (`%APPDATA%\sms-port` on Windows).

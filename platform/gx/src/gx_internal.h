@@ -380,11 +380,18 @@ int promptGlyphOf(int chr);
 // into size x size row-major RGBA (gx_prompt_art.cpp); false if it fails.
 enum class PromptArt { Xbox, PlayStation, SteamDeck, Nintendo };
 inline constexpr int kPromptArts = 4;
-bool drawPrompt(PromptArt art, int glyph, int size, uint8_t* rgba);
+// Who drew them: Kenney, Zacksly, or this port's makers (the outlined ones).
+enum class ButtonArt { Kenney, Zacksly, Outlined };
+inline constexpr int kButtonArts = 3;
+bool drawPrompt(ButtonArt by, PromptArt art, int glyph, int size, uint8_t* rgba);
 // A key as bindings.txt names it ("LSHIFT", "UP", "MOUSE_LEFT"; "MOUSE" the mouse moved), the same way (gx_key_art.cpp).
-bool drawKeyPrompt(const char* key, int size, uint8_t* rgba);
+bool drawKeyPrompt(ButtonArt by, const char* key, int size, uint8_t* rgba);
 // An SVG, whole and centred, into size x size row-major RGBA.
 bool drawSvg(const char* svg, int size, uint8_t* rgba);
+// The same for a pack's one-colour picture: larger, and on a dark ground with a thin rim, which its marks are holes to.
+bool drawOnGround(const char* svg, int size, uint8_t* rgba);
+// A square RGBA image at half its size, colours weighted by alpha.
+std::vector<uint8_t> halved(const std::vector<uint8_t>& in, int size);
 // SMS_NINTENDO_LAYOUT: every controller has Nintendo's letters (A right, B
 // bottom), so SDL controllers other than Switch ones (nintendoController, an
 // SDL_GameControllerType) have A and B, and X and Y, swapped as they are read.

@@ -23,6 +23,8 @@ LICENCES = {
     "LICENSE": ROOT / "LICENSE",
     "zstd.txt": ROOT / "zstd" / "LICENSE",
     "port-assets.txt": ROOT / "port-assets" / "LICENSE",
+    "Kenney-Input-Prompts.txt": ROOT / "port-assets" / "sets" / "kenney-xbox" / "LICENSE.txt",
+    "Zacksly-Button-Icons.txt": ROOT / "port-assets" / "sets" / "zacksly-xbox" / "LICENSE.txt",
     "Noto-Sans.txt": ROOT / "port-assets" / "fonts" / "OFL.txt",
     "lucent.txt": ROOT / "lucent" / "LICENSE",
 }

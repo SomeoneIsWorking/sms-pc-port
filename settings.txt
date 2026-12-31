@@ -145,6 +145,8 @@ frame_rate = 60
 # or the controller in use). Images in button_prompt_dir (<style>.png: eight
 # 64x64 icons in a row, A B X Y Z L R C-stick) replace the game's own.
 # button_prompts = xbox
+# Who drew them: kenney (the default), zacksly or outlined.
+# button_art = kenney
 # With auto, how every controller's prompts look: xbox, playstation, steamdeck,
 # nintendo or gamecube; match follows the controller.
 # button_prompt_pad = match

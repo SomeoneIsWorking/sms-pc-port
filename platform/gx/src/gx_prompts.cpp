@@ -14,7 +14,8 @@
 // controllers that SDL reads as an Xbox pad are: their A and B, and X and Y,
 // are swapped as they are read (gx_platform.cpp), and match shows Nintendo
 // prompts for them too. The images are port-assets' SVGs (gx_prompt_art.cpp), and
-// so are the keyboard's, lettered with the keys bound (gx_key_art.cpp).
+// so are the keyboard's, of the keys bound (gx_key_art.cpp); SMS_BUTTON_ART says who drew
+// them: kenney (the default), zacksly or outlined.
 // SMS_BUTTON_PROMPT_DIR/<style>.png, when it holds one, replaces a style's:
 // eight 64x64 cells in a row, in the
 // order A B X Y Z L R C, then (from newer launchers) the one or two keys or
@@ -54,6 +55,7 @@ extern "C" __attribute__((weak)) const char* port_pad_prompt_key(int glyph);  //
 namespace {
 
 enum Style { S_GAMECUBE, S_XBOX, S_PLAYSTATION, S_STEAMDECK, S_NINTENDO, S_KEYBOARD, S_COUNT };
+const char* const kArtNames[gx::kButtonArts] = {"kenney", "zacksly", "outlined"};
 const char* const kStyleNames[S_COUNT] = {"gamecube", "xbox", "playstation", "steamdeck", "nintendo", "keyboard"};
 // The button glyphs, and the cells after them: SAVE_STATE's binding.
 const int kCell = 128, kGlyphs = 8, kCells = 10;
@@ -75,7 +77,8 @@ int s_fixed = S_XBOX;
 // auto's style for every controller, or -1 to match the controller's kind
 int s_pad = -1;
 std::string s_dir;
-Atlas s_atlas[S_COUNT];
+gx::ButtonArt s_art = gx::ButtonArt::Kenney;
+Atlas s_atlas[gx::kButtonArts][S_COUNT];
 // the last device used, for auto: keyboard/mouse, or a controller's style
 int s_device = S_KEYBOARD;
 
@@ -84,6 +87,9 @@ void init() {
     s_inited = true;
     const char* e = getenv("SMS_BUTTON_PROMPTS");
     if (const char* d = getenv("SMS_BUTTON_PROMPT_DIR")) s_dir = d;
+    if (const char* art = getenv("SMS_BUTTON_ART"))
+        for (int i = 0; i < gx::kButtonArts; i++)
+            if (!strcmp(art, kArtNames[i])) s_art = gx::ButtonArt(i);
     if (!e || !*e) return;
     if (!strcmp(e, "auto")) s_auto = true;
     for (int i = 0; i < S_COUNT; i++)
@@ -94,6 +100,9 @@ void init() {
     if (s_auto) gx::logmsg("button prompts: automatic, controllers as %s", s_pad < 0 ? "matched" : kStyleNames[s_pad]);
     else gx::logmsg("button prompts: %s", kStyleNames[s_fixed]);
 }
+
+// A style as it is drawn now, for what is kept of its pictures.
+int drawnStyle(int style) { return int(s_art) * S_COUNT + style; }
 
 // The bytes of a glyph's GX image, every level.
 size_t gxImageBytes() {
@@ -120,30 +129,11 @@ uint8_t* toGxLevel(const uint8_t* rgba, int size, uint8_t* out) {
     return out + o;
 }
 
-// Half the size, colours weighted by alpha.
-std::vector<uint8_t> halved(const std::vector<uint8_t>& in, int size) {
-    const int half = size / 2;
-    std::vector<uint8_t> out(size_t(half) * half * 4);
-    for (int y = 0; y < half; y++)
-        for (int x = 0; x < half; x++) {
-            int sum[4] = {};
-            for (int k = 0; k < 4; k++) {
-                const uint8_t* p = &in[((y * 2 + k / 2) * size + x * 2 + k % 2) * 4];
-                for (int c = 0; c < 3; c++) sum[c] += p[c] * p[3];
-                sum[3] += p[3];
-            }
-            uint8_t* q = &out[(y * half + x) * 4];
-            for (int c = 0; c < 3 && sum[3]; c++) q[c] = uint8_t(sum[c] / sum[3]);
-            q[3] = uint8_t(sum[3] / 4);
-        }
-    return out;
-}
-
 // A kCell square image with its levels, as the game loads it.
 void toGxImage(std::vector<uint8_t> rgba, uint8_t* out) {
     for (int l = 0, size = kCell; l < kMips; l++, size /= 2) {
         out = toGxLevel(rgba.data(), size, out);
-        if (l + 1 < kMips) rgba = halved(rgba, size);
+        if (l + 1 < kMips) rgba = gx::halved(rgba, size);
     }
 }
 
@@ -199,14 +189,14 @@ void followMouseLook(Atlas& a) {
     if (key == a.stickKey) {
         return;
     }
-    if (!a.stickKey.empty() && gx::drawKeyPrompt(key.c_str(), kCell, a.rgba[kGlyphs - 1].data()))
+    if (!a.stickKey.empty() && gx::drawKeyPrompt(s_art, key.c_str(), kCell, a.rgba[kGlyphs - 1].data()))
         toGxImage(a.rgba[kGlyphs - 1], a.tex[kGlyphs - 1]);
     a.stickKey = key;
 }
 
 // The style's pictures from SMS_BUTTON_PROMPT_DIR, or else the port's own; null when there are none.
 const Atlas* atlas(int style) {
-    Atlas& a = s_atlas[style];
+    Atlas& a = s_atlas[int(s_art)][style];
     if (a.tried) {
         if (a.ok && a.ownKeys) followMouseLook(a);
         return a.ok ? &a : nullptr;
@@ -235,13 +225,13 @@ const Atlas* atlas(int style) {
     if (style == S_KEYBOARD ? !port_pad_prompt_key : !ownArt(style, art)) return nullptr;
     std::vector<std::vector<uint8_t>> cells(kGlyphs, std::vector<uint8_t>(size_t(kCell) * kCell * 4));
     for (int g = 0; g < kGlyphs; g++)
-        if (style == S_KEYBOARD ? !gx::drawKeyPrompt(port_pad_prompt_key(g), kCell, cells[g].data())
-                                : !gx::drawPrompt(art, g, kCell, cells[g].data()))
+        if (style == S_KEYBOARD ? !gx::drawKeyPrompt(s_art, port_pad_prompt_key(g), kCell, cells[g].data())
+                                : !gx::drawPrompt(s_art, art, g, kCell, cells[g].data()))
             return nullptr;
     keepCells(a, std::move(cells), kStyleNames[style]);
     a.ownKeys = a.ok && style == S_KEYBOARD;
     if (a.ownKeys) followMouseLook(a);
-    if (a.ok) gx::logmsg("button prompts: %s pictures from port-assets", kStyleNames[style]);
+    if (a.ok) gx::logmsg("button prompts: %s pictures, %s", kStyleNames[style], kArtNames[int(s_art)]);
     return a.ok ? &a : nullptr;
 }
 
@@ -298,9 +288,9 @@ const uint8_t* bindingImage(int style, int part) {
     char labels[2][16];
     if (style == S_KEYBOARD) {
         if (!port_pad_savestate_labels || port_pad_savestate_labels(0, labels) <= part) return nullptr;
-        uint8_t*& image = made[{style, part}];
+        uint8_t*& image = made[{drawnStyle(style), part}];
         std::vector<uint8_t> rgba(size_t(kCell) * kCell * 4);
-        if (!image && gx::drawKeyPrompt(labels[part], kCell, rgba.data()) && (image = (uint8_t*)port_low_alloc(gxImageBytes())))
+        if (!image && gx::drawKeyPrompt(s_art, labels[part], kCell, rgba.data()) && (image = (uint8_t*)port_low_alloc(gxImageBytes())))
             toGxImage(std::move(rgba), image);
         return image;
     }
@@ -308,9 +298,9 @@ const uint8_t* bindingImage(int style, int part) {
         return nullptr;
     for (const auto& b : kBindings) {
         if (strcmp(b.label[int(art)], labels[part])) continue;
-        uint8_t*& image = made[{style, b.picture}];
+        uint8_t*& image = made[{drawnStyle(style), b.picture}];
         std::vector<uint8_t> rgba(size_t(kCell) * kCell * 4);
-        if (!image && gx::drawPrompt(art, b.picture, kCell, rgba.data()) && (image = (uint8_t*)port_low_alloc(gxImageBytes())))
+        if (!image && gx::drawPrompt(s_art, art, b.picture, kCell, rgba.data()) && (image = (uint8_t*)port_low_alloc(gxImageBytes())))
             toGxImage(std::move(rgba), image);
         return image;
     }
@@ -342,15 +332,15 @@ const uint8_t* promptImage(int glyph, int* style, int* size) {
         std::vector<uint8_t>& pad = pads[s];
         if (pad.empty()) {
             pad.resize(size_t(kPadSize) * kPadSize * 4);
-            drawPrompt(art, kPromptPad, kPadSize, pad.data());
+            drawPrompt(s_art, art, kPromptPad, kPadSize, pad.data());
         }
-        *style = s;
+        *style = drawnStyle(s);
         *size = kPadSize;
         return pad.data();
     }
     const Atlas* a = atlas(s);
     if (!a) return nullptr;
-    *style = s;
+    *style = drawnStyle(s);
     *size = kCell;
     return a->rgba[glyph].data();
 }
@@ -360,11 +350,11 @@ const uint8_t* promptStartImage(int* size) {
     PromptArt art;
     if (!ownArt(style, art)) return nullptr;
     static std::map<int, std::vector<uint8_t>> made;
-    const auto [entry, fresh] = made.try_emplace(style);
+    const auto [entry, fresh] = made.try_emplace(drawnStyle(style));
     std::vector<uint8_t>& image = entry->second;
     if (fresh) {
         image.resize(size_t(kCell) * kCell * 4);
-        if (!drawPrompt(art, kStartPicture, kCell, image.data())) image.clear();
+        if (!drawPrompt(s_art, art, kStartPicture, kCell, image.data())) image.clear();
     }
     *size = kCell;
     return image.empty() ? nullptr : image.data();
@@ -392,6 +382,27 @@ bool promptsSetStyle(int style) {
     if (style != 1) s_fixed = style == 0 ? S_GAMECUBE : style - 1;
     if (s_auto) logmsg("button prompts: automatic, controllers as %s", s_pad < 0 ? "matched" : kStyleNames[s_pad]);
     else logmsg("button prompts: %s", kStyleNames[s_fixed]);
+    return true;
+}
+
+// Who drew the pictures, as gx::ButtonArt. It can be chosen while there are pictures to choose:
+// a folder's (SMS_BUTTON_PROMPT_DIR) are the player's own.
+bool promptsArtAvailable() {
+    init();
+    return s_dir.empty();
+}
+
+int promptsArt() {
+    init();
+    return int(s_art);
+}
+
+bool promptsSetArt(int art) {
+    if (art < 0 || art >= kButtonArts) {
+        return false;
+    }
+    init();
+    s_art = ButtonArt(art);
     return true;
 }
 

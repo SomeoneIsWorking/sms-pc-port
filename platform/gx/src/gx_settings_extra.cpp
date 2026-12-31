@@ -239,6 +239,12 @@ const char* promptStyleName(int i) { return kStyles.name(i); }
 int promptStyleGet() { return kStyles.placeOf(promptsStyle()); }
 int promptStyleSet(int i) { return promptsSetStyle(kStyles.at(i)) ? 1 : 0; }
 
+const char* const kArtNames[] = {"Kenney", "Zacksly", "Outlined"};
+int artAvailable() { return promptsArtAvailable() ? 1 : 0; }
+int artCount() { return int(sizeof kArtNames / sizeof kArtNames[0]); }
+const char* artName(int i) { return i >= 0 && i < artCount() ? kArtNames[i] : ""; }
+int artSet(int i) { return promptsSetArt(i) ? 1 : 0; }
+
 // ------------------------------------------------------------------ texture packs
 // Shown where a pack is installed (Mario's look, which the texture index also holds, is not one).
 int texturesAvailable() { return rendererReady() && hiresHasPack(); }
@@ -272,6 +278,9 @@ const PortSetting kSettings[] = {
     {"buttonPrompts", PORT_SETTINGS_PAGE_CONTROLS, 30, "Button Prompts",
      "Which buttons the game's text shows. Auto follows the controller last used.", nullptr,
      promptStyleCount, promptStyleName, promptStyleGet, promptStyleSet},
+    {"buttonArt", PORT_SETTINGS_PAGE_CONTROLS, 31, "Button Art",
+     "Drawn by Kenney (kenney.nl), by Zacksly (CC BY 3.0), or with outlines.", artAvailable,
+     artCount, artName, promptsArt, artSet},
     {"textures", PORT_SETTINGS_PAGE_GRAPHICS, 100, "HD Textures",
      "Replaces the game's textures with the HD pack. Needs a lot of video memory.", texturesAvailable,
      offOnCount, offOnName, texturesGet, texturesSet},

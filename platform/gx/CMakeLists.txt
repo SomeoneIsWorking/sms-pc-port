@@ -57,22 +57,29 @@ if(DEFINED SMS_PORT_SRC)
 endif()
 
 # The controllers' button prompts: port-assets' SVGs (the port-assets submodule),
-# embedded set after set, each in the order of the prompt glyphs A B X Y Z L R
+# embedded in the order of gx::ButtonArt, each with its sets in the order of
+# gx::PromptArt, each of those in the order of the prompt glyphs A B X Y Z L R
 # C-stick, the picture of the controller, then the other buttons.
 set(SMS_PORT_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../port-assets" CACHE PATH "Path to port-assets")
 set(_prompt_svgs "")
-foreach(_set gamepad-xbox360 gamepad-playstation gamepad-steamdeck gamepad-nintendo)
+foreach(_set kenney-xbox kenney-playstation kenney-steamdeck kenney-nintendo
+        zacksly-xbox zacksly-playstation kenney-steamdeck zacksly-nintendo
+        gamepad-xbox360 gamepad-playstation gamepad-steamdeck gamepad-nintendo)
     set(_pad controllers/xbox)
     set(_faces face_a face_b face_x face_y)
-    if(_set STREQUAL gamepad-playstation)
+    set(_stick rs)
+    if(NOT _set MATCHES "^gamepad-")
+        set(_stick stick_r)  # the packs' rs is the stick pressed
+    endif()
+    if(_set MATCHES "-playstation$")
         set(_pad controllers/playstation)
-    elseif(_set STREQUAL gamepad-nintendo)
+    elseif(_set MATCHES "-nintendo$")
         set(_pad controllers/switch_pro)
         set(_faces face_b face_a face_y face_x)  # by letter; the sets go by place
     endif()
     list(TRANSFORM _faces PREPEND ${_set}/)
     foreach(_glyph ${_faces} ${_set}/rb ${_set}/lt ${_set}/rt
-            ${_set}/rs ${_pad} ${_set}/lb ${_set}/view ${_set}/menu ${_set}/dpad_up ${_set}/dpad_down
+            ${_set}/${_stick} ${_pad} ${_set}/lb ${_set}/view ${_set}/menu ${_set}/dpad_up ${_set}/dpad_down
             ${_set}/dpad_left ${_set}/dpad_right)
         set(_svg "${SMS_PORT_ASSETS_DIR}/sets/${_glyph}.svg")
         if(NOT EXISTS "${_svg}")
@@ -93,6 +100,16 @@ foreach(_glyph cap arrow_up arrow_down arrow_left arrow_right mouse_left mouse_m
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_svg}")
 endforeach()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gx_key_svgs.inc.new" "${_key_svgs}")
+# Kenney's keys and mouse, by their names.
+set(_kenney_keys "")
+file(GLOB _svgs "${SMS_PORT_ASSETS_DIR}/sets/kenney-keyboard/*.svg")
+foreach(_svg ${_svgs})
+    get_filename_component(_name "${_svg}" NAME_WE)
+    file(READ "${_svg}" _text)
+    string(APPEND _kenney_keys "{\"${_name}\", R\"svg(${_text})svg\"},\n")
+endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gx_kenney_keys.inc.new" "${_kenney_keys}")
+configure_file("${CMAKE_CURRENT_BINARY_DIR}/gx_kenney_keys.inc.new" "${CMAKE_CURRENT_BINARY_DIR}/gx_kenney_keys.inc" COPYONLY)
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/gx_key_svgs.inc.new" "${CMAKE_CURRENT_BINARY_DIR}/gx_key_svgs.inc" COPYONLY)
 file(READ "${SMS_PORT_ASSETS_DIR}/fonts/NotoSans-Bold-keys.ttf" _font HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _font "${_font}")

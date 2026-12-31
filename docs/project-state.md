@@ -37,3 +37,5 @@ none
 | S020 | Turning the pad aims the water | partial: every aim seen turning with the turn put in; not with a real pad | plan 0028 | G001 |
 | S021 | Resolution is Auto by default, OPTIONS has only a PC game's options, and each takes effect while the game runs | partial: rate, screen format and HD Textures seen changing in a stage; the first two in split screen too; Character not looked at, and the user has not judged the list | plan 0029, issue 0031 | G001 |
 | S022 | OPTIONS lists each device and the player it plays for, and changes it | partial: seen with two pretend controllers; real ones, the GameCube adapter and Windows not looked at | plan 0033 | G001 |
+| S023 | Button pictures from freely licensed packs, with the outlined ones as a choice | verified: Kenney, Zacksly and Outlined changed in OPTIONS while the game ran | plan 0035 | G001 |
+| S024 | A suspended game goes on at the exact moment | missing | plan 0036 | G001 |

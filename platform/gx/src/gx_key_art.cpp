@@ -1,5 +1,5 @@
-// The keyboard's prompt pictures: port-assets' key caps, arrow keys and mouse, embedded at build time
-// (platform/gx/CMakeLists.txt), the caps lettered in the set's own typeface.
+// The keyboard's prompt pictures, embedded at build time (platform/gx/CMakeLists.txt): Kenney's keys, or
+// port-assets' own caps, arrow keys and mouse, the caps lettered in the set's own typeface.
 #include "gx_internal.h"
 
 #include <ctype.h>
@@ -23,6 +23,53 @@ const char* const kSvgs[] = {
 const unsigned char kFont[] = {
 #include "gx_key_font.inc"
 };
+
+const struct {
+    const char *name, *svg;
+} kKenney[] = {
+#include "gx_kenney_keys.inc"
+};
+
+// Kenney's name for a key that is not "key_" and bindings.txt's own.
+const struct {
+    const char *key, *name;
+} kKenneyNames[] = {
+    {"UP", "arrow_up"},          {"DOWN", "arrow_down"},          {"LEFT", "arrow_left"},
+    {"RIGHT", "arrow_right"},    {"MOUSE_LEFT", "mouse_left"},    {"MOUSE_MIDDLE", "mouse_middle"},
+    {"MOUSE_RIGHT", "mouse_right"}, {"MOUSE_BACK", "mouse_back"}, {"MOUSE_FORWARD", "mouse_forward"},
+    {"MOUSE", "mouse_move"},     {"ESCAPE", "key_esc"},           {"RETURN", "key_enter"},
+    {"LBRACKET", "key_bracket_open"}, {"RBRACKET", "key_bracket_close"}, {"KP_DIVIDE", "key_slash"},
+    {"KP_MULTIPLY", "key_asterisk"}, {"KP_MINUS", "key_minus"},   {"KP_PLUS", "key_numpad_plus"},
+    {"KP_ENTER", "key_numpad_enter"}, {"LCTRL", "key_ctrl"},      {"RCTRL", "key_ctrl"},
+    {"LSHIFT", "key_shift"},     {"RSHIFT", "key_shift"},         {"LALT", "key_alt"},
+    {"RALT", "key_alt"},
+};
+
+// Kenney's picture of a key; the question mark's for one that has none.
+const char* kenneyKey(const char* key) {
+    std::string name;
+    for (const auto& n : kKenneyNames) {
+        if (!strcmp(n.key, key)) {
+            name = n.name;
+        }
+    }
+    if (name.empty()) {
+        name = "key_";
+        for (const char* c = strncmp(key, "KP_", 3) ? key : key + 3; *c; c++) {
+            name += char(tolower(static_cast<unsigned char>(*c)));
+        }
+    }
+    const char* unknown = "";
+    for (const auto& k : kKenney) {
+        if (name == k.name) {
+            return k.svg;
+        }
+        if (!strcmp(k.name, "key_question")) {
+            unknown = k.svg;
+        }
+    }
+    return unknown;
+}
 
 // Keys drawn whole, by kSvgs' order after the blank cap.
 const char* const kDrawn[] = {"UP", "DOWN", "LEFT", "RIGHT", "MOUSE_LEFT", "MOUSE_MIDDLE", "MOUSE_RIGHT", "MOUSE"};
@@ -90,7 +137,10 @@ bool letter(const std::string& text, int size, uint8_t* rgba) {
 
 namespace gx {
 
-bool drawKeyPrompt(const char* key, int size, uint8_t* rgba) {
+bool drawKeyPrompt(ButtonArt by, const char* key, int size, uint8_t* rgba) {
+    if (by != ButtonArt::Outlined) {
+        return key[0] && drawOnGround(kenneyKey(key), size, rgba);
+    }
     int drawn = 0;
     for (size_t i = 0; i < sizeof kDrawn / sizeof kDrawn[0]; i++)
         if (!strcmp(key, kDrawn[i])) drawn = int(i) + 1;

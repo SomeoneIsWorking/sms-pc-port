@@ -38,6 +38,10 @@ bool hdrCanEnable();
 int promptsStyle();
 bool promptsHasStyle(int style);  // whether it has pictures (Auto and the game's own always)
 bool promptsSetStyle(int style);
+// Who drew the pictures: 0 Kenney, 1 Zacksly, 2 the outlined ones.
+bool promptsArtAvailable();
+int promptsArt();
+bool promptsSetArt(int art);
 
 // gx_hires.cpp. Whether the replacements are shown (the pack is found at the start: hiresEnabled).
 bool hiresActive();

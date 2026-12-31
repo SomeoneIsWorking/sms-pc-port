@@ -202,6 +202,7 @@ const Words kWords[] = {
     {"vsync", {{"Off", "\"off\""}, {"On", "\"on\""}, {"Adaptive", "\"adaptive\""}}},
     {"buttonPrompts", {{"GameCube", "\"gamecube\""}, {"Auto", "\"auto\""}, {"Xbox", "\"xbox\""}, {"PlayStation", "\"playstation\""},
                        {"Steam Deck", "\"steamdeck\""}, {"Nintendo", "\"nintendo\""}, {"Keyboard", "\"keyboard\""}}},
+    {"buttonArt", {{"Kenney", "\"kenney\""}, {"Zacksly", "\"zacksly\""}, {"Outlined", "\"outlined\""}}},
 };
 // Off and On, as false and true.
 const char* const kSwitches[] = {"mpCollision", "fxaa", "heatHaze", "textures", "fullscreen", "hudEdges", "overlay", "hdr",
@@ -368,7 +369,7 @@ const FileKey kFileKeys[] = {
     {"frameRate", "SMS_FRAME_RATE"},
     {"vsync", "SMS_VSYNC"}, {"overlay", "SMS_OVERLAY"}, {"hdr", "SMS_HDR"},
     {"hdrPaperWhite", "SMS_HDR_PAPER_WHITE"}, {"hdrPeak", "SMS_HDR_PEAK"},
-    {"buttonPrompts", "SMS_BUTTON_PROMPTS"}, {"skipMovies", "SMS_SKIP_MOVIES"},
+    {"buttonPrompts", "SMS_BUTTON_PROMPTS"}, {"buttonArt", "SMS_BUTTON_ART"}, {"skipMovies", "SMS_SKIP_MOVIES"},
     {"volume", "SMS_VOLUME"}, {"musicVolume", "SMS_MUSIC_VOLUME"}, {"sfxVolume", "SMS_SFX_VOLUME"},
     {"stickDeadzone", "SMS_STICK_DEADZONE"}, {"fluddTrigger", "SMS_FLUDD_TRIGGER"},
     {"invertCameraX", "SMS_CAMERA_INVERT_X"}, {"invertCameraY", "SMS_CAMERA_INVERT_Y"},
