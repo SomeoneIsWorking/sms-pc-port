@@ -1,7 +1,7 @@
 ---
 id: 0035
 title: Button pictures from packs drawn by people
-status: in-progress
+status: done
 created: 2026-12-31
 ---
 
@@ -26,4 +26,4 @@ made for the ports kept as a choice, which the user's own copies are set to. The
 - 2026-12-31: built. Every picture and every key was drawn through the port's own code and looked at. In the game (Delfino Plaza,
   hidden), the water gauge's X and OPTIONS' buttons were seen changing between the three sets at once, and the choice was kept in
   `settings.txt`. Not looked at in the game: dialogue, and the other controllers' and the keyboard's pictures.
-- Left: 1.5.0 with it, and the user's own copies updated and set to Outlined.
+- 2026-12-31: released in 1.5.0. The user's copies on this PC and the Ally have the same commit and `button_art = outlined`.

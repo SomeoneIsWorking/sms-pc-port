@@ -49,5 +49,5 @@ own and a place on RecompLauncher, and fixes keep going to upstream as pull requ
 Nothing is left to build. #432, #433 and #434 are open with no answer from upstream.
 
 - May the `.rvz` pull request go to upstream now, or does it keep waiting for an answer there?
-- 1.5.0 is built but not released; it waits for the answer in plan 0012.
+- 2026-12-31: 1.5.0 is out (Button Art), at 2485f61, without the HD Movies option (plan 0012). The Linux package was looked at; nothing only Windows uses changed, so its package was not run.
 - Until then the pull request waits.
