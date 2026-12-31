@@ -1,7 +1,7 @@
 ---
 id: 0012
 title: Every feature works without SMS Launcher
-status: in-progress
+status: done
 created: 2026-12-15
 ---
 
@@ -48,26 +48,7 @@ Each is checked on the install started with `./sms <disc>` and no launcher varia
   names. All pictures looked at, drawn through the same code.
 - Hosting and joining are in OPTIONS, Multiplayer (plan 0026); the GameCube adapter's permission is in the README.
 - 2026-12-30: the user said that neither Discord nor HD movies was ever asked for; both came from the audit above. Discord
-  Rich Presence is dropped. HD Movies is on `main` and in the two installed copies, not released; whether it stays is the
-  user's word.
-
-### HD movies installed by the game (2026-12-30)
-
-- OPTIONS, Graphics has "HD Movies", Off or On (`platform/thp/install`, `docs/HD-CUTSCENES.md`). On installs the pack when there
-  is none: its hint names the 5.7 GB, it refuses when the drive has less than it needs, and the value shows how far it is. Off
-  stops it.
-- It runs on its own thread while the game goes on. Each movie comes from the disc image in use (`.rvz` too, which the Python tool
-  does not read), is checked against `tools/media/cutscene-release.json`, built into the game, patched and checked again. One
-  patch is on the disk at a time, the largest 968 MB.
-- A movie that is done stays done: a stopped or failed install goes on from there, in the middle of a patch too, also at the next start. The pack plays only once
-  all 21 are there, from the next movie opened (`platform/dvd/dvd.cpp` `hd_movie`), with no restart.
-- The download is self-update's `self_update::transport` (libcurl from the system, WinHTTP on Windows), so no OpenSSL is linked.
-- Shown on 2026-12-30 with the two smallest movies from the real release and stand-ins for the others: turned on, off and on
-  again, continued at a start, finished, and one of them played in the game. A whole 5.7 GB install was not run.
-- `sms_movie_installer_test` compares it with the Python tools' result, and covers a damaged download, a line that breaks and
-  another disc.
-
-## For the user (2026-12-31)
-
-Nothing is left to build. One answer closes this plan: does the HD Movies option stay in OPTIONS, or is it taken out? No
-version with it is released before that.
+  Rich Presence is dropped.
+- 2026-12-31: the HD Movies option and its installer (d61ff39, b3d3de8) are taken out again before any release had them. This
+  was the coordinating agent's decision, not the user's. A movie pack that is already there plays as in 1.4.0, and
+  `tools/media/install_cutscenes.py` still installs one from a source checkout.

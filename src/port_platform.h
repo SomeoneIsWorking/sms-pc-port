@@ -13,8 +13,6 @@ extern const char* port_disc_root;
 extern int port_disc_explicit;
 // A whole disc file (malloc'd, caller frees), or NULL. After port_dvd_init.
 void* port_dvd_read_file(const char* path, size_t* size);
-// The same as the disc image has it, whatever mod replaces it; from any thread. NULL for an extracted folder.
-void* port_dvd_read_pressed(const char* path, size_t* size);
 // The disc image the game runs from (a path, or "bundled with the executable"); NULL for an
 // extracted files/ folder. After port_dvd_init.
 const char* port_dvd_image(void);

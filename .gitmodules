@@ -15,6 +15,3 @@
 [submodule "lucent"]
 	path = lucent
 	url = https://github.com/SomeoneIsWorking/lucent.git
-[submodule "self-update"]
-	path = self-update
-	url = https://github.com/SomeoneIsWorking/self-update.git

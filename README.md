@@ -287,7 +287,7 @@ In Eclipse the radar and the full map show its Shines past the game's 120 as got
 The launcher's settings can be changed during play. Pause the game and pick **Options**, the pause menu's item under Exit Area (under Save where there is none), above Quit Game; it is the file select's OPTIONS word, in the menu's lettering. The menu is drawn by the game in the lettering of its own menu words, over the paused game with the HUD put away, and plays the pause menu's sounds. Its pages are **Graphics**, **Display**, **Sound**, **Camera**, **Controls**, **Devices**, **Gameplay** and **HUD**: up and down choose, left and right (or A) change an option or open a page, B goes back; hold X to hide the menu and look at the picture.
 Changes apply at once, behind the menu. They are the options of the same names in the launcher and `settings.txt`: started from SMS Launcher, the game saves each change to the file `SMS_SETTINGS_SAVE` names (JSON in the launcher's values), and the launcher keeps them as its settings when the game closes, so the next game starts with them. Started without it, each change is written into `settings.txt` (the one the game read at start: `SMS_SETTINGS`, else the one in the folder the game started in, made there if there is none), in place of the line for that setting or added at the end, with comments and the other lines left as they are; The graphics preset is saved as the settings it sets, and player collision and Windows HDR calibration, which `settings.txt` has no line for, are not saved. The menu lists only what this computer can do (anisotropic filtering up to the card's limit, fullscreen resolutions the display offers, HDR only on an HDR display), and keeps the old setting when a new resolution or sample count does not fit in the card's memory.
 
-- **Graphics:** a preset (Low, Medium, High, Ultra, as in the launcher), resolution, anti-aliasing, FXAA, anisotropic filtering, sharpening, the upscaler and its quality, HD textures, [HD movies](#hd-cutscenes) and the heat-wave effect.
+- **Graphics:** a preset (Low, Medium, High, Ultra, as in the launcher), resolution, anti-aliasing, FXAA, anisotropic filtering, sharpening, the upscaler and its quality, HD textures and the heat-wave effect.
 - **Display:** fullscreen, its type, resolution and monitor, screen format, screen icons at the edges, brightness, frame rate, V-Sync, and HDR with its paper white and peak (HDR can be turned on only where Windows HDR is on for the display).
 - **Sound:** volume, separate music and sound effect volumes (`SMS_MUSIC_VOLUME`, `SMS_SFX_VOLUME`, or `music_volume` and `sfx_volume` in `settings.txt`; music is every tune the game's music sequences play, jingles included, and movie sound, and everything else is sound effects).
 - **Camera:** invert, free camera, speed, mouse look and its sensitivity, and [gyro aim](#gyro-aim).
@@ -296,7 +296,7 @@ Changes apply at once, behind the menu. They are the options of the same names i
 - **Gameplay:** skipping cutscenes and saving by itself.
 - **HUD:** Hide HUD hides the game's HUD, the parts switched on below it (the coin, Shine, blue coin, lives and red coin counters, the health meter, FLUDD's water gauge): only from the picture, so the HUD's animations, sounds and FLUDD's messages carry on, and the counters' sparkles go with them. While the pause menu is up the HUD shows, so the counters can be read there, and it hides again as the menu closes. **H** (`HUD_TOGGLE` in `bindings.txt`) switches Hide HUD while playing. The launcher has no such settings, so they are kept in `hud.txt` beside the memory card's folder (`%APPDATA%\sms-port` on Windows).
 
-Every option takes effect while the game runs, the frame rate, screen format, HD textures and character included. The options in the tables above that the menu does not list are set in `settings.txt`. Language packs, Super Mario Eclipse, key and controller bindings and the launcher's own options (updates, Discord, theme) stay in the launcher: they are set before the game starts.
+Every option takes effect while the game runs, the frame rate, screen format, HD textures and character included. The options in the tables above that the menu does not list are set in `settings.txt`. Language packs, Super Mario Eclipse, HD cutscenes, key and controller bindings and the launcher's own options (updates, Discord, theme) stay in the launcher: they are set before the game starts.
 
 ### Cheats
 
@@ -372,7 +372,6 @@ decomp/               the decompilation (git submodule: sms-english)
 sdk/                  the mod SDK for native mods (git submodule: sms-mod-sdk)
 port-assets/          shared prompt art: the controllers' and the keyboard's prompts (git submodule: port-assets)
 lucent/               shared C++ library, the feedback's folder (git submodule: lucent)
-self-update/          shared download code, for the HD movies (git submodule: self-update)
 decomp-patches/       PC-only changes applied to copies of decomp sources at configure time
 platform/             host replacements for the GameCube SDK: graphics, disc, audio, input, OS
 ext/                  optional features the game calls at chosen points: multiplayer, native mods
@@ -412,5 +411,5 @@ The picture inside the portals to Bianco Hills, Ricco Harbor and Gelato Beach is
 
 ## HD cutscenes
 
-The optional HD pack enhances all 21 original movies at 3× resolution and preserves their timing and original audio. **HD Movies** in OPTIONS, Graphics installs them while the game goes on, from the North American disc image it runs from: a 5.7 GB download that keeps 5.8 GB. The value shows how far it is; turning it off stops it, and turning it on again goes on from there.
+The optional HD pack enhances all 21 original movies at 3× resolution and preserves their timing and original audio. The updated launcher installs the movie patches from your own disc when **HD textures** are enabled.
 See [HD cutscenes](docs/HD-CUTSCENES.md) for installation, conversion tools and playback checks.

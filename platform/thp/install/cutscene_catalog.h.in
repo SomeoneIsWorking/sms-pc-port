@@ -1,9 +1,0 @@
-// tools/media/cutscene-release.json, built in by platform/thp/install/install.cmake.
-#ifndef PORT_CUTSCENE_CATALOG_H
-#define PORT_CUTSCENE_CATALOG_H
-
-namespace hd_movies {
-inline constexpr char kCatalogText[] = R"json(@SMS_CUTSCENE_CATALOG@)json";
-} // namespace hd_movies
-
-#endif

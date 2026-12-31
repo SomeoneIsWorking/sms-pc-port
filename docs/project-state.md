@@ -26,7 +26,7 @@ none
 | S009 | Auto resolution option | verified: follows the window (`SMS_GX_SCALE=auto`, menu Auto) | plan 0008 | G001 |
 | S010 | More cutscenes skippable | verified: A fast-forwards where Mario cannot move: Sirena's hotel rise, Shine Get, a stage's entry, a portal, a warp pipe, a lost life | plan 0009, plan 0014 | G001 |
 | S011 | In-game feedback (Lucent) | verified: B, the window with one text area, the report folder and its replay | plans 0010, 0017 | G001 |
-| S012 | Works fully without SMS Launcher | partial: prompts, settings, hosting and joining, Linux player installs, HD movies installed from OPTIONS (not asked for, the user decides whether it stays); Discord presence dropped | plan 0012 | G001 |
+| S012 | Works fully without SMS Launcher | verified: prompts, settings, hosting and joining, Linux player installs; Discord presence and an HD movie installer were not asked for and are left out | plan 0012 | G001 |
 | S013 | The port's menus look and move like the game's own | verified: OPTIONS, the quit window, feedback, notices, names and co-op's card in the game's lettering and font; the look taken as accepted until the user says otherwise | plan 0015 | G001 |
 | S014 | The level portals show the level in high definition | verified: Bianco, Ricco and Gelato, drawn live (`ext/portals`) | plan 0016 | G001 |
 | S015 | The plaza's Shines hum quietly and only close by | verified: about 9 dB lower beside them | issue 0022 | G001 |

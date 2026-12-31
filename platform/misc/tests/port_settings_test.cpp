@@ -139,7 +139,6 @@ NONE(port_hud_settings)
 NONE(port_cheat_settings)
 NONE(mp_port_settings)
 NONE(port_character_settings)
-NONE(port_movie_settings)
 NONE(autosave_port_settings)
 }
 

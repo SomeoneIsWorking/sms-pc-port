@@ -406,8 +406,6 @@ list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/mods/eclipse/")
 list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/bugreport/")
 # platform/pad/player_devices.cpp is too: platform/pad/player_devices.cmake.
 list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/pad/player_devices\\.cpp$")
-# platform/thp/install too: platform/thp/install/install.cmake.
-list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/thp/install/")
 list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/tests/")
 if(WIN32 OR APPLE)
   list(FILTER SMS_PLATFORM_SOURCES EXCLUDE REGEX "/platform/trace/trace\\.cpp$")
@@ -419,7 +417,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/product.cmake)
 target_include_directories(sms PRIVATE ${CMAKE_BINARY_DIR}/product)
 include(${CMAKE_CURRENT_SOURCE_DIR}/platform/bugreport/bugreport.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/platform/pad/player_devices.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/platform/thp/install/install.cmake)
 # MSL's maths and the MTX/VEC library round every operation to single or
 # double as the Gekko does: SSE on x86 (never x87 extended precision) and no
 # contraction (their fused multiply-adds are explicit), on every host.
@@ -570,12 +567,6 @@ if(SMS_GX_BUILD_TESTS AND NOT WIN32)
   set_target_properties(sms_gyro_aim_test PROPERTIES CXX_STANDARD 11)
   target_compile_options(sms_gyro_aim_test PRIVATE -Wall -Wextra)
   add_test(NAME sms_gyro_aim_test COMMAND sms_gyro_aim_test)
-  # The HD movies' installer, against the tools that made the patches.
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  add_executable(sms_movie_installer_test platform/thp/install/tests/movie_installer_test.cpp)
-  target_link_libraries(sms_movie_installer_test PRIVATE sms_movie_installer)
-  add_test(NAME sms_movie_installer_test COMMAND Python3::Interpreter
-    ${CMAKE_CURRENT_SOURCE_DIR}/platform/thp/install/tests/test_movie_installer.py $<TARGET_FILE:sms_movie_installer_test>)
 endif()
 if(APPLE)
   # Apple ld: -force_load pulls every member (like --whole-archive).

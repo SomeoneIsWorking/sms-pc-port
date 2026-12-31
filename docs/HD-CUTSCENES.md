@@ -3,14 +3,7 @@
 The optional HD pack replaces movie pixels while keeping the game's cutscene playback, subtitles, rumble, skip controls, frame rate and original compressed audio tracks.
 The disc stays intact; movies without a replacement play normally.
 The complete pack enhances all 21 original THP movies at 3× resolution: most become 1920×960, taller movies become 1920×1344, and the in-world portal animation becomes 384×432.
-Download the patches from the [HD cutscene release](https://github.com/chasem-dev/sms-pc-port/releases/tag/hd-cutscenes-ai-v1), or let the game or the launcher install them.
-
-## Install from the game
-
-Turn on **HD Movies** in OPTIONS, Graphics. The game downloads one patch at a time, puts it together with the disc image's own movie, checks the result and deletes the patch, while play goes on. The value shows how much of the 5.7 GB is there, or why it ended: "No download", "Drive full" or "Other disc". Turned off, or with the game closed, it stops; it goes on from the byte it reached when turned on again or when the game next starts. It needs up to 6.8 GB free at the start and keeps 5.8 GB.
-The movies play in high definition from the next one opened once all 21 are there. The pack is in `mods/hd-cutscenes` of the player's data folder (`~/.local/share/sms-port`, `%APPDATA%\sms-port` on Windows), and `hd_cutscenes` in `settings.txt` is `on` or `off`.
-The option is there with a North American disc image (`.rvz` included), not with an extracted folder, another disc, a pack's folder named in `hd_cutscenes`, or under SMS Launcher, which has its own.
-The code is `platform/thp/install`, checked by `sms_movie_installer_test`.
+Download the patches from the [HD cutscene release](https://github.com/chasem-dev/sms-pc-port/releases/tag/hd-cutscenes-ai-v1), or let the launcher install them.
 
 ## Play in the launcher
 

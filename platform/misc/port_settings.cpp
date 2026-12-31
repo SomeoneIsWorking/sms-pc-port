@@ -158,8 +158,6 @@ void build() {
     add(t, n);
     t = port_character_settings(&n);
     add(t, n);
-    t = port_movie_settings(&n);
-    add(t, n);
     t = autosave_port_settings(&n);
     add(t, n);
     s_all.push_back(&kPreset);
@@ -382,9 +380,8 @@ const FileKey kFileKeys[] = {
     {"mpName", "SMS_MULTIPLAYER_NAME"}, {"mpMaxPlayers", "SMS_MULTIPLAYER_MAX_PLAYERS"},
     {"mpCollision", "SMS_MULTIPLAYER_COLLISION"},
 };
-// Off and On, which the launcher does not save: as off and on. By index: HD Movies shows how far it is instead.
+// Off and On, which the launcher does not save: as off and on.
 const FileKey kFileSwitches[] = {
-    {"hdMovies", "SMS_HD_CUTSCENES"},
     {"autoSave", "SMS_AUTO_SAVE"},
 };
 // Options settings.txt has no line for: the preset's own settings are saved one by one, and the others
@@ -411,7 +408,8 @@ void recordForFile(const PortSetting* s, int index, const char* text) {
     int n = 0;
     for (const FileKey& k : kFileSwitches)
         if (!strcmp(k.id, id)) {
-            fileLine(k.env, index ? "on" : "off");
+            if (strcmp(text, "On") && strcmp(text, "Off")) break;
+            fileLine(k.env, !strcmp(text, "On") ? "on" : "off");
             return;
         }
     if (!strcmp(id, "resolution") && !strcmp(text, "Auto")) {  // the scale follows the window

@@ -5,9 +5,6 @@
 # HD texture packs from mods/textures/ (see mods/README.md): on, off, or
 # folders separated by ';'.
 texture_packs = on
-# HD movies: on (installed from OPTIONS, Graphics), off, or a pack's folder.
-# Without a line, a pack in mods/hd-cutscenes plays while HD textures are on.
-# hd_cutscenes = on
 # Video memory for texture pack images before the least used are freed, in MiB.
 # texture_pack_mb = 1536
 # When HD textures load: on (default) prepares each level's while it loads;
